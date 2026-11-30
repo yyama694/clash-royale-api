@@ -203,6 +203,17 @@ awk -F'"' '$2 ~ /^GET \/(player|clan)\// && $6 !~ /Lightpanda|WebSiphon|ClashGeg
         else k = "その他(" s[1] ")";
         n[k]++; if (!((k, a[1]) in u)) { u[k, a[1]]; ip[k]++ } }
     END { for (k in n) printf "  %9d %8d  %s\n", n[k], ip[k], k }' /tmp/access-check-browser.log | sort -rn
+# デッキ画面は2026-11-30から通行証の対象(絞り込みの組み合わせを量のボットにたどられたため。1.273)。
+# 前の日との比べやすさを保つため、上の/player/・/clan/とは分けて数える。
+echo "-- デッキ画面(/decks・/decks/popular・/decks/win-rates)のGETへの応答(2026-11-30から通行証の対象。ブラウザを名乗るもの。件数 / IP数) --"
+awk -F'"' '$2 ~ /^GET \/decks(\/popular|\/win-rates)?[? ]/ && $6 !~ /Lightpanda|WebSiphon|ClashGegnerfenster/ { split($3, s, " "); split($1, a, " ");
+        if (s[1] == 403 && s[2] >= 1300 && s[2] <= 1500) k = "確かめ用のページ(計算)で止めた";
+        else if (s[1] == 403 && s[2] >= 1900 && s[2] <= 2000) k = "ボタンのページで止めた";
+        else if (s[1] == 403) k = "その他の403";
+        else if (s[1] == 200) k = "アプリの画面を返した(200)";
+        else k = "その他(" s[1] ")";
+        n[k]++; tot++; if (!((k, a[1]) in u)) { u[k, a[1]]; ip[k]++ } }
+    END { if (!tot) print "  (なし)"; for (k in n) printf "  %9d %8d  %s\n", n[k], ip[k], k }' /tmp/access-check-browser.log | sort -rn
 echo "-- 確かめ用のページ(計算)で止めた件数の時間別(日本時間) --"
 awk -F'"' '$2 ~ /^GET \/(player|clan)\// { split($3, s, " "); if (s[1] != 403 || s[2] < 1300 || s[2] > 1500) next;
         if (match($1, /:([0-9]{2}):[0-9]{2}:[0-9]{2} /, m)) c[(m[1] + 9) % 24]++ }

@@ -47,8 +47,9 @@ public class WebConfig implements WebMvcConfigurer {
 
     private static final Duration STATIC_CACHE_MAX_AGE = Duration.ofDays(365);
 
-    // 通行証の確かめ(HumanCheckInterceptor)の対象。正体を隠したボットが取りに来るのはこの2つだけ(2026-11-12)。
-    private static final String[] HUMAN_CHECK_PATHS = {"/player/**", "/clan/**"};
+    // 通行証の確かめ(HumanCheckInterceptor)の対象。正体を隠したボットが取りに来るプレイヤー・クランの画面(2026-11-12)と、
+    // 絞り込みの組み合わせ(8枚の部分集合×10言語)をたどられて1日数十万件取られたデッキ画面(2026-11-30)。
+    static final String[] HUMAN_CHECK_PATHS = {"/player/**", "/clan/**", "/decks", "/decks/**"};
 
     private final GlobalModelAttributes modelAttributes;
     private final HumanCheckProperties humanCheckProperties;
