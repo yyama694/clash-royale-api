@@ -20,7 +20,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * プレイヤー・クランの画面を、通行証(Cookie {@value #COOKIE})を持つ閲覧者にだけ出す(正体を隠したボット対策。2026-11-12)。
+ * プレイヤー・クラン・デッキの画面を、通行証(Cookie {@value #COOKIE})を持つ閲覧者にだけ出す(正体を隠したボット対策。2026-11-12。
+ * デッキ画面は2026-11-30から。対象のパスは WebConfig)。
  *
  * 通行証が無いか、別のIPの範囲のものなら、公式APIもテンプレートも使わずに確かめ用のページ(403)を返す。
  * そのページのJSが計算を解いて {@code POST /human-check}(HumanCheckController)で通行証を受け取り、読み直す。
