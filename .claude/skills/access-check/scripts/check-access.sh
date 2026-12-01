@@ -183,11 +183,11 @@ echo "-- VMの負荷(実行した時点) --"
 uptime
 vmstat 5 2 | tail -1 | awk '{print "CPU: user " $13 "% / system " $14 "% / idle " $15 "% / iowait " $16 "%(5秒間)"}'
 
-# 害悪ボットの動きを毎回の報告に載せる(2026-11-25にユーザーが依頼)。11/24に手で数えた項目(1.258)をそのまま出す。
+# 害悪ボット対策で止めた数・通した数を毎回の報告に載せる(2026-11-25にユーザーが依頼)。11/24に手で数えた項目(1.258)をそのまま出す。
 # 応答の大きさで見分ける: 確かめ用のページ(計算)は約1,380バイト、ボタンのページは1,949バイト(どちらもアプリの403)、
 # ApacheのUA拒否(block-scrapers.conf。Lightpandaなど)は199バイトの403。ページを直して大きさが変わったらここも直す。
 echo
-echo "== 害悪ボットの動き =="
+echo "== 害悪ボット対策(止めた数・通した数) =="
 echo "-- 名前で見分けている害悪ボット(件数 / IP数 / うち403) --"
 awk -F'"' 'match($6, /Lightpanda|WebSiphon|ClashGegnerfenster/) { k = substr($6, RSTART, RLENGTH); split($1, a, " "); split($3, s, " ");
         n[k]++; tot++; if (s[1] == 403) d[k]++; if (!((k, a[1]) in u)) { u[k, a[1]]; ip[k]++ } }
@@ -218,12 +218,12 @@ echo "-- 確かめ用のページ(計算)で止めた件数の時間別(日本�
 awk -F'"' '$2 ~ /^GET \/(player|clan)\// { split($3, s, " "); if (s[1] != 403 || s[2] < 1300 || s[2] > 1500) next;
         if (match($1, /:([0-9]{2}):[0-9]{2}:[0-9]{2} /, m)) c[(m[1] + 9) % 24]++ }
     END { line = ""; for (h = 0; h < 24; h++) if (h in c) line = line sprintf(" %02d時=%d", h, c[h]); print " " line }' /tmp/access-check-browser.log
-echo "-- ボタンの段: 計算を解いた(POST /human-checkで204。UAの種類別の件数 / IP数) --"
+echo "-- ボタンの段: 計算を解いた(解くボットと人。POST /human-checkで204。UAの種類別の件数 / IP数) --"
 awk -F'"' "$KIND_FN"'
 $2 ~ /^POST \/human-check HTTP/ { split($3, s, " "); if (s[1] != 204) next; split($1, a, " "); k = kind($6);
     n[k]++; tot++; if (!((k, a[1]) in u)) { u[k, a[1]]; ip[k]++ } if (!(a[1] in all)) { all[a[1]]; alln++ } }
 END { printf "  合計 %d件 / %d IP\n", tot, alln; for (k in n) printf "  %9d %8d  %s\n", n[k], ip[k], k | "sort -rn"; close("sort -rn") }' /tmp/access-check-window.log
-echo "-- ボタンの段: 押した(POST /human-check/pressで204。押すまでの秒数。人は1秒〜数十秒にばらける) --"
+echo "-- ボタンの段: 押して通った(PCの人のはず。POST /human-check/pressで204。押すまでの秒数。人は1秒〜数十秒にばらける) --"
 awk -F'"' "$KIND_FN"'
 $2 ~ /^POST \/human-check\/press\?d=/ { split($3, s, " "); if (s[1] != 204) next; split($1, a, " "); split($2, r, " ");
     dv = r[2]; sub(/.*[?&]d=/, "", dv); sub(/&.*/, "", dv);
