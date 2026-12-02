@@ -265,23 +265,19 @@ class QuizServiceTest {
     }
 
     @Test
-    void 何発の問題は出し始める日より前には出さず出し始める日からは出す() {
+    void 攻撃する側が1枚だけなら何発の問題は1日に1問になる() {
         // Card1 を地上を攻撃するカードにする(1発300。ヒットポイントが 100 + 番号×150 のカードを2〜6発で倒せる)
         Map<String, List<CardStats.Row>> rows = new HashMap<>(cardStatsService.stats().byCard());
         rows.put("Card1", List.of(row(CardStats.HEALTH, "250"), row("stat.TID_SPELL_ATTRIBUTE_DAMAGE", "300"),
                 row("stat.TID_SPELL_ATTRIBUTE_HIT_SPEED", "{s:1}"),
                 row("stat.TID_SPELL_ATTRIBUTE_TARGET", "{t:stat.TID_TARGETS_GROUND}")));
         CardStatsService withAttacker = new CardStatsService(new CardStats(LocalDate.of(2026, 10, 25), rows));
-        Instant from = QuizService.HITS_FROM.atStartOfDay(ZoneId.of("UTC")).toInstant();
+        for (int day = 0; day < 20; day++) {
+            DailyQuiz quiz = new QuizService(apiClient, withAttacker,
+                    Clock.fixed(Instant.parse("2026-11-27T12:00:00Z").plusSeconds(day * 86_400L), ZoneId.of("UTC")))
+                    .today();
 
-        for (int day = 1; day <= 20; day++) {
-            DailyQuiz before = new QuizService(apiClient, withAttacker,
-                    Clock.fixed(from.minusSeconds(day * 86_400L), ZoneId.of("UTC"))).today();
-            DailyQuiz after = new QuizService(apiClient, withAttacker,
-                    Clock.fixed(from.plusSeconds((day - 1) * 86_400L), ZoneId.of("UTC"))).today();
-
-            assertTrue(before.questions().stream().noneMatch(QuizQuestion.Hits.class::isInstance));
-            List<QuizQuestion.Hits> hits = after.questions().stream()
+            List<QuizQuestion.Hits> hits = quiz.questions().stream()
                     .filter(QuizQuestion.Hits.class::isInstance).map(QuizQuestion.Hits.class::cast).toList();
             // 攻撃する側は Card1 だけなので、1日に1問しか作れない(残りの位置はエリクサーの問題になる)
             assertEquals(1, hits.size());

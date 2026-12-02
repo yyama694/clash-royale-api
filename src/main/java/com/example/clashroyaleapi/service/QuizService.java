@@ -58,8 +58,6 @@ public class QuizService {
     /** 地上にしか当たらない呪文。アースクエイクはステータスに攻撃目標の行が無いので、名前で持つ。 */
     static final Set<String> GROUND_ONLY_SPELLS = Set.of("The Log", "Barbarian Barrel", "Earthquake");
 
-    /** 「何発で倒せる?」を出し始める日(UTC)。公開した後の日の途中で問題が変わらないよう、翌日から出す。 */
-    static final LocalDate HITS_FROM = LocalDate.of(2026, 11, 27);
 
     /** 「何発で倒せる?」の1発のダメージ。この3つのうちちょうど1つがあるカードだけが攻撃する側になる。 */
     static final List<String> HIT_DAMAGES = List.of("stat.TID_SPELL_ATTRIBUTE_DAMAGE",
@@ -157,9 +155,7 @@ public class QuizService {
                 .filter(ability -> ids.containsKey(ability.card()))
                 .map(ability -> new DailyQuiz.Ability(ids.get(ability.card()), ability.champion(), ability.cost()))
                 .toList();
-        LocalDate today = todayUtc();
-        List<DailyQuiz.Matchup> matchups = today.isBefore(HITS_FROM) ? List.of() : matchups(stats, apiCards);
-        return DailyQuiz.of(today, FIRST_DAY, cards, units, spells, abilities, matchups);
+        return DailyQuiz.of(todayUtc(), FIRST_DAY, cards, units, spells, abilities, matchups(stats, apiCards));
     }
 
     /** 今日の回。問題は作らない(トップページの案内に使う)。 */
