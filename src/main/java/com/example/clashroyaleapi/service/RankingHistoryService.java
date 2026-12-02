@@ -123,7 +123,7 @@ public class RankingHistoryService {
      */
     public List<SeasonRankLog.Point> seasonHistory(String playerTag) {
         SeasonRankLog log = seasonLog;
-        if (log == null || log.lastAt() == null || clock.instant().isAfter(log.lastAt().plus(STALE_AFTER))) {
+        if (log == null || log.lastAt() == null || isStale(log.lastAt())) {
             return List.of();
         }
         List<SeasonRankLog.Point> points = log.of(playerTag);
@@ -188,7 +188,7 @@ public class RankingHistoryService {
      */
     public Map<String, Integer> currentWorldRanks() {
         return latestSnapshot()
-                .filter(snapshot -> !clock.instant().isAfter(snapshot.takenAt().plus(STALE_AFTER)))
+                .filter(snapshot -> !isStale(snapshot.takenAt()))
                 .map(snapshot -> snapshot.byTag().values().stream()
                         .collect(Collectors.toUnmodifiableMap(RankingSnapshot.Entry::tag, RankingSnapshot.Entry::rank)))
                 .orElse(Map.of());
@@ -228,8 +228,12 @@ public class RankingHistoryService {
      * 新しいシーズンに人が入るまで(2026-10-05は1日以上)、前のシーズンの最後の記録が最新のまま残る。
      */
     public boolean isStale(Report report) {
-        return report.day() == null
-                && clock.instant().isAfter(report.movements().after().takenAt().plus(STALE_AFTER));
+        return report.day() == null && isStale(report.movements().after().takenAt());
+    }
+
+    /** その時刻の記録が最新なら、記録が止まっているか。 */
+    private boolean isStale(Instant latestRecord) {
+        return clock.instant().isAfter(latestRecord.plus(STALE_AFTER));
     }
 
     /** 記録のある、終わった日(UTC)を新しい順に。 */

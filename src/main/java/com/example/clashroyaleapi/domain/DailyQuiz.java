@@ -141,26 +141,14 @@ public record DailyQuiz(LocalDate date, int number, List<QuizQuestion> questions
     private record Candidate(QuizQuestion.HpCard card, boolean flying, boolean building) {
     }
 
-    /** firstDay は第1回の日。 */
-    public static DailyQuiz of(LocalDate date, LocalDate firstDay, List<Card> cards) {
-        return of(date, firstDay, cards, List.of(), List.of());
+    /** 何問目にどの種類を出すか。 */
+    private record Slots(List<Integer> hpOrder, List<Integer> spell, List<Integer> ability, List<Integer> hits) {
     }
 
-    public static DailyQuiz of(LocalDate date, LocalDate firstDay, List<Card> cards, List<Unit> units) {
-        return of(date, firstDay, cards, units, List.of());
-    }
-
-    public static DailyQuiz of(LocalDate date, LocalDate firstDay, List<Card> cards, List<Unit> units,
-            List<Spell> spells) {
-        return of(date, firstDay, cards, units, spells, List.of());
-    }
-
-    public static DailyQuiz of(LocalDate date, LocalDate firstDay, List<Card> cards, List<Unit> units,
-            List<Spell> spells, List<Ability> abilities) {
-        return of(date, firstDay, cards, units, spells, abilities, List.of());
-    }
-
-    /** matchups が空なら「何発で倒せる?」を出さず、出していなかった日と同じ問題になる(乱数の使い方も変えない)。 */
+    /**
+     * firstDay は第1回の日。
+     * matchups が空なら「何発で倒せる?」を出さず、出していなかった日と同じ問題になる(乱数の使い方も変えない)。
+     */
     public static DailyQuiz of(LocalDate date, LocalDate firstDay, List<Card> cards, List<Unit> units,
             List<Spell> spells, List<Ability> abilities, List<Matchup> matchups) {
         // 公式APIの並び順が変わっても同じ問題になるよう、IDの順にそろえてから並べ替える。
@@ -180,28 +168,23 @@ public record DailyQuiz(LocalDate date, int number, List<QuizQuestion> questions
                         unit.flying(), false)));
         Set<QuizQuestion.HpCard> used = new HashSet<>();
         Map<Integer, QuizQuestion> placed = new HashMap<>();
-        List<Integer> hpOrderSlots = new ArrayList<>();
-        List<Integer> spellSlots = new ArrayList<>();
-        List<Integer> abilitySlots = new ArrayList<>();
-        List<Integer> hitsSlots = new ArrayList<>();
-        chooseSlots(count, random, matchups.isEmpty() ? 0 : HITS_PER_BLOCK, hpOrderSlots, spellSlots, abilitySlots,
-                hitsSlots);
+        Slots slots = chooseSlots(count, random, matchups.isEmpty() ? 0 : HITS_PER_BLOCK);
         // 何発の問題は2枚しか使わないので先に作る(並べ替えと呪文の問題に候補を使い切られないように)。
         // 組が無い日は乱数を使わないので、何発の問題を足す前の日の問題は変わらない。
         List<Matchup> matchupDeck = new ArrayList<>(matchups);
         matchupDeck.sort(Comparator.comparingInt(Matchup::attackerId).thenComparingInt(Matchup::defenderId));
-        for (int slot : hitsSlots) {
+        for (int slot : slots.hits()) {
             hits(matchupDeck, used, random).ifPresent(question -> placed.put(slot, question));
         }
         List<QuizQuestion.HpCard> hpPool = pool.stream().map(Candidate::card).toList();
-        for (int slot : hpOrderSlots) {
+        for (int slot : slots.hpOrder()) {
             hpOrder(hpPool, used, random).ifPresent(question -> placed.put(slot, question));
         }
         List<Spell> spellDeck = new ArrayList<>(spells);
         spellDeck.sort(Comparator.comparingInt(Spell::id));
         shuffle(spellDeck, spellDeck.size(), random);
         int nextSpell = 0;
-        for (int slot : spellSlots) {
+        for (int slot : slots.spell()) {
             // 同じ日に同じ呪文が続かないよう、並べ替えた順に使う。問題が作れない呪文は飛ばす。
             for (int tried = 0; tried < spellDeck.size(); tried++) {
                 Spell spell = spellDeck.get(nextSpell++ % spellDeck.size());
@@ -218,10 +201,10 @@ public record DailyQuiz(LocalDate date, int number, List<QuizQuestion> questions
         int abilityHighest = Math.max(ABILITY_MIN_HIGHEST,
                 abilityDeck.stream().mapToInt(Ability::cost).max().orElse(ABILITY_MIN_HIGHEST));
         // 1日の中で同じスキルは出さない(スキルの数より位置が多ければ、残りはエリクサーの問題にする)。
-        for (int i = 0; i < abilitySlots.size() && i < abilityDeck.size(); i++) {
+        for (int i = 0; i < slots.ability().size() && i < abilityDeck.size(); i++) {
             Ability ability = abilityDeck.get(i);
             List<Integer> choices = window(ability.cost(), ABILITY_LOWEST, abilityHighest, random);
-            placed.put(abilitySlots.get(i), new QuizQuestion.AbilityCost(ability.id(), ability.champion(), choices,
+            placed.put(slots.ability().get(i), new QuizQuestion.AbilityCost(ability.id(), ability.champion(), choices,
                     ability.cost() - choices.getFirst()));
         }
         int lowest = deck.stream().mapToInt(Card::elixirCost).min().orElse(0);
@@ -265,8 +248,8 @@ public record DailyQuiz(LocalDate date, int number, List<QuizQuestion> questions
      * 10問ごとに、並べ替えを出す位置を2つ、呪文の問題を出す位置を2つ、スキルの問題を出す位置を1つ、
      * 「何発で倒せる?」を出す位置を hitsPerBlock 個選ぶ。何問目に出るかは日ごとに変わる。
      */
-    private static void chooseSlots(int count, Random random, int hitsPerBlock, List<Integer> hpOrderSlots,
-            List<Integer> spellSlots, List<Integer> abilitySlots, List<Integer> hitsSlots) {
+    private static Slots chooseSlots(int count, Random random, int hitsPerBlock) {
+        Slots slots = new Slots(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
         for (int start = 0; start < count; start += BLOCK) {
             List<Integer> block = IntStream.range(start, Math.min(count, start + BLOCK)).boxed()
                     .collect(Collectors.toCollection(ArrayList::new));
@@ -276,11 +259,12 @@ public record DailyQuiz(LocalDate date, int number, List<QuizQuestion> questions
             int hits = Math.min(hitsPerBlock, block.size() - hpOrders - spells - abilities);
             int special = hpOrders + spells + abilities;
             shuffle(block, special + hits, random);
-            hpOrderSlots.addAll(block.subList(0, hpOrders));
-            spellSlots.addAll(block.subList(hpOrders, hpOrders + spells));
-            abilitySlots.addAll(block.subList(hpOrders + spells, special));
-            hitsSlots.addAll(block.subList(special, special + hits));
+            slots.hpOrder().addAll(block.subList(0, hpOrders));
+            slots.spell().addAll(block.subList(hpOrders, hpOrders + spells));
+            slots.ability().addAll(block.subList(hpOrders + spells, special));
+            slots.hits().addAll(block.subList(special, special + hits));
         }
+        return slots;
     }
 
     /**

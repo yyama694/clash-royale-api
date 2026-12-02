@@ -90,7 +90,7 @@ class DailyQuizTest {
     void 同じ日付なら同じ問題になる() {
         LocalDate date = LocalDate.of(2026, 11, 3);
 
-        assertEquals(DailyQuiz.of(date, FIRST_DAY, CARDS_WITH_HEALTH), DailyQuiz.of(date, FIRST_DAY, CARDS_WITH_HEALTH));
+        assertEquals(quiz(date, FIRST_DAY, CARDS_WITH_HEALTH), quiz(date, FIRST_DAY, CARDS_WITH_HEALTH));
     }
 
     @Test
@@ -99,7 +99,7 @@ class DailyQuizTest {
         List<DailyQuiz.Card> shuffled = new ArrayList<>(CARDS_WITH_HEALTH);
         Collections.reverse(shuffled);
 
-        assertEquals(DailyQuiz.of(date, FIRST_DAY, CARDS_WITH_HEALTH), DailyQuiz.of(date, FIRST_DAY, shuffled));
+        assertEquals(quiz(date, FIRST_DAY, CARDS_WITH_HEALTH), quiz(date, FIRST_DAY, shuffled));
     }
 
     @Test
@@ -115,8 +115,8 @@ class DailyQuizTest {
         boolean bothSeen = false;
         for (int day = 0; day < 200; day++) {
             LocalDate date = FIRST_DAY.plusDays(day);
-            DailyQuiz quiz = DailyQuiz.of(date, FIRST_DAY, cards);
-            assertEquals(quiz, DailyQuiz.of(date, FIRST_DAY, reversed));
+            DailyQuiz quiz = quiz(date, FIRST_DAY, cards);
+            assertEquals(quiz, quiz(date, FIRST_DAY, reversed));
             for (QuizQuestion.Elixir question : elixirs(quiz)) {
                 if (question.cardId() == 28_000_025) {
                     assertEquals(question.ground() ? 3 : 6, question.correctChoice());
@@ -130,8 +130,8 @@ class DailyQuizTest {
 
     @Test
     void 日付が違えば問題が変わる() {
-        DailyQuiz today = DailyQuiz.of(LocalDate.of(2026, 11, 3), FIRST_DAY, CARDS_WITH_HEALTH);
-        DailyQuiz tomorrow = DailyQuiz.of(LocalDate.of(2026, 11, 4), FIRST_DAY, CARDS_WITH_HEALTH);
+        DailyQuiz today = quiz(LocalDate.of(2026, 11, 3), FIRST_DAY, CARDS_WITH_HEALTH);
+        DailyQuiz tomorrow = quiz(LocalDate.of(2026, 11, 4), FIRST_DAY, CARDS_WITH_HEALTH);
 
         assertNotEquals(cardIds(today), cardIds(tomorrow));
     }
@@ -139,7 +139,7 @@ class DailyQuizTest {
     @Test
     void 一日の30問には並べ替えと呪文の候補も含めて同じカードは出ない() {
         for (int day = 0; day < 100; day++) {
-            DailyQuiz quiz = DailyQuiz.of(FIRST_DAY.plusDays(day), FIRST_DAY, SPELL_TARGETS, List.of(), SPELLS);
+            DailyQuiz quiz = quiz(FIRST_DAY.plusDays(day), FIRST_DAY, SPELL_TARGETS, List.of(), SPELLS);
 
             assertEquals(DailyQuiz.QUESTIONS_PER_DAY, quiz.questions().size());
             List<Integer> ids = cardIds(quiz);
@@ -149,14 +149,14 @@ class DailyQuizTest {
 
     @Test
     void 回は第1回の日から数える() {
-        assertEquals(1, DailyQuiz.of(FIRST_DAY, FIRST_DAY, CARDS).number());
-        assertEquals(9, DailyQuiz.of(LocalDate.of(2026, 11, 3), FIRST_DAY, CARDS).number());
+        assertEquals(1, quiz(FIRST_DAY, FIRST_DAY, CARDS).number());
+        assertEquals(9, quiz(LocalDate.of(2026, 11, 3), FIRST_DAY, CARDS).number());
     }
 
     @Test
     void 選択肢は正解を含む連続した4つで全カードのコストの範囲に収まる() {
         for (int day = 0; day < 100; day++) {
-            for (QuizQuestion.Elixir question : elixirs(DailyQuiz.of(FIRST_DAY.plusDays(day), FIRST_DAY,
+            for (QuizQuestion.Elixir question : elixirs(quiz(FIRST_DAY.plusDays(day), FIRST_DAY,
                     CARDS_WITH_HEALTH))) {
                 List<Integer> choices = question.choices();
 
@@ -175,7 +175,7 @@ class DailyQuizTest {
         List<DailyQuiz.Card> cards = List.of(new DailyQuiz.Card(1, false, 1), new DailyQuiz.Card(2, false, 9),
                 new DailyQuiz.Card(3, false, 5));
 
-        for (QuizQuestion.Elixir question : elixirs(DailyQuiz.of(FIRST_DAY, FIRST_DAY, cards))) {
+        for (QuizQuestion.Elixir question : elixirs(quiz(FIRST_DAY, FIRST_DAY, cards))) {
             switch (costOf(cards, question.cardId())) {
                 case 1 -> assertEquals(List.of(1, 2, 3, 4), question.choices());
                 case 9 -> assertEquals(List.of(6, 7, 8, 9), question.choices());
@@ -192,7 +192,7 @@ class DailyQuizTest {
                 List.of(new DailyQuiz.Card(0, false, 1), new DailyQuiz.Card(1, false, 9)));
         IntStream.range(2, 40).forEach(i -> fours.add(new DailyQuiz.Card(i, false, 4)));
         for (int day = 0; day < 200; day++) {
-            elixirs(DailyQuiz.of(FIRST_DAY.plusDays(day), FIRST_DAY, fours)).stream()
+            elixirs(quiz(FIRST_DAY.plusDays(day), FIRST_DAY, fours)).stream()
                     .filter(question -> question.correctChoice() == 4)
                     .forEach(question -> positions[question.answer()]++);
         }
@@ -208,14 +208,14 @@ class DailyQuizTest {
     void カードが30枚に満たなければあるだけ出す() {
         List<DailyQuiz.Card> cards = List.of(new DailyQuiz.Card(1, false, 3), new DailyQuiz.Card(2, false, 4));
 
-        assertEquals(2, DailyQuiz.of(FIRST_DAY, FIRST_DAY, cards).questions().size());
+        assertEquals(2, quiz(FIRST_DAY, FIRST_DAY, cards).questions().size());
     }
 
     @Test
     void コストの幅が4つに満たなければあるだけを選択肢にする() {
         List<DailyQuiz.Card> cards = List.of(new DailyQuiz.Card(1, false, 3), new DailyQuiz.Card(2, false, 4));
 
-        for (QuizQuestion.Elixir question : elixirs(DailyQuiz.of(FIRST_DAY, FIRST_DAY, cards))) {
+        for (QuizQuestion.Elixir question : elixirs(quiz(FIRST_DAY, FIRST_DAY, cards))) {
             assertEquals(List.of(3, 4), question.choices());
             assertEquals(costOf(cards, question.cardId()), question.correctChoice());
         }
@@ -225,7 +225,7 @@ class DailyQuizTest {
     void 並べ替えは10問ごとに2問ずつ混ざり何問目に出るかは日ごとに変わる() {
         Set<List<Integer>> patterns = new HashSet<>();
         for (int day = 0; day < 100; day++) {
-            List<QuizQuestion> questions = DailyQuiz.of(FIRST_DAY.plusDays(day), FIRST_DAY, CARDS_WITH_HEALTH)
+            List<QuizQuestion> questions = quiz(FIRST_DAY.plusDays(day), FIRST_DAY, CARDS_WITH_HEALTH)
                     .questions();
 
             List<Integer> slots = IntStream.range(0, questions.size())
@@ -244,7 +244,7 @@ class DailyQuizTest {
     @Test
     void 並べ替えの4枚は並べたときに隣り合うヒットポイントが10パーセント以上離れている() {
         for (int day = 0; day < 200; day++) {
-            for (QuizQuestion.HpOrder question : hpOrders(DailyQuiz.of(FIRST_DAY.plusDays(day), FIRST_DAY,
+            for (QuizQuestion.HpOrder question : hpOrders(quiz(FIRST_DAY.plusDays(day), FIRST_DAY,
                     CARDS_WITH_HEALTH))) {
                 List<Integer> healths = question.answer().stream().map(i -> question.cards().get(i).health()).toList();
 
@@ -259,7 +259,7 @@ class DailyQuizTest {
     @Test
     void 並べ替えの正解はヒットポイントの多い順で最初に見せる並びとは違う() {
         for (int day = 0; day < 200; day++) {
-            for (QuizQuestion.HpOrder question : hpOrders(DailyQuiz.of(FIRST_DAY.plusDays(day), FIRST_DAY,
+            for (QuizQuestion.HpOrder question : hpOrders(quiz(FIRST_DAY.plusDays(day), FIRST_DAY,
                     CARDS_WITH_HEALTH))) {
                 List<Integer> answer = question.answer();
 
@@ -283,7 +283,7 @@ class DailyQuizTest {
 
     @Test
     void ヒットポイントのあるカードが無ければエリクサーの問題だけにする() {
-        DailyQuiz quiz = DailyQuiz.of(FIRST_DAY, FIRST_DAY, CARDS);
+        DailyQuiz quiz = quiz(FIRST_DAY, FIRST_DAY, CARDS);
 
         assertEquals(DailyQuiz.QUESTIONS_PER_DAY, quiz.questions().size());
         quiz.questions().forEach(question -> assertInstanceOf(QuizQuestion.Elixir.class, question));
@@ -296,7 +296,7 @@ class DailyQuizTest {
                 .mapToObj(i -> new DailyQuiz.Card(i, false, cost(i), i < 40 ? 1000 + i : null))
                 .toList();
 
-        DailyQuiz quiz = DailyQuiz.of(FIRST_DAY, FIRST_DAY, cards);
+        DailyQuiz quiz = quiz(FIRST_DAY, FIRST_DAY, cards);
 
         assertEquals(DailyQuiz.QUESTIONS_PER_DAY, quiz.questions().size());
         quiz.questions().forEach(question -> assertInstanceOf(QuizQuestion.Elixir.class, question));
@@ -313,8 +313,8 @@ class DailyQuizTest {
         Set<String> seen = new HashSet<>();
         for (int day = 0; day < 200; day++) {
             LocalDate date = FIRST_DAY.plusDays(day);
-            DailyQuiz quiz = DailyQuiz.of(date, FIRST_DAY, CARDS_WITH_HEALTH, units);
-            assertEquals(quiz, DailyQuiz.of(date, FIRST_DAY, CARDS_WITH_HEALTH, reversed));
+            DailyQuiz quiz = quiz(date, FIRST_DAY, CARDS_WITH_HEALTH, units);
+            assertEquals(quiz, quiz(date, FIRST_DAY, CARDS_WITH_HEALTH, reversed));
             hpOrders(quiz).stream()
                     .flatMap(question -> question.cards().stream())
                     .filter(card -> card.unit() != null)
@@ -335,7 +335,7 @@ class DailyQuizTest {
         List<DailyQuiz.Unit> units = List.of(new DailyQuiz.Unit(0, "a", 100), new DailyQuiz.Unit(1, "b", 200),
                 new DailyQuiz.Unit(2, "c", 400), new DailyQuiz.Unit(3, "d", 800));
 
-        DailyQuiz quiz = DailyQuiz.of(FIRST_DAY, FIRST_DAY, cards, units);
+        DailyQuiz quiz = quiz(FIRST_DAY, FIRST_DAY, cards, units);
 
         assertEquals(1, hpOrders(quiz).size());
         assertEquals(DailyQuiz.QUESTIONS_PER_DAY - 1, elixirs(quiz).size());
@@ -344,7 +344,7 @@ class DailyQuizTest {
     @Test
     void 呪文の問題は10問ごとに2問ずつ混ざり呪文が無ければエリクサーの問題になる() {
         for (int day = 0; day < 100; day++) {
-            List<QuizQuestion> questions = DailyQuiz.of(FIRST_DAY.plusDays(day), FIRST_DAY, SPELL_TARGETS,
+            List<QuizQuestion> questions = quiz(FIRST_DAY.plusDays(day), FIRST_DAY, SPELL_TARGETS,
                     List.of(), SPELLS).questions();
 
             for (int start = 0; start < DailyQuiz.QUESTIONS_PER_DAY; start += 10) {
@@ -353,7 +353,7 @@ class DailyQuizTest {
                 assertEquals(2, block.stream().filter(QuizQuestion.HpOrder.class::isInstance).count());
             }
         }
-        DailyQuiz withoutSpells = DailyQuiz.of(FIRST_DAY, FIRST_DAY, CARDS_WITH_HEALTH);
+        DailyQuiz withoutSpells = quiz(FIRST_DAY, FIRST_DAY, CARDS_WITH_HEALTH);
         assertEquals(DailyQuiz.QUESTIONS_PER_DAY, withoutSpells.questions().size());
         assertTrue(spellKills(withoutSpells).isEmpty());
     }
@@ -361,7 +361,7 @@ class DailyQuizTest {
     @Test
     void 呪文の候補は4枚で倒せるのは1から3枚でヒットポイントがダメージに近い際どいカードが入る() {
         for (int day = 0; day < 200; day++) {
-            for (QuizQuestion.SpellKill question : spellKills(DailyQuiz.of(FIRST_DAY.plusDays(day), FIRST_DAY,
+            for (QuizQuestion.SpellKill question : spellKills(quiz(FIRST_DAY.plusDays(day), FIRST_DAY,
                     SPELL_TARGETS, List.of(), SPELLS))) {
                 assertEquals(4, question.cards().size());
                 int killed = question.answer().size();
@@ -378,7 +378,7 @@ class DailyQuizTest {
     void 地上にしか当たらない呪文の候補には空を飛ぶカードを出さず建物には建物へのダメージで考える() {
         boolean buildingSeen = false;
         for (int day = 0; day < 200; day++) {
-            for (QuizQuestion.SpellKill question : spellKills(DailyQuiz.of(FIRST_DAY.plusDays(day), FIRST_DAY,
+            for (QuizQuestion.SpellKill question : spellKills(quiz(FIRST_DAY.plusDays(day), FIRST_DAY,
                     SPELL_TARGETS, List.of(), SPELLS))) {
                 DailyQuiz.Spell spell = SPELLS.stream().filter(s -> s.id() == question.spellId()).findFirst().orElseThrow();
                 for (int i = 0; i < 4; i++) {
@@ -397,7 +397,7 @@ class DailyQuizTest {
     @Test
     void 時間で削る呪文の候補にはヒットポイントがダメージの3パーセント以内のカードを出さない() {
         for (int day = 0; day < 200; day++) {
-            for (QuizQuestion.SpellKill question : spellKills(DailyQuiz.of(FIRST_DAY.plusDays(day), FIRST_DAY,
+            for (QuizQuestion.SpellKill question : spellKills(quiz(FIRST_DAY.plusDays(day), FIRST_DAY,
                     SPELL_TARGETS, List.of(), SPELLS))) {
                 if (question.spellId() != EARTHQUAKE.id() && question.spellId() != POISON.id()) {
                     continue;
@@ -416,7 +416,7 @@ class DailyQuizTest {
         // 問題が作れない呪文(際どい候補を使い切ったときなど)は飛ばして次の呪文を使うので、まれに早めに同じ呪文が出る
         int distinctDays = 0;
         for (int day = 0; day < 100; day++) {
-            List<Integer> spellIds = spellKills(DailyQuiz.of(FIRST_DAY.plusDays(day), FIRST_DAY, SPELL_TARGETS,
+            List<Integer> spellIds = spellKills(quiz(FIRST_DAY.plusDays(day), FIRST_DAY, SPELL_TARGETS,
                     List.of(), SPELLS)).stream().map(QuizQuestion.SpellKill::spellId).toList();
 
             distinctDays += new HashSet<>(spellIds.subList(0, SPELLS.size())).size() == SPELLS.size() ? 1 : 0;
@@ -439,7 +439,7 @@ class DailyQuizTest {
     void スキルの問題は10問ごとに1問ずつ混ざりスキルが無ければエリクサーの問題になる() {
         Set<List<Integer>> patterns = new HashSet<>();
         for (int day = 0; day < 100; day++) {
-            List<QuizQuestion> questions = DailyQuiz.of(FIRST_DAY.plusDays(day), FIRST_DAY, SPELL_TARGETS,
+            List<QuizQuestion> questions = quiz(FIRST_DAY.plusDays(day), FIRST_DAY, SPELL_TARGETS,
                     List.of(), SPELLS, ABILITIES).questions();
 
             assertEquals(DailyQuiz.QUESTIONS_PER_DAY, questions.size());
@@ -454,7 +454,7 @@ class DailyQuizTest {
                     .filter(i -> questions.get(i) instanceof QuizQuestion.AbilityCost).boxed().toList());
         }
         assertTrue(patterns.size() > 90, () -> "スキルの問題の位置の組み合わせが少ない: " + patterns.size());
-        DailyQuiz withoutAbilities = DailyQuiz.of(FIRST_DAY, FIRST_DAY, SPELL_TARGETS, List.of(), SPELLS);
+        DailyQuiz withoutAbilities = quiz(FIRST_DAY, FIRST_DAY, SPELL_TARGETS, List.of(), SPELLS);
         assertEquals(DailyQuiz.QUESTIONS_PER_DAY, withoutAbilities.questions().size());
         assertTrue(abilities(withoutAbilities).isEmpty());
     }
@@ -462,13 +462,13 @@ class DailyQuizTest {
     @Test
     void 一日の中で同じスキルは出ずスキルが位置より少なければ残りはエリクサーの問題になる() {
         for (int day = 0; day < 100; day++) {
-            List<Integer> ids = abilities(DailyQuiz.of(FIRST_DAY.plusDays(day), FIRST_DAY, CARDS, List.of(),
+            List<Integer> ids = abilities(quiz(FIRST_DAY.plusDays(day), FIRST_DAY, CARDS, List.of(),
                     List.of(), ABILITIES)).stream().map(QuizQuestion.AbilityCost::cardId).toList();
 
             assertEquals(3, ids.size());
             assertEquals(3, new HashSet<>(ids).size());
         }
-        DailyQuiz few = DailyQuiz.of(FIRST_DAY, FIRST_DAY, CARDS, List.of(), List.of(), ABILITIES.subList(0, 2));
+        DailyQuiz few = quiz(FIRST_DAY, FIRST_DAY, CARDS, List.of(), List.of(), ABILITIES.subList(0, 2));
         assertEquals(2, abilities(few).size());
         assertEquals(DailyQuiz.QUESTIONS_PER_DAY - 2, elixirs(few).size());
     }
@@ -477,7 +477,7 @@ class DailyQuizTest {
     void スキルの選択肢は1から4で4より大きいコストがあれば正解を含む連続した4つに広げる() {
         Set<List<Integer>> windows = new HashSet<>();
         for (int day = 0; day < 200; day++) {
-            for (QuizQuestion.AbilityCost question : abilities(DailyQuiz.of(FIRST_DAY.plusDays(day), FIRST_DAY,
+            for (QuizQuestion.AbilityCost question : abilities(quiz(FIRST_DAY.plusDays(day), FIRST_DAY,
                     CARDS, List.of(), List.of(), ABILITIES))) {
                 DailyQuiz.Ability ability = ABILITIES.stream().filter(a -> a.id() == question.cardId())
                         .findFirst().orElseThrow();
@@ -494,7 +494,7 @@ class DailyQuizTest {
         // 一番高いコストが4以下なら、いつも1〜4
         List<DailyQuiz.Ability> cheap = List.of(new DailyQuiz.Ability(1, false, 1), new DailyQuiz.Ability(2, false, 2),
                 new DailyQuiz.Ability(3, true, 3));
-        for (QuizQuestion.AbilityCost question : abilities(DailyQuiz.of(FIRST_DAY, FIRST_DAY, CARDS, List.of(),
+        for (QuizQuestion.AbilityCost question : abilities(quiz(FIRST_DAY, FIRST_DAY, CARDS, List.of(),
                 List.of(), cheap))) {
             assertEquals(List.of(1, 2, 3, 4), question.choices());
         }
@@ -503,7 +503,7 @@ class DailyQuizTest {
     @Test
     void 何発の問題は組があれば10問ごとに1問ずつ混ざりそのぶんエリクサーの問題が4問になる() {
         for (int day = 0; day < 100; day++) {
-            List<QuizQuestion> questions = DailyQuiz.of(FIRST_DAY.plusDays(day), FIRST_DAY, SPELL_TARGETS,
+            List<QuizQuestion> questions = quiz(FIRST_DAY.plusDays(day), FIRST_DAY, SPELL_TARGETS,
                     List.of(), SPELLS, ABILITIES, MATCHUPS).questions();
 
             assertEquals(DailyQuiz.QUESTIONS_PER_DAY, questions.size());
@@ -522,8 +522,8 @@ class DailyQuizTest {
     void 何発の組が無い日は何発の問題を足す前と同じ問題になる() {
         for (int day = 0; day < 30; day++) {
             LocalDate date = FIRST_DAY.plusDays(day);
-            assertEquals(DailyQuiz.of(date, FIRST_DAY, SPELL_TARGETS, List.of(), SPELLS, ABILITIES),
-                    DailyQuiz.of(date, FIRST_DAY, SPELL_TARGETS, List.of(), SPELLS, ABILITIES, List.of()));
+            assertEquals(quiz(date, FIRST_DAY, SPELL_TARGETS, List.of(), SPELLS, ABILITIES),
+                    quiz(date, FIRST_DAY, SPELL_TARGETS, List.of(), SPELLS, ABILITIES, List.of()));
         }
     }
 
@@ -532,7 +532,7 @@ class DailyQuizTest {
         Set<Integer> answers = new HashSet<>();
         Set<Integer> positions = new HashSet<>();
         for (int day = 0; day < 200; day++) {
-            for (QuizQuestion question : DailyQuiz.of(FIRST_DAY.plusDays(day), FIRST_DAY, SPELL_TARGETS, List.of(),
+            for (QuizQuestion question : quiz(FIRST_DAY.plusDays(day), FIRST_DAY, SPELL_TARGETS, List.of(),
                     SPELLS, ABILITIES, MATCHUPS).questions()) {
                 if (!(question instanceof QuizQuestion.Hits hits)) {
                     continue;
@@ -560,7 +560,7 @@ class DailyQuizTest {
     @Test
     void 何発の問題を混ぜても一日の中で同じカードは出ない() {
         for (int day = 0; day < 100; day++) {
-            List<Integer> ids = cardIds(DailyQuiz.of(FIRST_DAY.plusDays(day), FIRST_DAY, SPELL_TARGETS, List.of(),
+            List<Integer> ids = cardIds(quiz(FIRST_DAY.plusDays(day), FIRST_DAY, SPELL_TARGETS, List.of(),
                     SPELLS, ABILITIES, MATCHUPS));
 
             assertEquals(ids.size(), new HashSet<>(ids).size(), () -> "重なり: " + ids);
@@ -614,5 +614,31 @@ class DailyQuizTest {
 
     private static int costOf(List<DailyQuiz.Card> cards, int cardId) {
         return cards.stream().filter(card -> card.id() == cardId).findFirst().orElseThrow().elixirCost();
+    }
+
+    // 本体の作り方は全部の候補を受け取る1つだけなので、テストで使わない候補を空で渡す。
+    private static DailyQuiz quiz(LocalDate date, LocalDate firstDay, List<DailyQuiz.Card> cards) {
+        return quiz(date, firstDay, cards, List.of());
+    }
+
+    private static DailyQuiz quiz(LocalDate date, LocalDate firstDay, List<DailyQuiz.Card> cards,
+            List<DailyQuiz.Unit> units) {
+        return quiz(date, firstDay, cards, units, List.of());
+    }
+
+    private static DailyQuiz quiz(LocalDate date, LocalDate firstDay, List<DailyQuiz.Card> cards,
+            List<DailyQuiz.Unit> units, List<DailyQuiz.Spell> spells) {
+        return quiz(date, firstDay, cards, units, spells, List.of());
+    }
+
+    private static DailyQuiz quiz(LocalDate date, LocalDate firstDay, List<DailyQuiz.Card> cards,
+            List<DailyQuiz.Unit> units, List<DailyQuiz.Spell> spells, List<DailyQuiz.Ability> abilities) {
+        return quiz(date, firstDay, cards, units, spells, abilities, List.of());
+    }
+
+    private static DailyQuiz quiz(LocalDate date, LocalDate firstDay, List<DailyQuiz.Card> cards,
+            List<DailyQuiz.Unit> units, List<DailyQuiz.Spell> spells, List<DailyQuiz.Ability> abilities,
+            List<DailyQuiz.Matchup> matchups) {
+        return DailyQuiz.of(date, firstDay, cards, units, spells, abilities, matchups);
     }
 }

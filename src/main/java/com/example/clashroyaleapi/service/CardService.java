@@ -9,6 +9,7 @@ import com.example.clashroyaleapi.domain.Rarity;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,6 +27,11 @@ public class CardService {
             .thenComparingInt(CardsResponse.Card::id);
 
     private final ClashRoyaleApiClient apiClient;
+    // 公式APIの一覧はキャッシュから同じものが返る(2分)ので、その間はIDの表を作り直さない。
+    private volatile ById byId;
+
+    private record ById(CardsResponse source, Map<Integer, CardsResponse.Card> cards) {
+    }
 
     public CardService(ClashRoyaleApiClient apiClient) {
         this.apiClient = apiClient;
@@ -37,18 +43,24 @@ public class CardService {
 
     /** 公式APIにカードを1枚だけ引くAPIは無いため、一覧(キャッシュ済み)から探す。 */
     public CardsResponse.Card byId(int id) {
-        CardsResponse cards = apiClient.getCards();
-        return Stream.concat(cards.items().stream(), cards.supportItems().stream())
-                .filter(card -> card.id() == id)
-                .findFirst()
-                .orElseThrow(() -> new CardNotFoundException("card not found: " + id));
+        CardsResponse.Card card = allById().get(id);
+        if (card == null) {
+            throw new CardNotFoundException("card not found: " + id);
+        }
+        return card;
     }
 
     /** 通常のカードとタワーユニットの両方を、IDで引けるようにする。 */
     public Map<Integer, CardsResponse.Card> allById() {
         CardsResponse cards = apiClient.getCards();
-        return Stream.concat(cards.items().stream(), cards.supportItems().stream())
-                .collect(Collectors.toMap(CardsResponse.Card::id, card -> card, (first, second) -> first));
+        ById last = byId;
+        if (last == null || last.source() != cards) {
+            last = new ById(cards, Collections.unmodifiableMap(
+                    Stream.concat(cards.items().stream(), cards.supportItems().stream())
+                            .collect(Collectors.toMap(CardsResponse.Card::id, card -> card, (first, second) -> first))));
+            byId = last;
+        }
+        return last.cards();
     }
 
     /** 公式APIの英語名で引く(バランス調整の内容は英語名で書いているため)。 */
