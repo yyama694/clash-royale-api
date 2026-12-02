@@ -45,7 +45,7 @@ class RankingServiceTest {
 
     // 10月シーズンは 2026-10-05 09:00 UTC に始まった。
     private RankingService serviceAt(String now) {
-        return new RankingService(apiClient, mock(PlayerSightingLog.class),
+        return new RankingService(apiClient, mock(PlayerSightingLog.class), new ParallelApiCalls(),
                 Clock.fixed(Instant.parse(now), ZoneOffset.UTC));
     }
 

@@ -73,7 +73,8 @@ class PlayerServiceTest {
         apiClient = mock(ClashRoyaleApiClient.class);
         sightingLog = mock(PlayerSightingLog.class);
         nameIndex = mock(PlayerNameIndex.class);
-        playerService = new PlayerService(apiClient, sightingLog, nameIndex, new PlayerIndexProperties("data", true));
+        playerService = new PlayerService(apiClient, sightingLog, nameIndex, new PlayerIndexProperties("data", true),
+                new ParallelApiCalls());
     }
 
     @Test
@@ -171,7 +172,7 @@ class PlayerServiceTest {
     @Test
     void 名前検索が無効なら入力をすべてタグとして扱う() {
         PlayerService disabled = new PlayerService(apiClient, sightingLog, nameIndex,
-                new PlayerIndexProperties("data", false));
+                new PlayerIndexProperties("data", false), new ParallelApiCalls());
 
         assertEquals(new PlayerSearchResult.Found("#B0B"), disabled.search("bob", 1));
         verify(nameIndex, never()).search(anyString(), anyInt(), anyInt());
@@ -180,7 +181,7 @@ class PlayerServiceTest {
     @Test
     void タグとして扱う入力がタグの形式でなければ転送せず見つからないにする() {
         PlayerService disabled = new PlayerService(apiClient, sightingLog, nameIndex,
-                new PlayerIndexProperties("data", false));
+                new PlayerIndexProperties("data", false), new ParallelApiCalls());
 
         assertEquals(new PlayerSearchResult.NotFound("#ab/c"), playerService.search("#ab/c", 1));
         assertEquals(new PlayerSearchResult.NotFound("ab/c"), disabled.search("ab/c", 1));

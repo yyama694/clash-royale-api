@@ -29,7 +29,7 @@ class FavoriteServiceTest {
     void setUp() {
         playerService = mock(PlayerService.class);
         clanService = mock(ClanService.class);
-        favoriteService = new FavoriteService(playerService, clanService);
+        favoriteService = new FavoriteService(playerService, clanService, new ParallelApiCalls());
     }
 
     @Test

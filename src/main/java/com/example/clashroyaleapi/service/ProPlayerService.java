@@ -24,12 +24,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
@@ -47,7 +42,6 @@ public class ProPlayerService {
 
     private static final Logger log = LoggerFactory.getLogger(ProPlayerService.class);
 
-    private static final int MAX_CONCURRENT = 4;
     // 公式APIの応答のキャッシュ(2分)より長い。この画面の順位とデッキは分単位で新しい必要が薄く、
     // 取り直すたびに全員分(1人2回)を呼ぶので、人数を増やしても呼び出しが増えすぎないようにする(2026-11-09)。
     private static final Duration REFRESH_AFTER = Duration.ofMinutes(10);
@@ -60,6 +54,7 @@ public class ProPlayerService {
     private final List<ProPlayer> players;
     private final Map<String, ProPlayer> byTag;
     private final PlayerService playerService;
+    private final ParallelApiCalls parallelApiCalls;
     private final Clock clock;
     private final Executor refresher;
     private final AtomicReference<Snapshot> snapshot = new AtomicReference<>();
@@ -69,16 +64,18 @@ public class ProPlayerService {
     }
 
     @Autowired
-    public ProPlayerService(PlayerService playerService) {
-        this(ProPlayer.parse(lines("pros/players.tsv")), playerService, Clock.systemUTC(),
+    public ProPlayerService(PlayerService playerService, ParallelApiCalls parallelApiCalls) {
+        this(ProPlayer.parse(lines("pros/players.tsv")), playerService, parallelApiCalls, Clock.systemUTC(),
                 task -> Thread.ofVirtual().start(task));
     }
 
     /** @param refresher 古くなった結果の取り直しを走らせる先 */
-    ProPlayerService(List<ProPlayer> players, PlayerService playerService, Clock clock, Executor refresher) {
+    ProPlayerService(List<ProPlayer> players, PlayerService playerService, ParallelApiCalls parallelApiCalls,
+            Clock clock, Executor refresher) {
         this.players = players;
         this.byTag = players.stream().collect(Collectors.toUnmodifiableMap(ProPlayer::tag, Function.identity()));
         this.playerService = playerService;
+        this.parallelApiCalls = parallelApiCalls;
         this.clock = clock;
         this.refresher = refresher;
     }
@@ -132,18 +129,13 @@ public class ProPlayerService {
      * 取得できなかった人は、前の結果で取れていればそれを使う(一時的な失敗で、その人のデッキが消えないように)。
      */
     private List<Entry> refresh() {
-        Semaphore semaphore = new Semaphore(MAX_CONCURRENT);
-        List<Future<Entry>> futures;
-        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            futures = players.stream().map(pro -> executor.submit(() -> lookup(pro, semaphore))).toList();
-        }
+        List<Entry> fetched = parallelApiCalls.map(players, this::lookup);
         Snapshot last = snapshot.get();
         Map<String, Entry> previous = last == null ? Map.of() : last.entries().stream()
                 .filter(Entry::available)
                 .collect(Collectors.toMap(entry -> entry.pro().tag(), Function.identity()));
         List<Entry> entries = new ArrayList<>();
-        for (Future<Entry> future : futures) {
-            Entry entry = join(future);
+        for (Entry entry : fetched) {
             entries.add(entry.available() ? entry : previous.getOrDefault(entry.pro().tag(), entry));
         }
         entries.sort(ORDER);
@@ -152,8 +144,7 @@ public class ProPlayerService {
         return result;
     }
 
-    private Entry lookup(ProPlayer pro, Semaphore semaphore) throws InterruptedException {
-        semaphore.acquire();
+    private Entry lookup(ProPlayer pro) {
         try {
             PlayerResponse player = playerService.findPlayer(pro.tag());
             // 対戦履歴が取れなくても、順位とプロフィールの currentDeck は出す。
@@ -166,19 +157,6 @@ public class ProPlayerService {
             return new Entry(pro, player, playerService.currentDeckOf(player, battleLog).orElse(null));
         } catch (ClashRoyaleApiException e) {
             return new Entry(pro, null, null);
-        } finally {
-            semaphore.release();
-        }
-    }
-
-    private static <T> T join(Future<T> future) {
-        try {
-            return future.get();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(e);
-        } catch (ExecutionException e) {
-            throw new IllegalStateException(e.getCause());
         }
     }
 

@@ -22,10 +22,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 
 @Service
 public class RankingService {
@@ -51,16 +47,20 @@ public class RankingService {
 
     private final ClashRoyaleApiClient apiClient;
     private final PlayerSightingLog sightingLog;
+    private final ParallelApiCalls parallelApiCalls;
     private final Clock clock;
 
     @Autowired
-    public RankingService(ClashRoyaleApiClient apiClient, PlayerSightingLog sightingLog) {
-        this(apiClient, sightingLog, Clock.systemUTC());
+    public RankingService(ClashRoyaleApiClient apiClient, PlayerSightingLog sightingLog,
+            ParallelApiCalls parallelApiCalls) {
+        this(apiClient, sightingLog, parallelApiCalls, Clock.systemUTC());
     }
 
-    RankingService(ClashRoyaleApiClient apiClient, PlayerSightingLog sightingLog, Clock clock) {
+    RankingService(ClashRoyaleApiClient apiClient, PlayerSightingLog sightingLog, ParallelApiCalls parallelApiCalls,
+            Clock clock) {
         this.apiClient = apiClient;
         this.sightingLog = sightingLog;
+        this.parallelApiCalls = parallelApiCalls;
         this.clock = clock;
     }
 
@@ -188,22 +188,21 @@ public class RankingService {
             unless = "#clans.isEmpty() or #result.size() < T(Math).min(#clans.size(), " + WAR_TROPHIES_RANK_LIMIT + ")")
     public Map<String, Integer> warTrophiesOfTopClans(String locationId, List<ClanRankingResponse.RankedClan> clans) {
         List<ClanRankingResponse.RankedClan> targets = clans.stream().limit(WAR_TROPHIES_RANK_LIMIT).toList();
-        Map<String, Future<Integer>> futures = new LinkedHashMap<>();
-        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            for (ClanRankingResponse.RankedClan clan : targets) {
-                futures.put(clan.tag(), executor.submit(() -> apiClient.getClan(clan.tag()).clanWarTrophies()));
-            }
-        }
+        List<Optional<Integer>> trophies = parallelApiCalls.map(targets, clan -> warTrophies(clan.tag()));
         Map<String, Integer> result = new LinkedHashMap<>();
-        futures.forEach((tag, future) -> {
-            try {
-                result.put(tag, future.get());
-            } catch (ExecutionException e) {
-                log.warn("clan war trophies unavailable for {}: {}", tag, String.valueOf(e.getCause()));
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        });
+        for (int i = 0; i < targets.size(); i++) {
+            String tag = targets.get(i).tag();
+            trophies.get(i).ifPresent(value -> result.put(tag, value));
+        }
         return result;
+    }
+
+    private Optional<Integer> warTrophies(String tag) {
+        try {
+            return Optional.of(apiClient.getClan(tag).clanWarTrophies());
+        } catch (RuntimeException e) {
+            log.warn("clan war trophies unavailable for {}: {}", tag, String.valueOf(e));
+            return Optional.empty();
+        }
     }
 }

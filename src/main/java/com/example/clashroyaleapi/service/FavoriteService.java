@@ -12,29 +12,24 @@ import com.example.clashroyaleapi.domain.GameText;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.Semaphore;
 import java.util.function.Function;
 
 /**
  * お気に入りの登録・解除に使うタグと名前の決定と、お気に入り画面用のプレイヤー・クランの取得。
  * 画面用の取得は最大20件(プレイヤー10+クラン10)あり、順番に呼ぶとキャッシュが空のとき数秒かかるため、
- * 仮想スレッドで並行に取得する。同時実行数は公式APIのレート制限の値が未確認なので{@value MAX_CONCURRENT}本に絞る。
+ * 並行に取得する(ParallelApiCalls)。
  */
 @Service
 public class FavoriteService {
 
-    private static final int MAX_CONCURRENT = 4;
-
     private final PlayerService playerService;
     private final ClanService clanService;
+    private final ParallelApiCalls parallelApiCalls;
 
-    public FavoriteService(PlayerService playerService, ClanService clanService) {
+    public FavoriteService(PlayerService playerService, ClanService clanService, ParallelApiCalls parallelApiCalls) {
         this.playerService = playerService;
         this.clanService = clanService;
+        this.parallelApiCalls = parallelApiCalls;
     }
 
     /**
@@ -92,41 +87,16 @@ public class FavoriteService {
 
     private <T> List<FavoriteFetch<T>> fetchAll(List<Favorites.Entry> entries,
             Function<Favorites.Entry, T> fetch) {
-        if (entries.isEmpty()) {
-            return List.of();
-        }
-        Semaphore semaphore = new Semaphore(MAX_CONCURRENT);
-        List<Future<FavoriteFetch<T>>> futures;
-        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            futures = entries.stream()
-                    .map(entry -> executor.submit(() -> lookup(entry, fetch, semaphore)))
-                    .toList();
-        }
-        return futures.stream().map(FavoriteService::join).toList();
+        return parallelApiCalls.map(entries, entry -> lookup(entry, fetch));
     }
 
-    private <T> FavoriteFetch<T> lookup(Favorites.Entry entry, Function<Favorites.Entry, T> fetch,
-            Semaphore semaphore) throws InterruptedException {
-        semaphore.acquire();
+    private static <T> FavoriteFetch<T> lookup(Favorites.Entry entry, Function<Favorites.Entry, T> fetch) {
         try {
             return new FavoriteFetch.Found<>(entry.tag(), entry.name(), fetch.apply(entry));
         } catch (ResourceNotFoundException e) {
             return new FavoriteFetch.NotFound<>(entry.tag(), entry.name());
         } catch (ClashRoyaleApiException e) {
             return new FavoriteFetch.Unavailable<>(entry.tag(), entry.name());
-        } finally {
-            semaphore.release();
-        }
-    }
-
-    private static <T> T join(Future<T> future) {
-        try {
-            return future.get();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(e);
-        } catch (ExecutionException e) {
-            throw new IllegalStateException(e.getCause());
         }
     }
 }

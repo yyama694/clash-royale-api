@@ -26,11 +26,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.Semaphore;
 import java.util.stream.Stream;
 
 @Service
@@ -42,21 +37,22 @@ public class PlayerService {
     private static final int MAX_OFFSET = Integer.MAX_VALUE - SEARCH_PAGE_SIZE;
 
     // 同名の人を見分けるため、今のトロフィー・クランなどを添える候補の数。名前検索は1日に十数回(2026-10)と少ないが、
-    // 1回の検索で公式APIを呼ぶ数がこの人数まで増えるので絞る。同時に呼ぶ数はお気に入り画面と同じ4本にする。
+    // 1回の検索で公式APIを呼ぶ数がこの人数まで増えるので絞る。同時に呼ぶ数は ParallelApiCalls で絞る。
     public static final int CANDIDATE_DETAILS_LIMIT = 20;
-    private static final int MAX_CONCURRENT = 4;
 
     private final ClashRoyaleApiClient apiClient;
     private final PlayerSightingLog sightingLog;
     private final PlayerNameIndex nameIndex;
     private final boolean nameSearchEnabled;
+    private final ParallelApiCalls parallelApiCalls;
 
     public PlayerService(ClashRoyaleApiClient apiClient, PlayerSightingLog sightingLog, PlayerNameIndex nameIndex,
-            PlayerIndexProperties properties) {
+            PlayerIndexProperties properties, ParallelApiCalls parallelApiCalls) {
         this.apiClient = apiClient;
         this.sightingLog = sightingLog;
         this.nameIndex = nameIndex;
         this.nameSearchEnabled = properties.nameSearchEnabled();
+        this.parallelApiCalls = parallelApiCalls;
     }
 
     /**
@@ -111,41 +107,22 @@ public class PlayerService {
         if (tags.size() < 2) {
             return Map.of();
         }
-        Semaphore semaphore = new Semaphore(MAX_CONCURRENT);
-        List<Future<Optional<PlayerResponse>>> futures;
-        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            futures = tags.stream().limit(CANDIDATE_DETAILS_LIMIT)
-                    .map(tag -> executor.submit(() -> lookup(tag, semaphore)))
-                    .toList();
-        }
+        List<String> targets = tags.stream().limit(CANDIDATE_DETAILS_LIMIT).toList();
+        List<Optional<PlayerResponse>> players = parallelApiCalls.map(targets, this::lookup);
         Map<String, PlayerResponse> details = new HashMap<>();
-        for (int i = 0; i < futures.size(); i++) {
-            String tag = tags.get(i);
-            join(futures.get(i)).ifPresent(player -> details.put(tag, player));
+        for (int i = 0; i < targets.size(); i++) {
+            String tag = targets.get(i);
+            players.get(i).ifPresent(player -> details.put(tag, player));
         }
         return details;
     }
 
     // 見分けるための補足なので、1人取れなくても検索結果は出す。
-    private Optional<PlayerResponse> lookup(String tag, Semaphore semaphore) throws InterruptedException {
-        semaphore.acquire();
+    private Optional<PlayerResponse> lookup(String tag) {
         try {
             return Optional.of(findPlayer(tag));
         } catch (ClashRoyaleApiException e) {
             return Optional.empty();
-        } finally {
-            semaphore.release();
-        }
-    }
-
-    private static <T> T join(Future<T> future) {
-        try {
-            return future.get();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(e);
-        } catch (ExecutionException e) {
-            throw new IllegalStateException(e.getCause());
         }
     }
 

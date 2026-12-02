@@ -125,7 +125,7 @@ class ProPlayerServiceTest {
     }
 
     private ProPlayerService service(ProPlayer... pros) {
-        return new ProPlayerService(List.of(pros), playerService, clock, refreshes::add);
+        return new ProPlayerService(List.of(pros), playerService, new ParallelApiCalls(), clock, refreshes::add);
     }
 
     private static ProPlayer pro(String tag, String name) {
