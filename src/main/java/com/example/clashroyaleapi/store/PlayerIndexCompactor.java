@@ -15,7 +15,6 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.Clock;
 import java.time.ZoneOffset;
@@ -262,7 +261,7 @@ public class PlayerIndexCompactor {
         int next = 0;
         int rows = 0;
         boolean sorted = true;
-        Path tmp = tmpFileOf(target);
+        Path tmp = AtomicFiles.tmpOf(target);
         try (Writer out = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
             if (Files.exists(target)) {
                 try (BufferedReader reader = Files.newBufferedReader(target, StandardCharsets.UTF_8)) {
@@ -314,7 +313,7 @@ public class PlayerIndexCompactor {
             Files.deleteIfExists(tmp);
             return NOT_SORTED;
         }
-        Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        AtomicFiles.replace(tmp, target);
         return rows;
     }
 
@@ -401,20 +400,13 @@ public class PlayerIndexCompactor {
         }
     }
 
-    private static Path tmpFileOf(Path target) {
-        return target.resolveSibling(target.getFileName() + ".tmp");
-    }
-
-    // 書きかけのファイルを検索などが読まないよう、書き終えてから置き換える。
     private static void replace(Path target, List<String> lines) throws IOException {
-        Path tmp = tmpFileOf(target);
-        try (Writer writer = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
+        AtomicFiles.write(target, writer -> {
             for (String line : lines) {
                 writer.write(line);
                 writer.write('\n');
             }
-        }
-        Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        });
     }
 
     /**

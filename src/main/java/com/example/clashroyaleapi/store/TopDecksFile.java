@@ -5,11 +5,9 @@ import com.example.clashroyaleapi.domain.TopDecks;
 
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.YearMonth;
@@ -64,8 +62,7 @@ public class TopDecksFile {
 
     public void write(TopDecks topDecks) throws IOException {
         Files.createDirectories(file.toAbsolutePath().getParent());
-        Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-        try (Writer writer = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
+        AtomicFiles.write(file, writer -> {
             writer.write(topDecks.collectedAt().toString());
             if (topDecks.finishedSeason() != null) {
                 writer.write('\t');
@@ -84,9 +81,7 @@ public class TopDecksFile {
                 writer.write(String.join("\t", columns));
                 writer.write('\n');
             }
-        }
-        // 書きかけのファイルを読まないよう、書き終えてから差し替える。
-        Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        });
     }
 
     private static TopDecks.SampledDeck parseDeck(String line) {

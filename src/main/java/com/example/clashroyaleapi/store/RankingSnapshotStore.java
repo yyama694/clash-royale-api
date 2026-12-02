@@ -4,11 +4,9 @@ import com.example.clashroyaleapi.domain.RankingSnapshot;
 
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -45,8 +43,7 @@ public class RankingSnapshotStore {
     public void write(RankingSnapshot snapshot) throws IOException {
         Path file = fileOf(snapshot.takenAt());
         Files.createDirectories(file.getParent());
-        Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-        try (Writer writer = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
+        AtomicFiles.write(file, writer -> {
             writer.write(snapshot.takenAt().toString());
             writer.write('\t');
             writer.write(snapshot.finishedSeason() == null ? "" : snapshot.finishedSeason());
@@ -56,9 +53,7 @@ public class RankingSnapshotStore {
                         String.valueOf(entry.rating()), entry.name().replaceAll("[\\t\\r\\n]", " ")));
                 writer.write('\n');
             }
-        }
-        // 書きかけのファイルを読まないよう、書き終えてから差し替える。
-        Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        });
     }
 
     /** その日時の記録。無い・読めない形式なら空。 */

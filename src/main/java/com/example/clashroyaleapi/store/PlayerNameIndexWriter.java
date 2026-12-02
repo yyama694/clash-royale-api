@@ -4,11 +4,9 @@ import com.example.clashroyaleapi.store.PlayerNameIndex.IndexEntry;
 
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -96,14 +94,11 @@ final class PlayerNameIndexWriter {
     }
 
     private void writeIndex(List<IndexEntry> entries) throws IOException {
-        Path target = byNameDir.resolve(PlayerNameIndex.INDEX_FILE);
-        Path tmp = byNameDir.resolve(PlayerNameIndex.INDEX_FILE + ".tmp");
-        try (Writer writer = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
+        AtomicFiles.write(byNameDir.resolve(PlayerNameIndex.INDEX_FILE), writer -> {
             for (IndexEntry entry : entries) {
                 writer.write(entry.file() + "\t" + entry.firstKey() + "\n");
             }
-        }
-        Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        });
     }
 
     // 以前の版の索引(ハッシュで分けた0000.tsv〜4095.tsv)や、落ちたときの書きかけのファイルもここで消える。

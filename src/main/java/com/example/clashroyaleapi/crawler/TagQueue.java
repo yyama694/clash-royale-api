@@ -1,6 +1,7 @@
 package com.example.clashroyaleapi.crawler;
 
 import com.example.clashroyaleapi.client.Tags;
+import com.example.clashroyaleapi.store.AtomicFiles;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -12,7 +13,6 @@ import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -167,7 +167,7 @@ class TagQueue {
         offset = 0;
         bufferEnd = 0;
         writeAtomically(offsetFile, "0");
-        Files.move(next, queueFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        AtomicFiles.replace(next, queueFile);
         // 回ったことの記録は、次の周回を確定させた後に反映する。先に反映して落ちると、回らないまま回った扱いになる。
         for (int i = 0; i < shards; i++) {
             Path added = workDir.resolve("visited-add-" + i + ".txt");
@@ -221,8 +221,6 @@ class TagQueue {
     }
 
     private void writeAtomically(Path target, String content) throws IOException {
-        Path tmp = target.resolveSibling(target.getFileName() + ".tmp");
-        Files.writeString(tmp, content);
-        Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        AtomicFiles.write(target, writer -> writer.write(content));
     }
 }

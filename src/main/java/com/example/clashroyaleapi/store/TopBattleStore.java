@@ -4,11 +4,9 @@ import com.example.clashroyaleapi.domain.TopBattle;
 
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -119,8 +117,7 @@ public class TopBattleStore {
     }
 
     private static void write(Path file, List<TopBattle> battles) throws IOException {
-        Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-        try (Writer writer = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
+        AtomicFiles.write(file, writer -> {
             for (TopBattle battle : battles) {
                 writer.write(battle.time().toString());
                 writer.write('\t');
@@ -129,9 +126,7 @@ public class TopBattleStore {
                 writer.write(format(battle.second()));
                 writer.write('\n');
             }
-        }
-        // 書きかけのファイルを読まないよう、書き終えてから差し替える。
-        Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        });
     }
 
     private static String format(TopBattle.Side side) {

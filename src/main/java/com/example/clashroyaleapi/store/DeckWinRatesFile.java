@@ -5,11 +5,9 @@ import com.example.clashroyaleapi.domain.DeckWinRates;
 
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.YearMonth;
@@ -63,8 +61,7 @@ public class DeckWinRatesFile {
 
     public void write(DeckWinRates winRates) throws IOException {
         Files.createDirectories(file.toAbsolutePath().getParent());
-        Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-        try (Writer writer = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
+        AtomicFiles.write(file, writer -> {
             writer.write(winRates.collectedAt().toString());
             writer.write('\t');
             writer.write(String.valueOf(winRates.battles()));
@@ -82,9 +79,7 @@ public class DeckWinRatesFile {
                         deck.top().name().replaceAll("[\\t\\r\\n]", " ")));
                 writer.write('\n');
             }
-        }
-        // 書きかけのファイルを読まないよう、書き終えてから差し替える。
-        Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        });
     }
 
     private static DeckWinRates.DeckRecord parseDeck(String line) {
