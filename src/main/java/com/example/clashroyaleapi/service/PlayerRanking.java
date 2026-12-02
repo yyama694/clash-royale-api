@@ -29,6 +29,11 @@ public record PlayerRanking(List<PlayerRankingResponse.RankedPlayer> players, St
         return new PlayerRanking(players, Status.CURRENT_SEASON, null);
     }
 
+    /** 今シーズンの順位か(始まったばかりで件数が足りないときを含む)。 */
+    public boolean isCurrentSeason() {
+        return status == Status.CURRENT_SEASON || status == Status.NEW_SEASON;
+    }
+
     public static PlayerRanking newSeason(List<PlayerRankingResponse.RankedPlayer> players) {
         return new PlayerRanking(players, Status.NEW_SEASON, null);
     }

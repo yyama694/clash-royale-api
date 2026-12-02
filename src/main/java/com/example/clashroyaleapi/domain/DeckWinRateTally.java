@@ -24,7 +24,6 @@ import java.util.stream.Collectors;
  */
 public final class DeckWinRateTally {
 
-    private static final String RANKED_BATTLE_TYPE = "pathOfLegend";
 
     private final Map<String, DeckWinRates.TopPlayer> topPlayers;
     private final Instant from;
@@ -56,7 +55,7 @@ public final class DeckWinRateTally {
     }
 
     private boolean counted(BattleLogEntry battle) {
-        if (!RANKED_BATTLE_TYPE.equals(battle.type())
+        if (!battle.isRanked()
                 || battle.team() == null || battle.team().size() != 1
                 || battle.opponent() == null || battle.opponent().size() != 1) {
             return false;

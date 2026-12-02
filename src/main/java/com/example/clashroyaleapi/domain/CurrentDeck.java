@@ -24,7 +24,6 @@ import java.util.stream.Collectors;
 public record CurrentDeck(List<BattleLogEntry.Card> cards, List<BattleLogEntry.Card> supportCards,
                           boolean completedFromBattle) {
 
-    static final int DECK_SIZE = 8;
 
     /** @param battleLog 新しい順。取得できなかったときは空でよい(補わずにそのまま返す) */
     public static Optional<CurrentDeck> of(PlayerResponse player, List<BattleLogEntry> battleLog) {
@@ -46,7 +45,7 @@ public record CurrentDeck(List<BattleLogEntry.Card> cards, List<BattleLogEntry.C
                 .map(battle -> ownDeck(battle, player.tag()))
                 .flatMap(Optional::stream)
                 .toList();
-        if (deck.size() >= DECK_SIZE) {
+        if (deck.size() >= Deck.SIZE) {
             return Optional.of(new CurrentDeck(withBattleForms(deck, battleDecks), support, false));
         }
         return Optional.of(battleDecks.stream()
@@ -108,7 +107,7 @@ public record CurrentDeck(List<BattleLogEntry.Card> cards, List<BattleLogEntry.C
         }
         BattleLogEntry.Participant me = battle.team().get(0);
         if (me.tag() == null || !Tags.normalize(me.tag()).equals(Tags.normalize(playerTag))
-                || me.cards() == null || me.cards().size() != DECK_SIZE) {
+                || me.cards() == null || me.cards().size() != Deck.SIZE) {
             return Optional.empty();
         }
         return Optional.of(me.cards());

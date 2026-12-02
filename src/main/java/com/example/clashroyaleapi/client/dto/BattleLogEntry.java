@@ -19,9 +19,16 @@ public record BattleLogEntry(
         Integer leagueNumber
 ) {
 
+    /** ランク戦(旧パス・オブ・レジェンド)の type。14,000トロフィー到達後のトロフィー戦(trail)とは別。 */
+    public static final String RANKED_TYPE = "pathOfLegend";
+
     public BattleLogEntry(String type, String battleTime, GameMode gameMode, List<Participant> team,
             List<Participant> opponent, String boatBattleSide) {
         this(type, battleTime, gameMode, team, opponent, boatBattleSide, null);
+    }
+
+    public boolean isRanked() {
+        return RANKED_TYPE.equals(type);
     }
 
     /**

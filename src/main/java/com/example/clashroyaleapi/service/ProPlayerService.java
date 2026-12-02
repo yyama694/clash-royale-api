@@ -100,8 +100,7 @@ public class ProPlayerService {
 
         /** 今シーズンのランク戦の世界順位。順位が無ければ null。 */
         public Integer rank() {
-            PlayerResponse.RankedSeasonResult ranked = player == null ? null : player.currentPathOfLegendSeasonResult();
-            return ranked != null && ranked.hasRank() ? ranked.rank() : null;
+            return player == null ? null : player.currentRank();
         }
     }
 

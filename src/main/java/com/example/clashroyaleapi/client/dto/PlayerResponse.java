@@ -43,6 +43,17 @@ public record PlayerResponse(
         }
     }
 
+    /** 今シーズンのランク戦の世界順位。順位を出せない(上位に入っていない・シーズンの切り替え直後)ときは null。 */
+    public Integer currentRank() {
+        return currentPathOfLegendSeasonResult != null && currentPathOfLegendSeasonResult.hasRank()
+                ? currentPathOfLegendSeasonResult.rank() : null;
+    }
+
+    /** 世界順位がある人の今シーズンのレーティング。順位が無い人のレーティングは0などの意味の無い値なので null。 */
+    public Integer currentRankedRating() {
+        return currentRank() != null ? currentPathOfLegendSeasonResult.trophies() : null;
+    }
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ClanRef(String tag, String name) {
     }

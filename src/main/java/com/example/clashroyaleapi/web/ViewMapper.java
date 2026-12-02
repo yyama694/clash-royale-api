@@ -1012,16 +1012,9 @@ public class ViewMapper {
     }
 
     PlayerProgressView toPlayerProgress(PlayerResponse player, Instant now) {
-        PlayerResponse.RankedSeasonResult ranked = player.currentPathOfLegendSeasonResult();
         String season = YearMonth.from(SeasonCalendar.currentSeasonStart(now).atOffset(ZoneOffset.UTC)).toString();
         return new PlayerProgressView(player.trophies(), player.wins(), player.losses(),
-                ranked != null && ranked.hasRank() ? ranked.rank() : null, rankedRating(player), season);
-    }
-
-    /** ランク戦の順位が無い人のレーティングは0などの意味の無い値なので、順位があるときだけ返す。 */
-    private static Integer rankedRating(PlayerResponse player) {
-        PlayerResponse.RankedSeasonResult ranked = player.currentPathOfLegendSeasonResult();
-        return ranked != null && ranked.hasRank() ? ranked.trophies() : null;
+                player.currentRank(), player.currentRankedRating(), season);
     }
 
     public String toStreakLabel(WinLoseStreak streak, Locale locale) {
@@ -1264,8 +1257,7 @@ public class ViewMapper {
             case EMPTY -> labels.message("playerRanking.empty", locale);
             case UNAVAILABLE -> labels.message("ranking.unavailable", locale);
         };
-        boolean showChange = dayAgo != null && (ranking.status() == PlayerRanking.Status.CURRENT_SEASON
-                || ranking.status() == PlayerRanking.Status.NEW_SEASON);
+        boolean showChange = dayAgo != null && ranking.isCurrentSeason();
         Map<String, RankingSnapshot.Entry> previous = showChange ? dayAgo.byTag() : Map.of();
         return new PlayerRankingView(ranking.players().stream()
                 .map(player -> toPlayerRankingRow(player, showChange
@@ -1394,7 +1386,7 @@ public class ViewMapper {
         String inGameName = GameText.stripFormatting(player.name());
         return new ProPlayerView(badge, Tags.toPathSegment(pro.tag()), true,
                 inGameName.equalsIgnoreCase(pro.name()) ? null : inGameName,
-                entry.rank(), rankedRating(player), player.trophies(),
+                entry.rank(), player.currentRankedRating(), player.trophies(),
                 entry.deck() == null ? null : toCurrentDeck(entry.deck(), locale), channelUrl, pro.channelService());
     }
 
@@ -1413,7 +1405,7 @@ public class ViewMapper {
         if (result instanceof FavoriteFetch.Found<PlayerResponse> found) {
             PlayerResponse player = found.value();
             return new FavoritePlayerView(FavoriteRowStatus.FOUND, pathTag, tag,
-                    GameText.stripFormatting(player.name()), player.trophies(), rankedRating(player),
+                    GameText.stripFormatting(player.name()), player.trophies(), player.currentRankedRating(),
                     player.clan() == null ? null : GameText.stripFormatting(player.clan().name()),
                     player.clan() == null ? null : Tags.toPathSegment(player.clan().tag()));
         }
@@ -1462,10 +1454,8 @@ public class ViewMapper {
     }
 
     private PlayerProfileView toProfile(PlayerResponse player) {
-        PlayerResponse.RankedSeasonResult ranked = player.currentPathOfLegendSeasonResult();
         return new PlayerProfileView(player.trophies(), kingTowerLevel(player),
-                player.clan() == null ? null : GameText.stripFormatting(player.clan().name()),
-                ranked != null && ranked.hasRank() ? ranked.rank() : null);
+                player.clan() == null ? null : GameText.stripFormatting(player.clan().name()), player.currentRank());
     }
 
     public List<ClanSummaryView> toClanSummaries(List<ClanSearchResponse.ClanSummary> clans) {
@@ -1646,7 +1636,7 @@ public class ViewMapper {
             return labels.message("battletype.boatDefense", locale);
         }
         String mode = labels.gameMode(battle.type(), battle.gameMode() != null ? battle.gameMode().name() : null, locale);
-        if ("pathOfLegend".equals(battle.type())) {
+        if (battle.isRanked()) {
             OptionalInt league = RankedLeague.of(battle.leagueNumber());
             if (league.isPresent()) {
                 return labels.message("battlelog.modeWithLeague", locale, mode, leagueName(league.getAsInt(), locale));

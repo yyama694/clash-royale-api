@@ -12,6 +12,7 @@ import com.example.clashroyaleapi.client.exception.ClashRoyaleApiException;
 import com.example.clashroyaleapi.client.exception.ResourceNotFoundException;
 import com.example.clashroyaleapi.config.CrawlerProperties;
 import com.example.clashroyaleapi.domain.PlayerSighting;
+import com.example.clashroyaleapi.service.RankingService;
 import com.example.clashroyaleapi.store.PlayerSightingLog;
 
 import org.slf4j.Logger;
@@ -172,7 +173,7 @@ class Crawler {
 
     // 回すクランが1つも無いとき(初回)は、グローバルのクランランキングを起点にする。
     private List<String> clanSeeds() {
-        List<String> tags = apiClient.getClanRankings("global", SEED_RANKING_SIZE).stream()
+        List<String> tags = apiClient.getClanRankings(RankingService.GLOBAL_LOCATION_ID, SEED_RANKING_SIZE).stream()
                 .map(ClanRankingResponse.RankedClan::tag)
                 .toList();
         log.info("crawler: seeded {} clans from the global clan ranking", tags.size());
@@ -180,7 +181,8 @@ class Crawler {
     }
 
     private List<String> playerSeeds() {
-        List<String> tags = apiClient.getPathOfLegendRankings("global", SEED_RANKING_SIZE).stream()
+        List<String> tags = apiClient.getPathOfLegendRankings(RankingService.GLOBAL_LOCATION_ID, SEED_RANKING_SIZE)
+                .stream()
                 .map(PlayerRankingResponse.RankedPlayer::tag)
                 .toList();
         log.info("crawler: seeded {} players from the global player ranking", tags.size());

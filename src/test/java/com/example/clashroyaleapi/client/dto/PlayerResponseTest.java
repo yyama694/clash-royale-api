@@ -54,5 +54,19 @@ class PlayerResponseTest {
         PlayerResponse player = player(null, new PlayerResponse.RankedSeasonResult(7, 2949, 695));
 
         assertNull(player.currentPathOfLegendSeasonResult());
+        assertNull(player.currentRank());
+        assertNull(player.currentRankedRating());
+    }
+
+    @Test
+    void 今シーズンの順位とレーティングは順位を出せるときだけ返す() {
+        PlayerResponse ranked = player(new PlayerResponse.RankedSeasonResult(7, 3259, 23), null);
+        assertEquals(23, ranked.currentRank());
+        assertEquals(3259, ranked.currentRankedRating());
+
+        // シーズンの切り替え直後: レーティングが0に戻っても、前のシーズンの順位が残って返る(2026-10-05)
+        PlayerResponse reset = player(new PlayerResponse.RankedSeasonResult(7, 0, 1), null);
+        assertNull(reset.currentRank());
+        assertNull(reset.currentRankedRating());
     }
 }

@@ -93,9 +93,8 @@ public class PageSummaries {
         if (pro != null) {
             sentences.add(labels.message("player.summary." + pro.kindCode(), locale, pro.name(), pro.countryName()));
         }
-        PlayerResponse.RankedSeasonResult ranked = player.currentPathOfLegendSeasonResult();
-        if (ranked != null && ranked.hasRank()) {
-            sentences.add(labels.message("player.summary.ranked", locale, ranked.rank()));
+        if (player.currentRank() != null) {
+            sentences.add(labels.message("player.summary.ranked", locale, player.currentRank()));
         }
         if (streak != null) {
             sentences.add(labels.message("player.summary.streak." + streak.code(), locale, streak.count()));
@@ -118,9 +117,8 @@ public class PageSummaries {
     public String playerShareText(PlayerResponse player, String playerName, WinLoseStreak streak, Locale locale) {
         List<String> stats = new ArrayList<>();
         stats.add(labels.message("share.player.trophies", locale, player.trophies()));
-        PlayerResponse.RankedSeasonResult ranked = player.currentPathOfLegendSeasonResult();
-        if (ranked != null && ranked.hasRank()) {
-            stats.add(labels.message("player.ranked.rank", locale, ranked.rank()));
+        if (player.currentRank() != null) {
+            stats.add(labels.message("player.ranked.rank", locale, player.currentRank()));
         }
         if (streak != null && streak.winning()) {
             stats.add(labels.message("player.streak." + streak.code(), locale, streak.count()));
@@ -483,9 +481,7 @@ public class PageSummaries {
 
     /** 今シーズンの上位3人の名前とレーティング。3人そろわない・前のシーズンの順位を出しているときは国名だけの文にする。 */
     public String countryPlayerRankingSummary(String countryName, PlayerRanking ranking, Locale locale) {
-        boolean currentSeason = ranking.status() == PlayerRanking.Status.CURRENT_SEASON
-                || ranking.status() == PlayerRanking.Status.NEW_SEASON;
-        if (!currentSeason || ranking.players().size() < 3) {
+        if (!ranking.isCurrentSeason() || ranking.players().size() < 3) {
             return labels.message("playerRanking.country.lead", locale, countryName);
         }
         List<Object> args = new ArrayList<>(List.of(countryName));

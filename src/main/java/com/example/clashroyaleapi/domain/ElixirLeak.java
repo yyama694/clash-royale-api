@@ -24,7 +24,7 @@ public record ElixirLeak(int battles, Double winMedian, Double loseMedian) {
     /** 中央値を出す最低の対戦数。1〜2戦では、その対戦の展開でほぼ決まってしまうため。 */
     public static final int MIN_BATTLES_PER_RESULT = 3;
 
-    private static final String RANKED_BATTLE_TYPE = "pathOfLegend";
+
     // トロフィー目標(通常のトロフィー戦)。type は14,000未満が PvP、到達後が trail(trail にはイベント戦も入る)なので、モード名で見る。
     private static final Set<String> STANDARD_MODES = Set.of("Ladder");
 
@@ -71,7 +71,7 @@ public record ElixirLeak(int battles, Double winMedian, Double loseMedian) {
         if (!BattleResult.hasBothSides(battle) || battle.team().size() != 1 || battle.opponent().size() != 1) {
             return false;
         }
-        return RANKED_BATTLE_TYPE.equals(battle.type())
+        return battle.isRanked()
                 || (battle.gameMode() != null && STANDARD_MODES.contains(battle.gameMode().name()));
     }
 

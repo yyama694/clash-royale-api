@@ -10,6 +10,7 @@ import com.example.clashroyaleapi.client.exception.ResourceNotFoundException;
 import com.example.clashroyaleapi.config.CardUsageProperties;
 import com.example.clashroyaleapi.domain.CardForm;
 import com.example.clashroyaleapi.domain.CardLevel;
+import com.example.clashroyaleapi.domain.Deck;
 import com.example.clashroyaleapi.domain.DeckWinRateTally;
 import com.example.clashroyaleapi.domain.DeckWinRates;
 import com.example.clashroyaleapi.domain.GameText;
@@ -18,6 +19,7 @@ import com.example.clashroyaleapi.domain.TopBattle;
 import com.example.clashroyaleapi.domain.TopDecks;
 import com.example.clashroyaleapi.service.CardUsageService;
 import com.example.clashroyaleapi.service.DeckWinRateService;
+import com.example.clashroyaleapi.service.RankingService;
 import com.example.clashroyaleapi.service.TopBattleService;
 
 import org.slf4j.Logger;
@@ -62,8 +64,7 @@ class TopDeckCollector {
 
     private static final Logger log = LoggerFactory.getLogger(TopDeckCollector.class);
 
-    private static final int DECK_SIZE = 8;
-    private static final String RANKED_BATTLE_TYPE = "pathOfLegend";
+
     private static final Duration FAILURE_PAUSE = Duration.ofMinutes(1);
     private static final Duration ACCESS_DENIED_PAUSE = Duration.ofMinutes(30);
     // シーズン開始直後に前のシーズンの順位が取れず、少人数の今シーズンのランキングで集めた回は、翌日の決まった時刻を待たずに1時間で取り直す。
@@ -160,7 +161,7 @@ class TopDeckCollector {
 
     private void start(Instant now) {
         List<PlayerRankingResponse.RankedPlayer> ranked =
-                apiClient.getPathOfLegendRankings("global", properties.players());
+                apiClient.getPathOfLegendRankings(RankingService.GLOBAL_LOCATION_ID, properties.players());
         YearMonth season = null;
         // 今シーズンに1人もいなければ、期間を過ぎていても前のシーズンで集める(集めるものが無いため)。
         if (ranked.isEmpty()
@@ -262,9 +263,9 @@ class TopDeckCollector {
     }
 
     private static boolean isRankedDeck(BattleLogEntry battle) {
-        return RANKED_BATTLE_TYPE.equals(battle.type())
+        return battle.isRanked()
                 && battle.team() != null && battle.team().size() == 1
-                && battle.team().get(0).cards() != null && battle.team().get(0).cards().size() == DECK_SIZE;
+                && battle.team().get(0).cards() != null && battle.team().get(0).cards().size() == Deck.SIZE;
     }
 
     private void finish(Instant now) {

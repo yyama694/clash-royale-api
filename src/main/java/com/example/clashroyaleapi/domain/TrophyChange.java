@@ -1,5 +1,7 @@
 package com.example.clashroyaleapi.domain;
 
+import com.example.clashroyaleapi.client.dto.BattleLogEntry;
+
 import java.util.Optional;
 
 /**
@@ -23,7 +25,7 @@ public record TrophyChange(Kind kind, int amount) {
         }
         Kind kind = switch (battleType == null ? "" : battleType) {
             case "PvP" -> Kind.TROPHIES;
-            case "pathOfLegend" -> RankedLeague.of(leagueNumber).orElse(RankedLeague.TOP) == RankedLeague.TOP
+            case BattleLogEntry.RANKED_TYPE -> RankedLeague.of(leagueNumber).orElse(RankedLeague.TOP) == RankedLeague.TOP
                     ? Kind.RATING : null;
             default -> null;
         };

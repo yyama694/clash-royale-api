@@ -14,8 +14,6 @@ import java.util.Optional;
  */
 public record TopBattle(Instant time, Side first, Side second) {
 
-    private static final String RANKED_BATTLE_TYPE = "pathOfLegend";
-    private static final int DECK_SIZE = 8;
 
     /** elixirLeaked は消費漏れ({@link ElixirLeak})。 */
     public record Side(String tag, List<Integer> cardIds, int crowns, double elixirLeaked) {
@@ -27,7 +25,7 @@ public record TopBattle(Instant time, Side first, Side second) {
 
     /** 1対1のランク戦で、両者のデッキが8枚そろい消費漏れも入っているものだけ。 */
     public static Optional<TopBattle> of(BattleLogEntry battle) {
-        if (!RANKED_BATTLE_TYPE.equals(battle.type()) || battle.team() == null || battle.team().size() != 1
+        if (!battle.isRanked() || battle.team() == null || battle.team().size() != 1
                 || battle.opponent() == null || battle.opponent().size() != 1) {
             return Optional.empty();
         }
@@ -42,7 +40,7 @@ public record TopBattle(Instant time, Side first, Side second) {
 
     private static Optional<Side> side(BattleLogEntry.Participant participant) {
         if (participant.tag() == null || participant.elixirLeaked() == null || participant.cards() == null
-                || participant.cards().size() != DECK_SIZE) {
+                || participant.cards().size() != Deck.SIZE) {
             return Optional.empty();
         }
         return Optional.of(new Side(participant.tag(),
