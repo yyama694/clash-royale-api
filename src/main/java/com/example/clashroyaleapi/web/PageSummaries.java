@@ -40,7 +40,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.Date;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -124,7 +124,7 @@ public class PageSummaries {
             stats.add(labels.message("player.streak." + streak.code(), locale, streak.count()));
         }
         return labels.message("share.player.text", locale, playerName,
-                ListFormatter.getInstance(ULocale.forLocale(locale)).format(stats));
+                list(stats, locale));
     }
 
     /** 対戦詳細のタイトル。全部「対戦詳細」だと、いくつも開いたときにタブで見分けられないため、両者の名前を入れる。 */
@@ -199,7 +199,7 @@ public class PageSummaries {
                     .map(CardUsageView.PartnerView::name)
                     .toList();
             sentences.add(labels.message("card.summary.partners", locale,
-                    ListFormatter.getInstance(ULocale.forLocale(locale)).format(names)));
+                    list(names, locale)));
         }
         sentences.add(labels.message("card.summary.daily", locale));
         return join(sentences, locale);
@@ -211,7 +211,7 @@ public class PageSummaries {
 
     /** 調整ごとの画面。「クラロワ バランス調整 10月」のような日付つきの検索に合うよう、日付を入れる。 */
     public String balanceUpdateTitle(BalanceUpdate update, Locale locale) {
-        return labels.message("balance.update.seo.title", locale, dateOf(update.date()));
+        return labels.message("balance.update.seo.title", locale, IcuDates.day(update.date()));
     }
 
     /** 最新の調整の日付と、強化・弱体化されたカードの名前を入れる(検索結果で中身が分かるように)。 */
@@ -221,7 +221,7 @@ public class PageSummaries {
         }
         BalanceUpdate latest = updates.getFirst();
         List<String> sentences = new ArrayList<>();
-        sentences.add(labels.message("balance.summary", locale, dateOf(latest.date())));
+        sentences.add(labels.message("balance.summary", locale, IcuDates.day(latest.date())));
         for (BalanceUpdate.Kind kind : List.of(BalanceUpdate.Kind.NERF, BalanceUpdate.Kind.BUFF)) {
             List<String> cards = latest.changes().stream()
                     .filter(change -> change.kind() == kind)
@@ -230,7 +230,7 @@ public class PageSummaries {
                     .toList();
             if (!cards.isEmpty()) {
                 sentences.add(labels.message("balance.summary." + kind.code(), locale,
-                        ListFormatter.getInstance(ULocale.forLocale(locale)).format(cards)));
+                        list(cards, locale)));
             }
         }
         return join(sentences, locale);
@@ -256,7 +256,7 @@ public class PageSummaries {
             return null;
         }
         return labels.message("cards.usage.summary", locale, sampleSize,
-                ListFormatter.getInstance(ULocale.forLocale(locale)).format(names));
+                list(names, locale));
     }
 
     /** @param cardNames 絞り込んだカードの名前。絞り込んでいなければ空 */
@@ -351,13 +351,13 @@ public class PageSummaries {
 
     /** 複数枚はその言語の「AとB」の形でつなぐ(すべて入ったデッキなので、「または」の形にはしない)。 */
     private static String cardList(List<String> cardNames, Locale locale) {
-        return ListFormatter.getInstance(ULocale.forLocale(locale)).format(cardNames);
+        return list(cardNames, locale);
     }
 
     /** @param day 日ごとの動きならその日(UTC)、最新の動きなら null */
     public String movementsHeading(LocalDate day, Locale locale) {
         return day == null ? labels.message("movements.heading", locale)
-                : labels.message("movements.heading.day", locale, dateOf(day));
+                : labels.message("movements.heading.day", locale, IcuDates.day(day));
     }
 
     /**
@@ -371,7 +371,7 @@ public class PageSummaries {
         }
         String leader = report.movements().after().entries().getFirst().name();
         return day == null ? labels.message("movements.seo.title", locale, leader)
-                : labels.message("movements.seo.title.day", locale, leader, dateOf(day));
+                : labels.message("movements.seo.title.day", locale, leader, IcuDates.day(day));
     }
 
     /**
@@ -445,16 +445,16 @@ public class PageSummaries {
 
     // 日付は言語ごとにICUに書かせる(引数は日時)。サーバーのタイムゾーンで前後の日にずれないよう、その日の正午(UTC)にする。
     public String seasonHeading(YearMonth season, Locale locale) {
-        return labels.message("season.heading", locale, monthOf(season));
+        return labels.message("season.heading", locale, IcuDates.month(season));
     }
 
     public String seasonLead(YearMonth season, int players, Locale locale) {
-        return labels.message("season.lead", locale, monthOf(season), players);
+        return labels.message("season.lead", locale, IcuDates.month(season), players);
     }
 
     /** 「クラロワ 〇月 シーズン 最終順位」「〇〇 世界1位」のような検索で拾われるよう、月と1位の名前を入れる。 */
     public String seasonTitle(YearMonth season, List<PlayerRankingResponse.RankedPlayer> players, Locale locale) {
-        return labels.message("season.seo.title", locale, monthOf(season),
+        return labels.message("season.seo.title", locale, IcuDates.month(season),
                 GameText.stripFormatting(players.getFirst().name()));
     }
 
@@ -463,12 +463,7 @@ public class PageSummaries {
         if (players.size() < 3) {
             return seasonLead(season, players.size(), locale);
         }
-        List<Object> args = new ArrayList<>(List.of(monthOf(season)));
-        players.stream().limit(3).forEach(player -> {
-            args.add(GameText.stripFormatting(player.name()));
-            args.add(player.eloRating());
-        });
-        return labels.message("season.summary", locale, args.toArray());
+        return labels.message("season.summary", locale, withTopThree(IcuDates.month(season), players));
     }
 
     /**
@@ -484,12 +479,7 @@ public class PageSummaries {
         if (!ranking.isCurrentSeason() || ranking.players().size() < 3) {
             return labels.message("playerRanking.country.lead", locale, countryName);
         }
-        List<Object> args = new ArrayList<>(List.of(countryName));
-        ranking.players().stream().limit(3).forEach(player -> {
-            args.add(GameText.stripFormatting(player.name()));
-            args.add(player.eloRating());
-        });
-        return labels.message("playerRanking.country.summary", locale, args.toArray());
+        return labels.message("playerRanking.country.summary", locale, withTopThree(countryName, ranking.players()));
     }
 
     public String countryClanRankingTitle(String countryName, Locale locale) {
@@ -507,13 +497,18 @@ public class PageSummaries {
         return labels.message("ranking.country.summary", locale, args.toArray());
     }
 
-    // 月名は言語ごとにICUに書かせる(引数は日時)。サーバーのタイムゾーンで前後の月にずれないよう、月の半ばにする。
-    private static Date monthOf(YearMonth season) {
-        return Date.from(season.atDay(15).atStartOfDay(ZoneOffset.UTC).toInstant());
+    private static String list(Collection<?> items, Locale locale) {
+        return ListFormatter.getInstance(ULocale.forLocale(locale)).format(items);
     }
 
-    private static Date dateOf(LocalDate day) {
-        return Date.from(day.atTime(12, 0).toInstant(ZoneOffset.UTC));
+    /** 1つ目の引数の後に、上位3人の名前とレーティングを並べる。 */
+    private static Object[] withTopThree(Object first, List<PlayerRankingResponse.RankedPlayer> players) {
+        List<Object> args = new ArrayList<>(List.of(first));
+        players.stream().limit(3).forEach(player -> {
+            args.add(GameText.stripFormatting(player.name()));
+            args.add(player.eloRating());
+        });
+        return args.toArray();
     }
 
     private static String join(List<String> sentences, Locale locale) {

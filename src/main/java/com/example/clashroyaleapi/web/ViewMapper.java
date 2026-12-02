@@ -103,6 +103,7 @@ import com.example.clashroyaleapi.web.view.RankingReportView;
 import com.example.clashroyaleapi.web.view.SeasonLinkView;
 import com.example.clashroyaleapi.web.view.SimilarDecksView;
 import com.example.clashroyaleapi.web.view.TopPlayerDeckView;
+import com.example.clashroyaleapi.web.view.Trend;
 import com.example.clashroyaleapi.web.view.TrophyChangeView;
 import com.example.clashroyaleapi.web.view.WinRateDeckView;
 
@@ -227,11 +228,11 @@ public class ViewMapper {
         BalanceSnapshot before = usage.before();
         Optional<String> localizedSource = update.localizedSourceUrl(locale);
         return new BalanceUpdateView(update.date().toString(),
-                labels.message("balance.update.heading", locale, utcNoon(update.date())),
+                labels.message("balance.update.heading", locale, IcuDates.day(update.date())),
                 localizedSource.orElse(update.sourceUrl()),
                 labels.message(localizedSource.isPresent() ? "balance.sourceLocalized" : "balance.source", locale),
                 groups, digests,
-                before == null ? null : labels.message("balance.date", locale, utcNoon(before.collectedOn())),
+                before == null ? null : labels.message("balance.date", locale, IcuDates.day(before.collectedOn())),
                 before == null ? null : before.sampleSize(),
                 usage.latest() == null ? null : usage.latest().sampleSize(),
                 points.stream().anyMatch(point -> point.kind() == BalanceUsage.PointKind.DAYS_AFTER),
@@ -354,7 +355,7 @@ public class ViewMapper {
 
     /** 「第7回(2026年11月2日)」。 */
     public String toQuizRound(DailyQuiz.Round round, Locale locale) {
-        return labels.message("quiz.round", locale, round.number(), utcNoon(round.date()));
+        return labels.message("quiz.round", locale, round.number(), IcuDates.day(round.date()));
     }
 
     /**
@@ -365,7 +366,7 @@ public class ViewMapper {
             Locale locale) {
         String type = question.type().code();
         String name = card == null ? null : card.name();
-        String iconUrl = card == null || card.iconUrls() == null ? null : card.iconUrls().medium();
+        String iconUrl = mediumIcon(card);
         String prompt = null;
         String note = null;
         if (name != null) {
@@ -426,7 +427,7 @@ public class ViewMapper {
         CardsResponse.Card spell = cards.get(question.spellId());
         String name = spell == null ? null : spell.name();
         String spellName = labels.cardName(name, locale);
-        String iconUrl = spell == null || spell.iconUrls() == null ? null : spell.iconUrls().medium();
+        String iconUrl = mediumIcon(spell);
         int damage = question.damages().stream().mapToInt(Integer::intValue).min().orElse(0);
         int buildingDamage = question.damages().stream().mapToInt(Integer::intValue).max().orElse(0);
         String prompt = labels.optionalMessage("quiz." + type + ".prompt." + name, locale, spellName);
@@ -453,7 +454,7 @@ public class ViewMapper {
         String type = question.type().code();
         CardsResponse.Card attacker = cards.get(question.attackerId());
         String attackerName = attacker == null ? null : attacker.name();
-        String attackerIcon = attacker == null || attacker.iconUrls() == null ? null : attacker.iconUrls().medium();
+        String attackerIcon = mediumIcon(attacker);
         String attackerCondition = attackerName != null && stats.has(attackerName, CardStats.COUNT)
                 ? labels.message("quiz." + type + ".condition.perUnit", locale) : null;
         QuizView.Card attackerView = new QuizView.Card(question.attackerId(), labels.cardName(attackerName, locale),
@@ -477,8 +478,7 @@ public class ViewMapper {
                 .map(hpCard -> {
                     CardsResponse.Card card = cards.get(hpCard.id());
                     String name = card == null ? null : card.name();
-                    String iconUrl = card == null || card.iconUrls() == null ? null : card.iconUrls().medium();
-                    return new QuizView.Card(hpCard.id(), labels.cardName(name, locale), iconUrl,
+                    return new QuizView.Card(hpCard.id(), labels.cardName(name, locale), mediumIcon(card),
                             String.valueOf(hpCard.health()),
                             name == null ? null : hpCondition(name, hpCard.unit(), stats, locale));
                 })
@@ -515,10 +515,6 @@ public class ViewMapper {
             return labels.message("quiz.hp.condition.perUnit", locale);
         }
         return shield ? labels.message("quiz.hp.condition.withoutShield", locale) : null;
-    }
-
-    private static Date utcNoon(LocalDate day) {
-        return Date.from(day.atTime(12, 0).toInstant(ZoneOffset.UTC));
     }
 
     private static double oneDecimal(double value) {
@@ -591,7 +587,7 @@ public class ViewMapper {
         addStatsSection(sections, labels.message("cardStats.section.hero", locale,
                 cardAbility != null && !cardAbility.champion() ? abilityName : ability,
                 labels.message("card.hero", locale)), null, byForm.get(CardStats.Form.HERO));
-        return new CardStatsView(labels.message("cardStats.notice", locale, utcNoon(stats.asOf()),
+        return new CardStatsView(labels.message("cardStats.notice", locale, IcuDates.day(stats.asOf()),
                 labels.message("stat.TID_BUTTON_TOURNAMENT_LEVEL", locale)),
                 anyReduction ? labels.message("cardStats.towerReduction.notice", locale,
                         labels.message("stat.TID_SPELL_ATTRIBUTE_TOWER_DAMAGE", locale)) : null,
@@ -688,11 +684,11 @@ public class ViewMapper {
                 .map(partner -> {
                     CardsResponse.Card c = cardsById.get(partner.cardId());
                     return new CardUsageView.PartnerView(c.id(), labels.cardName(c.name(), locale),
-                            c.iconUrls() == null ? null : c.iconUrls().medium(), partner.percent());
+                            mediumIcon(c), partner.percent());
                 })
                 .toList();
         return new CardUsageView(
-                Math.round(card.percent() * 10) / 10.0,
+                oneDecimal(card.percent()),
                 card.users(),
                 card.sampleSize(),
                 card.rank() == 0 ? null : card.rank(),
@@ -705,7 +701,7 @@ public class ViewMapper {
     /** デッキ集計を前のシーズンの最終順位の上位で集めたときの断り書き。今シーズンのランキングで集めたときは null。 */
     public String topDecksSeasonNotice(YearMonth finishedSeason, Locale locale) {
         return finishedSeason == null ? null
-                : labels.message("topDecks.finishedSeason", locale, seasonMonth(finishedSeason));
+                : labels.message("topDecks.finishedSeason", locale, IcuDates.month(finishedSeason));
     }
 
     /**
@@ -718,7 +714,8 @@ public class ViewMapper {
         List<CardView> cards = sampledCards(deck, cardsById, true, locale);
         return new TopPlayerDeckView(player.rank(), player.name(), Tags.toPathSegment(player.tag()), player.rating(),
                 cards, sampledSupportCards(deck, cardsById, true, locale),
-                sampledDeckMeta(deck, cardsById, toNullable(Deck.averageLevel(player.levels()))));
+                deckMeta(deck.cardIds(), deck.towerTroopId(), cardsById,
+                        toNullable(Deck.averageLevel(player.levels()))));
     }
 
     /** 人気のデッキ。レベルは人ごとに違うので出さない(平均レベルも)。 */
@@ -728,7 +725,7 @@ public class ViewMapper {
         TopDecks.Player player = deck.player();
         return new PopularDeckView(popular.players(), player.rank(), player.name(), Tags.toPathSegment(player.tag()),
                 sampledCards(deck, cardsById, false, locale), sampledSupportCards(deck, cardsById, false, locale),
-                sampledDeckMeta(deck, cardsById, null), deck.cardIds());
+                deckMeta(deck.cardIds(), deck.towerTroopId(), cardsById, null), deck.cardIds());
     }
 
     /**
@@ -757,13 +754,7 @@ public class ViewMapper {
         List<CardView> supportCards = deck.towerTroopId() == null ? List.of()
                 : List.of(toCardView(deck.towerTroopId(), cardsById.get(deck.towerTroopId()), 0, CardForm.NORMAL,
                         true, locale));
-        List<Integer> elixirCosts = deck.cardIds().stream()
-                .map(id -> cardsById.get(id) == null ? null : cardsById.get(id).elixirCost())
-                .toList();
-        OptionalInt cycle = Deck.fourCardCycle(elixirCosts);
-        DeckMetaView meta = new DeckMetaView(toNullable(Deck.averageElixir(elixirCosts)),
-                cycle.isPresent() ? cycle.getAsInt() : null, null,
-                Deck.copyUrl(deck.cardIds(), deck.towerTroopId()).orElse(null));
+        DeckMetaView meta = deckMeta(deck.cardIds(), deck.towerTroopId(), cardsById, null);
         return new WinRateDeckView(deck.winRatePercent(), deck.battles(), deck.wins(), deck.players(),
                 deck.top().rank(), deck.top().name(), Tags.toPathSegment(deck.top().tag()), cards, supportCards, meta,
                 firstBelowHalf);
@@ -789,17 +780,21 @@ public class ViewMapper {
                         withLevels && towerLevel != null ? towerLevel : 0, CardForm.NORMAL, true, locale));
     }
 
-    private static DeckMetaView sampledDeckMeta(TopDecks.SampledDeck deck,
+    /** コストは公式APIのカード一覧で引く(一覧に無いカードは null)。 */
+    private static DeckMetaView deckMeta(List<Integer> cardIds, Integer towerTroopId,
             Map<Integer, CardsResponse.Card> cardsById, Double averageLevel) {
-        List<Integer> elixirCosts = deck.cardIds().stream()
+        List<Integer> elixirCosts = cardIds.stream()
                 .map(id -> cardsById.get(id) == null ? null : cardsById.get(id).elixirCost())
                 .toList();
+        return deckMeta(cardIds, towerTroopId, elixirCosts, averageLevel);
+    }
+
+    private static DeckMetaView deckMeta(List<Integer> cardIds, Integer towerTroopId, List<Integer> elixirCosts,
+            Double averageLevel) {
         OptionalInt cycle = Deck.fourCardCycle(elixirCosts);
-        return new DeckMetaView(
-                toNullable(Deck.averageElixir(elixirCosts)),
-                cycle.isPresent() ? cycle.getAsInt() : null,
-                averageLevel,
-                Deck.copyUrl(deck.cardIds(), deck.towerTroopId()).orElse(null));
+        return new DeckMetaView(toNullable(Deck.averageElixir(elixirCosts)),
+                cycle.isPresent() ? cycle.getAsInt() : null, averageLevel,
+                Deck.copyUrl(cardIds, towerTroopId).orElse(null));
     }
 
     /** 同じ8枚がいなければ「〇〇以外の7枚が同じ」のように、違うカードの名前を添える。 */
@@ -827,11 +822,11 @@ public class ViewMapper {
     public RankHistoryView toRankHistory(List<SeasonRankLog.Point> points, Locale locale) {
         long from = points.getFirst().at().getEpochSecond();
         long to = points.getLast().at().getEpochSecond();
-        int[] axis = rankAxis(points.stream().mapToInt(SeasonRankLog.Point::rank).min().orElseThrow(),
+        RankAxis axis = rankAxis(points.stream().mapToInt(SeasonRankLog.Point::rank).min().orElseThrow(),
                 points.stream().mapToInt(SeasonRankLog.Point::rank).max().orElseThrow());
-        int top = axis[0];
-        int bottom = axis[1];
-        int step = axis[2];
+        int top = axis.top();
+        int bottom = axis.bottom();
+        int step = axis.step();
 
         List<String> segments = new ArrayList<>();
         StringBuilder segment = new StringBuilder();
@@ -898,13 +893,15 @@ public class ViewMapper {
 
     static final int RANK_HISTORY_MAX_DAY_TICKS = 6;
 
+    /** 縦軸の上端・下端の順位と目盛りの間隔。 */
+    record RankAxis(int top, int bottom, int step) {
+    }
+
     /**
-     * 縦軸の上端・下端の順位と目盛りの間隔。目盛りが3〜5本ほどになるよう、間隔を1・2・5の10のべき乗倍から選ぶ。
+     * 目盛りが3〜5本ほどになるよう、間隔を1・2・5の10のべき乗倍から選ぶ。
      * 上端は1位か間隔の倍数、下端は間隔の倍数にそろえる。
-     *
-     * @return {上端, 下端, 間隔}
      */
-    static int[] rankAxis(int best, int worst) {
+    static RankAxis rankAxis(int best, int worst) {
         int step = 1;
         while ((worst - best) / (double) step > 4) {
             int magnitude = step;
@@ -919,7 +916,7 @@ public class ViewMapper {
         if (bottom <= top) {
             bottom = top + step;
         }
-        return new int[] {top, bottom, step};
+        return new RankAxis(top, bottom, step);
     }
 
     private static double ratio(double value, double from, double to) {
@@ -1077,35 +1074,31 @@ public class ViewMapper {
             CardUsage weekAgo, Locale locale) {
         String name = labels.cardName(card.name(), locale);
         CardUsage.Usage cardUsage = usage == null ? null : usage.usageOf(card.id());
-        Double percent = cardUsage == null ? null : roundPercent(cardUsage.percent());
+        Double percent = cardUsage == null ? null : oneDecimal(cardUsage.percent());
         RankChangeView change = percent == null || weekAgo == null ? null
-                : toUsageChange(percent - roundPercent(weekAgo.usageOf(card.id()).percent()), locale);
+                : toUsageChange(percent - oneDecimal(weekAgo.usageOf(card.id()).percent()), locale);
         return new CardCatalogItemView(card.id(), name,
                 searchText(name, card.name(), labels.cardAlias(card.name(), locale)),
-                card.iconUrls() == null ? null : card.iconUrls().medium(),
+                mediumIcon(card),
                 toElixirBadge(card.elixirCost(), tower, locale), card.elixirCost(),
                 percent,
                 cardUsage == null || cardUsage.rank() == 0 ? null : cardUsage.rank(),
                 change);
     }
 
-    private static double roundPercent(double percent) {
-        return Math.round(percent * 10) / 10.0;
-    }
-
     /** 画面の使用率(小数第1位)どうしの差なので、表示どおりに引き算した値と合う。 */
     private RankChangeView toUsageChange(double points, Locale locale) {
-        double rounded = roundPercent(points);
+        double rounded = oneDecimal(points);
         if (rounded > 0) {
             return new RankChangeView(labels.message("cards.usage.change.up", locale, rounded),
-                    labels.message("cards.usage.change.upLabel", locale, rounded), "up");
+                    labels.message("cards.usage.change.upLabel", locale, rounded), Trend.UP.cssClass());
         }
         if (rounded < 0) {
             return new RankChangeView(labels.message("cards.usage.change.down", locale, -rounded),
-                    labels.message("cards.usage.change.downLabel", locale, -rounded), "down");
+                    labels.message("cards.usage.change.downLabel", locale, -rounded), Trend.DOWN.cssClass());
         }
         return new RankChangeView(labels.message("cards.usage.change.same", locale),
-                labels.message("cards.usage.change.sameLabel", locale), "same");
+                labels.message("cards.usage.change.sameLabel", locale), Trend.SAME.cssClass());
     }
 
     private static String searchText(String name, String englishName, String alias) {
@@ -1165,7 +1158,7 @@ public class ViewMapper {
                 .map(opponent -> {
                     CardsResponse.Card card = cardsById.get(opponent.cardId());
                     return new CardMatchupsView.OpponentView(card.id(), labels.cardName(card.name(), locale),
-                            card.iconUrls() == null ? null : card.iconUrls().medium(), opponent.battles(),
+                            mediumIcon(card), opponent.battles(),
                             opponent.winRatePercent());
                 })
                 .toList();
@@ -1219,9 +1212,9 @@ public class ViewMapper {
         NumberFormat numbers = NumberFormat.getIntegerInstance(locale);
         List<ClanWarHistoryView.WeekView> weeks = history.weeks().stream()
                 .map(week -> new ClanWarHistoryView.WeekView(
-                        labels.message("clanWarLog.endedOn", locale, utcNoon(week.endedOn())),
+                        labels.message("clanWarLog.endedOn", locale, IcuDates.day(week.endedOn())),
                         week.rank(), week.medals(), signed(week.trophyChange(), numbers),
-                        week.trophyChange() > 0 ? "up" : week.trophyChange() < 0 ? "down" : "same",
+                        Trend.of(week.trophyChange()).cssClass(),
                         week.isFirstPlace()))
                 .toList();
         return new ClanWarHistoryView(weeks, history.firstPlaces(), history.firstPlaceStreak());
@@ -1253,7 +1246,7 @@ public class ViewMapper {
             case CURRENT_SEASON -> null;
             case NEW_SEASON -> labels.message("playerRanking.newSeason", locale, ranking.players().size());
             case FINISHED_SEASON -> labels.message("playerRanking.finishedSeason", locale,
-                    seasonMonth(ranking.finishedSeason()));
+                    IcuDates.month(ranking.finishedSeason()));
             case EMPTY -> labels.message("playerRanking.empty", locale);
             case UNAVAILABLE -> labels.message("ranking.unavailable", locale);
         };
@@ -1274,18 +1267,15 @@ public class ViewMapper {
         NumberFormat numbers = NumberFormat.getIntegerInstance(locale);
         return switch (change.kind()) {
             case UP -> new RankChangeView("▲" + numbers.format(change.places()),
-                    labels.message("playerRanking.change.up", locale, change.places()), "up");
+                    labels.message("playerRanking.change.up", locale, change.places()), Trend.UP.cssClass());
             case DOWN -> new RankChangeView("▼" + numbers.format(change.places()),
-                    labels.message("playerRanking.change.down", locale, change.places()), "down");
-            case SAME -> new RankChangeView("－", labels.message("playerRanking.change.same", locale), "same");
+                    labels.message("playerRanking.change.down", locale, change.places()), Trend.DOWN.cssClass());
+            case SAME -> new RankChangeView("－", labels.message("playerRanking.change.same", locale),
+                    Trend.SAME.cssClass());
             case NEW -> new RankChangeView("NEW",
-                    labels.message("playerRanking.change.new", locale, RankingService.MAX_PLAYER_RANKING_SIZE), "new");
+                    labels.message("playerRanking.change.new", locale, RankingService.MAX_PLAYER_RANKING_SIZE),
+                    Trend.NEW.cssClass());
         };
-    }
-
-    // 月名は言語ごとにICUに書かせる(引数は日時)。サーバーのタイムゾーンで前後の月にずれないよう、月の半ばにする。
-    private static Date seasonMonth(YearMonth season) {
-        return Date.from(season.atDay(15).atStartOfDay(ZoneOffset.UTC).toInstant());
     }
 
     private static PlayerRankingRowView toPlayerRankingRow(PlayerRankingResponse.RankedPlayer player,
@@ -1327,7 +1317,7 @@ public class ViewMapper {
     }
 
     public SeasonLinkView toSeasonLink(YearMonth season, Locale locale) {
-        return new SeasonLinkView(season.toString(), labels.message("season.name", locale, seasonMonth(season)));
+        return new SeasonLinkView(season.toString(), labels.message("season.name", locale, IcuDates.month(season)));
     }
 
     /** 終わったシーズンの最終順位の表。断り書きも24時間の変化も無い。 */
@@ -1339,7 +1329,7 @@ public class ViewMapper {
     public List<DayLinkView> toDayLinks(List<LocalDate> days, Locale locale) {
         return days.stream()
                 .map(day -> new DayLinkView(day, labels.message("movements.archive.day", locale,
-                        Date.from(day.atTime(12, 0).toInstant(ZoneOffset.UTC)))))
+                        IcuDates.day(day))))
                 .toList();
     }
 
@@ -1350,16 +1340,16 @@ public class ViewMapper {
         String changeClass = null;
         if (compared && entry.previousRank() == null) {
             change = labels.message("movements.change.new", locale);
-            changeClass = "new";
+            changeClass = Trend.NEW.cssClass();
         } else if (compared) {
             int moved = entry.previousRank() - now.rank();
             change = moved > 0 ? "↑" + numbers.format(moved) : moved < 0 ? "↓" + numbers.format(-moved) : "–";
-            changeClass = moved > 0 ? "up" : moved < 0 ? "down" : "same";
+            changeClass = Trend.of(moved).cssClass();
         }
         Integer ratingChange = entry.ratingChange();
         return new RankingReportView.TopRow(now.rank(), toLink(now), now.rating(), change, changeClass,
                 ratingChange == null ? null : signed(ratingChange, numbers),
-                ratingChange == null ? null : ratingChange > 0 ? "up" : ratingChange < 0 ? "down" : "same");
+                ratingChange == null ? null : Trend.of(ratingChange).cssClass());
     }
 
     private static PlayerLinkView toLink(RankingSnapshot.Entry entry) {
@@ -1586,12 +1576,7 @@ public class ViewMapper {
         List<Integer> elixirCosts = cards.stream().map(BattleLogEntry.Card::elixirCost).toList();
         List<Integer> cardIds = cards.stream().map(BattleLogEntry.Card::id).toList();
         Integer towerTroopId = supportCards == null || supportCards.isEmpty() ? null : supportCards.get(0).id();
-        OptionalInt cycle = Deck.fourCardCycle(elixirCosts);
-        return new DeckMetaView(
-                toNullable(Deck.averageElixir(elixirCosts)),
-                cycle.isPresent() ? cycle.getAsInt() : null,
-                toNullable(Deck.averageLevel(inGameLevels(cards))),
-                Deck.copyUrl(cardIds, towerTroopId).orElse(null));
+        return deckMeta(cardIds, towerTroopId, elixirCosts, toNullable(Deck.averageLevel(inGameLevels(cards))));
     }
 
     private static List<Integer> inGameLevels(List<BattleLogEntry.Card> cards) {
@@ -1599,6 +1584,11 @@ public class ViewMapper {
             return List.of();
         }
         return cards.stream().map(card -> CardLevel.inGame(card.level(), card.maxLevel())).toList();
+    }
+
+    /** 通常の形の画像(中サイズ)。カードが分からない・公式APIが画像を返さないときは null。 */
+    private static String mediumIcon(CardsResponse.Card card) {
+        return card == null || card.iconUrls() == null ? null : card.iconUrls().medium();
     }
 
     private static Double toNullable(OptionalDouble value) {

@@ -732,10 +732,10 @@ class ViewMapperTest {
 
     @Test
     void 順位の推移の縦軸は目盛りが4本以内になる間隔で上端と下端をそろえる() {
-        assertEquals(List.of(1, 1000, 500), Arrays.stream(ViewMapper.rankAxis(3, 950)).boxed().toList());
-        assertEquals(List.of(120, 180, 20), Arrays.stream(ViewMapper.rankAxis(120, 180)).boxed().toList());
-        assertEquals(List.of(1, 5, 1), Arrays.stream(ViewMapper.rankAxis(1, 5)).boxed().toList());
-        assertEquals(List.of(7, 8, 1), Arrays.stream(ViewMapper.rankAxis(7, 7)).boxed().toList());
+        assertEquals(new ViewMapper.RankAxis(1, 1000, 500), ViewMapper.rankAxis(3, 950));
+        assertEquals(new ViewMapper.RankAxis(120, 180, 20), ViewMapper.rankAxis(120, 180));
+        assertEquals(new ViewMapper.RankAxis(1, 5, 1), ViewMapper.rankAxis(1, 5));
+        assertEquals(new ViewMapper.RankAxis(7, 8, 1), ViewMapper.rankAxis(7, 7));
     }
 
     @Test
