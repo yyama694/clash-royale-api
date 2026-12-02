@@ -32,9 +32,19 @@ import java.util.stream.Stream;
 @RestController
 public class SitemapController {
 
-    private static final List<String> STATIC_PATHS = List.of("/", "/cards", "/decks", "/decks/popular",
-            "/decks/win-rates", "/pros", "/ranking", "/ranking/players", "/ranking/players/movements",
-            "/ranking/players/seasons", "/balance", "/quiz", "/about", "/privacy");
+    private static final List<String> SITEMAPS = List.of("/sitemap.xml", "/sitemap-players.xml", "/sitemap-clans.xml");
+
+    /**
+     * robots.txtのグループ(User-agentと、あれば巡回の間隔の秒)。名指しのグループがあると「*」のグループは読まれないため、
+     * 共通の禁止(DISALLOWED)はどのグループにも書く。
+     */
+    private record RobotsGroup(String userAgent, Integer crawlDelaySeconds) {
+    }
+
+    private static final List<RobotsGroup> ROBOTS_GROUPS = List.of(new RobotsGroup("*", null),
+            new RobotsGroup("ShapBot", 5), new RobotsGroup("ClaudeBot", 1));
+
+    private static final List<String> DISALLOWED = List.of("/favorites", "/beacon", "/player/*/battles/");
 
     /**
      * 国別ランキングをsitemapに載せる国。「クラロワ 日本 ランキング」のような国名つきの検索の入口にする(2026-10)。
@@ -74,16 +84,12 @@ public class SitemapController {
         String base = modelAttributes.siteBaseUrl(request);
         List<String> languageCodes = modelAttributes.languageCodes();
 
-        StringBuilder xml = new StringBuilder();
-        xml.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-        xml.append("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" "
-                + "xmlns:xhtml=\"http://www.w3.org/1999/xhtml\">\n");
-        Stream.of(STATIC_PATHS.stream(), cardUsageRankingPaths(), cardPaths(), cardDeckPaths(), countryRankingPaths(),
-                        movementDayPaths(), seasonPaths(), balancePaths())
+        StringBuilder xml = urlset(" xmlns:xhtml=\"http://www.w3.org/1999/xhtml\"");
+        Stream.of(SiteSection.sitemapPaths(), cardUsageRankingPaths(), cardPaths(), cardDeckPaths(),
+                        countryRankingPaths(), movementDayPaths(), seasonPaths(), balancePaths())
                 .flatMap(paths -> paths)
                 .forEach(path -> appendUrl(xml, base, path, languageCodes));
-        xml.append("</urlset>\n");
-        return xml.toString();
+        return xml.append("</urlset>\n").toString();
     }
 
     /**
@@ -95,19 +101,13 @@ public class SitemapController {
     @GetMapping(value = "/sitemap-players.xml", produces = MediaType.APPLICATION_XML_VALUE)
     public String playerSitemap(HttpServletRequest request) {
         String base = modelAttributes.siteBaseUrl(request);
-        StringBuilder xml = new StringBuilder();
-        xml.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-        xml.append("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
+        StringBuilder xml = urlset("");
         rankingHistoryService.latestSnapshot().ifPresent(snapshot -> {
             String lastmod = snapshot.takenAt().truncatedTo(ChronoUnit.SECONDS).toString();
-            snapshot.entries().forEach(entry -> xml.append("  <url>\n")
-                    .append("    <loc>").append(xmlEscape(base + "/player/" + Tags.toPathSegment(entry.tag())))
-                    .append("</loc>\n")
-                    .append("    <lastmod>").append(lastmod).append("</lastmod>\n")
-                    .append("  </url>\n"));
+            snapshot.entries().forEach(entry ->
+                    appendLoc(xml, base + "/player/" + Tags.toPathSegment(entry.tag()), lastmod));
         });
-        xml.append("</urlset>\n");
-        return xml.toString();
+        return xml.append("</urlset>\n").toString();
     }
 
     /**
@@ -118,15 +118,24 @@ public class SitemapController {
     @GetMapping(value = "/sitemap-clans.xml", produces = MediaType.APPLICATION_XML_VALUE)
     public String clanSitemap(HttpServletRequest request) {
         String base = modelAttributes.siteBaseUrl(request);
-        StringBuilder xml = new StringBuilder();
-        xml.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-        xml.append("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
-        rankingService.topClans(RankingService.GLOBAL_LOCATION_ID).forEach(clan -> xml.append("  <url>\n")
-                .append("    <loc>").append(xmlEscape(base + "/clan/" + Tags.toPathSegment(clan.tag())))
-                .append("</loc>\n")
-                .append("  </url>\n"));
-        xml.append("</urlset>\n");
-        return xml.toString();
+        StringBuilder xml = urlset("");
+        rankingService.topClans(RankingService.GLOBAL_LOCATION_ID)
+                .forEach(clan -> appendLoc(xml, base + "/clan/" + Tags.toPathSegment(clan.tag()), null));
+        return xml.append("</urlset>\n").toString();
+    }
+
+    private static StringBuilder urlset(String extraNamespaces) {
+        return new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+                .append("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"").append(extraNamespaces)
+                .append(">\n");
+    }
+
+    private static void appendLoc(StringBuilder xml, String url, String lastmod) {
+        xml.append("  <url>\n    <loc>").append(xmlEscape(url)).append("</loc>\n");
+        if (lastmod != null) {
+            xml.append("    <lastmod>").append(lastmod).append("</lastmod>\n");
+        }
+        xml.append("  </url>\n");
     }
 
     /**
@@ -144,39 +153,29 @@ public class SitemapController {
      * ShapBotは1日200万件を超えて取りに来るので、間隔も空けさせる。
      * ClaudeBotも1日約61万件(全体の4割)でCPU1つのVMを使い切っていたので、間隔を空けさせる。
      * Claudeに読まれるのはサイトへの流入につながるので、止めずに1秒に1件にする(2026-11-10にユーザーが2秒から変更)。
-     * 名指しのグループがあると「*」のグループは読まれないため、共通の禁止もそちらに書き直している。
+     * グループと禁止の一覧は ROBOTS_GROUPS・DISALLOWED。
      */
     @GetMapping(value = "/robots.txt", produces = MediaType.TEXT_PLAIN_VALUE)
     public String robots(HttpServletRequest request) {
         String base = modelAttributes.siteBaseUrl(request);
-        return """
-                User-agent: *
-                Disallow: /favorites
-                Disallow: /beacon
-                Disallow: /player/*/battles/
-
-                User-agent: ShapBot
-                Crawl-delay: 5
-                Disallow: /favorites
-                Disallow: /beacon
-                Disallow: /player/*/battles/
-
-                User-agent: ClaudeBot
-                Crawl-delay: 1
-                Disallow: /favorites
-                Disallow: /beacon
-                Disallow: /player/*/battles/
-
-                Sitemap: %s/sitemap.xml
-                Sitemap: %s/sitemap-players.xml
-                Sitemap: %s/sitemap-clans.xml
-                """.formatted(base, base, base);
+        StringBuilder text = new StringBuilder();
+        for (RobotsGroup group : ROBOTS_GROUPS) {
+            text.append("User-agent: ").append(group.userAgent()).append('\n');
+            if (group.crawlDelaySeconds() != null) {
+                text.append("Crawl-delay: ").append(group.crawlDelaySeconds()).append('\n');
+            }
+            DISALLOWED.forEach(path -> text.append("Disallow: ").append(path).append('\n'));
+            text.append('\n');
+        }
+        SITEMAPS.forEach(sitemap -> text.append("Sitemap: ").append(base).append(sitemap).append('\n'));
+        return text.toString();
     }
 
     /**
      * AI検索(ChatGPT・Claude・Perplexity等)向けの要約。当サイトのトラフィックの大半はAIクローラーで、
      * 「クラロワのプレイヤーを調べられるサイト」を聞かれたときに拾われることを狙う。
      * サイト名はmessagesを正とし、ここに二重に持たない(改名時の直し漏れを防ぐため)。
+     * 値は {site}・{base}・{languages} の名前で埋める(位置で渡すと、行を足したときに別の行に別の値が入るため)。
      */
     @GetMapping(value = "/llms.txt", produces = MediaType.TEXT_PLAIN_VALUE)
     public String llms(HttpServletRequest request) {
@@ -184,7 +183,7 @@ public class SitemapController {
         String siteName = labels.message("app.name", SupportedLanguages.INTERNATIONAL);
         String languages = String.join(", ", modelAttributes.languageCodes());
         return """
-                # %s
+                # {site}
 
                 > A fan-made Clash Royale player and clan lookup site. Unlike tools that only accept
                 > player tags, this site finds players by their in-game name, using an index of over
@@ -198,44 +197,43 @@ public class SitemapController {
                   card collection
                 - Clan search by name or tag: member list with role, trophies, donations, last seen
                 - Rankings: top 1000 players and top 1000 clans, global or by country
-                  (e.g. %s/ranking/players?country=JP, %s/ranking?country=BR)
+                  (e.g. {base}/ranking/players?country=JP, {base}/ranking?country=BR)
                 - Cards: full card list and per-card detail pages, including Evolution artwork
 
                 ## Pages
 
-                - Player and clan search: %s/
-                - Player rankings: %s/ranking/players
+                - Player and clan search: {base}/
+                - Player rankings: {base}/ranking/players
                 - Top players' decks (latest Rank Battle deck of the global top players, updated daily; filter by up to
-                  8 cards to show only decks with all of them, e.g. /decks?card=26000021&card=28000014): %s/decks
+                  8 cards to show only decks with all of them, e.g. /decks?card=26000021&card=28000014): {base}/decks
                 - Popular decks (decks with exactly the same 8 cards used by two or more of the global top players,
-                  most-used first; filterable by card like the page above): %s/decks/popular
+                  most-used first; filterable by card like the page above): {base}/decks/popular
                 - Deck win rates (win rates in this season's Rank Battles between the global top
                   players, counted from both sides of each battle; only decks with enough battles and players,
-                  updated daily): %s/decks/win-rates
+                  updated daily): {base}/decks/win-rates
                 - Pro players and content creators (their current decks and Rank Battle world rank, for players
-                  whose accounts were verified through esports records or their own channels): %s/pros
+                  whose accounts were verified through esports records or their own channels): {base}/pros
                 - Rank Battle world ranking report (who is #1 and since when, #1 changes, top 10 and biggest
-                  rating gains of the last 24 hours; recorded every 15 minutes, with a page for each day): %s/ranking/players/movements
+                  rating gains of the last 24 hours; recorded every 15 minutes, with a page for each day): {base}/ranking/players/movements
                 - Final Rank Battle standings of each finished season (global top 1000, since October 2022):
-                  %s/ranking/players/seasons
-                - Clan rankings: %s/ranking
-                - Card list: %s/cards
-                - Card usage rankings (share of the global top players using each card, updated daily): %s/cards?sort=usage
+                  {base}/ranking/players/seasons
+                - Clan rankings: {base}/ranking
+                - Card list: {base}/cards
+                - Card usage rankings (share of the global top players using each card, updated daily): {base}/cards?sort=usage
                 - Balance changes (official buffs and nerfs, with each card's usage among the global top players
-                  before the change, 1, 3 and 7 days after, and now; with a page for each change): %s/balance
+                  before the change, 1, 3 and 7 days after, and now; with a page for each change): {base}/balance
                 - Daily card quiz (10, 20 or 30 questions that change every day at 00:00 UTC: guess a card's elixir
-                  cost, order four cards by hitpoints, pick the cards one spell can take out; scores and streaks stay
-                  in the player's browser): %s/quiz
+                  cost, order four cards by hitpoints, pick the cards one spell can take out, guess the elixir cost
+                  of hero and champion abilities, and guess how many hits one card needs to take out another;
+                  scores and streaks stay in the player's browser): {base}/quiz
 
                 ## Notes
 
                 - Data comes from the official Supercell Clash Royale API.
-                - Available languages: %s
+                - Available languages: {languages}
                 - Not affiliated with or endorsed by Supercell.
-                - About this site and contact: %s/about
-                """.formatted(siteName, base, base, base, base, base, base, base, base, base, base, base, base, base, base,
-                        base, languages,
-                base);
+                - About this site and contact: {base}/about
+                """.replace("{site}", siteName).replace("{languages}", languages).replace("{base}", base);
     }
 
     private Stream<String> cardPaths() {
@@ -298,9 +296,8 @@ public class SitemapController {
      */
     private void appendUrl(StringBuilder xml, String base, String path, List<String> languageCodes) {
         String loc = base + path;
-        String langSeparator = path.contains("?") ? "&" : "?";
         Map<String, String> alternates = new LinkedHashMap<>();
-        languageCodes.forEach(code -> alternates.put(code, loc + langSeparator + "lang=" + code));
+        languageCodes.forEach(code -> alternates.put(code, Urls.withParam(loc, WebConstants.LANGUAGE_PARAM, code)));
         alternates.put("x-default", loc);
         for (String url : alternates.values()) {
             xml.append("  <url>\n");

@@ -4,11 +4,10 @@ import com.example.clashroyaleapi.config.PlayerIndexProperties;
 
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -89,11 +88,8 @@ public class GlobalModelAttributes {
         if (forwardedFromError(request) != null) {
             return null;
         }
-        String url = siteBaseUrl(request) + pageUri(request);
-        return SupportedLanguages.fromParameter(request.getParameter(WebConstants.LANGUAGE_PARAM))
-                .map(locale -> url + (url.contains("?") ? "&" : "?") + WebConstants.LANGUAGE_PARAM + "="
-                        + locale.getLanguage())
-                .orElse(url);
+        return Urls.withLanguage(siteBaseUrl(request) + pageUri(request),
+                request.getParameter(WebConstants.LANGUAGE_PARAM));
     }
 
     /** SNSのカード表示のURL(og:url)。正規URLに、カードの版(?v=)が付いていればそれだけを足す。 */
@@ -104,13 +100,7 @@ public class GlobalModelAttributes {
         if (url == null || version == null || !CARD_VERSION.matcher(version).matches()) {
             return url;
         }
-        return url + (url.contains("?") ? "&" : "?") + WebConstants.CARD_VERSION_PARAM + "=" + version;
-    }
-
-    /** 1つの言語でしか作っていない画面(SupportedLanguages#fixedLanguage)。言語メニューとhreflangを出さない。 */
-    @ModelAttribute("fixedLanguage")
-    public boolean fixedLanguage(HttpServletRequest request) {
-        return SupportedLanguages.fixedLanguage(request.getRequestURI()).isPresent();
+        return Urls.withParam(url, WebConstants.CARD_VERSION_PARAM, version);
     }
 
     @ModelAttribute("languageCodes")
@@ -124,12 +114,25 @@ public class GlobalModelAttributes {
      */
     @ModelAttribute("siteBaseUrl")
     public String siteBaseUrl(HttpServletRequest request) {
-        return ServletUriComponentsBuilder.fromRequestUri(request)
-                .replacePath(null)
-                .replaceQuery(null)
-                .build()
-                .toUriString();
+        return Urls.origin(request);
     }
+
+    /**
+     * エラー画面に詰める共通の値。@ExceptionHandler の画面には @ModelAttribute が適用されないため、
+     * GlobalExceptionHandler が呼ぶ。正規URLとog:url(NOT_ON_ERROR_PAGE)は、エラー画面を検索結果やSNSのカードに
+     * 出さないので詰めない。@ModelAttribute を足してここに足し忘れると、GlobalModelAttributesTest が知らせる。
+     */
+    public void addToErrorPage(Model model, HttpServletRequest request, Locale locale) {
+        model.addAttribute("nameSearchEnabled", nameSearchEnabled());
+        model.addAttribute("currentUri", currentUri(request));
+        model.addAttribute("pageUri", pageUri(request));
+        model.addAttribute("ogLocale", ogLocale(locale));
+        model.addAttribute("ogLocaleAlternates", ogLocaleAlternates(locale));
+        model.addAttribute("languageCodes", languageCodes());
+        model.addAttribute("siteBaseUrl", siteBaseUrl(request));
+    }
+
+    static final Set<String> NOT_ON_ERROR_PAGE = Set.of("canonicalUrl", "ogUrl");
 
     private String uriWithout(HttpServletRequest request, Set<String> excluded) {
         String errorUri = forwardedFromError(request);
@@ -139,9 +142,7 @@ public class GlobalModelAttributes {
         if (query == null || query.isBlank()) {
             return uri;
         }
-        String kept = Arrays.stream(query.split("&"))
-                .filter(param -> !excluded.contains(param.split("=", 2)[0]))
-                .collect(Collectors.joining("&"));
+        String kept = Urls.queryWithout(query, excluded);
         return kept.isEmpty() ? uri : uri + "?" + kept;
     }
 

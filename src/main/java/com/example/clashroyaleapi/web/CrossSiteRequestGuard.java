@@ -4,7 +4,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.servlet.HandlerInterceptor;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.util.Set;
 
@@ -30,7 +29,7 @@ public class CrossSiteRequestGuard implements HandlerInterceptor {
         }
         String fetchSite = request.getHeader(SEC_FETCH_SITE);
         String origin = request.getHeader(HttpHeaders.ORIGIN);
-        if (isCrossSite(fetchSite, origin, ownOrigin(request))) {
+        if (isCrossSite(fetchSite, origin, Urls.origin(request))) {
             throw new CrossSiteRequestException(request.getMethod() + " " + request.getRequestURI()
                     + " (" + SEC_FETCH_SITE + ": " + fetchSite + ", Origin: " + origin + ")");
         }
@@ -44,13 +43,5 @@ public class CrossSiteRequestGuard implements HandlerInterceptor {
             return !fetchSite.equals("same-origin") && !fetchSite.equals("none");
         }
         return origin != null && !origin.equalsIgnoreCase(ownOrigin);
-    }
-
-    // ApacheからのX-Forwarded-*を反映済みの値(forward-headers-strategy: framework)なので、本番でも https://ドメイン になる。
-    static String ownOrigin(HttpServletRequest request) {
-        return ServletUriComponentsBuilder.fromRequestUri(request)
-                .replacePath(null)
-                .replaceQuery(null)
-                .toUriString();
     }
 }

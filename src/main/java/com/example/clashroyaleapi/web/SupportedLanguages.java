@@ -7,7 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
+
 import java.util.Optional;
 import java.util.Set;
 
@@ -29,9 +29,6 @@ public final class SupportedLanguages {
             Locale.forLanguageTag("fr"), Locale.forLanguageTag("it"), Locale.forLanguageTag("ru"),
             Locale.forLanguageTag("tr"), Locale.KOREAN);
 
-    // 1つの言語でしか作っていない画面。?lang=・Cookie・Accept-Languageに関係なくこの言語で出し、言語メニューとhreflangも出さない。
-    // 今は無い(クイズは日本語だけで作ったが、2026-11-01に10言語にした)。1つの言語だけで試す画面を作るときにここへ足す。
-    private static final Map<String, Locale> FIXED_LANGUAGE_PATHS = Map.of();
 
     // 文の区切りに空白を入れない文字の種類。漢字かな交じり(日本語)・簡体字・繁体字。
     private static final Set<String> SCRIPTS_WITHOUT_SENTENCE_SPACE = Set.of("Jpan", "Hans", "Hant");
@@ -44,10 +41,6 @@ public final class SupportedLanguages {
     private SupportedLanguages() {
     }
 
-    /** その画面が1つの言語でしか作っていなければ、その言語。 */
-    public static Optional<Locale> fixedLanguage(String path) {
-        return Optional.ofNullable(path).map(FIXED_LANGUAGE_PATHS::get);
-    }
 
     /**
      * URLの ?lang= の値。hreflang・canonical・言語メニューが出す言語コード(ja/en…)と完全に一致するものだけを受け付ける。

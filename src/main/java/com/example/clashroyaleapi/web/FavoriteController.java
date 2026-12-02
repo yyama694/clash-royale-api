@@ -62,36 +62,38 @@ public class FavoriteController {
         return "favorites";
     }
 
+    // lang は押した画面の言語。JSが動かずに画面ごと戻すとき、その言語のまま戻す(検索結果などから ?lang= 付きで来た人が、
+    // 押したとたん別の言語にならないように。「これは自分」と同じ)。
     @PostMapping("/players/{tag}")
-    public ResponseEntity<?> addPlayer(@PathVariable String tag, HttpServletRequest request,
-            HttpServletResponse response) {
+    public ResponseEntity<?> addPlayer(@PathVariable String tag, @RequestParam(required = false) String lang,
+            HttpServletRequest request, HttpServletResponse response) {
         Favorites.Entry entry = favoriteService.playerEntry(tag);
-        return add(FavoriteKind.PLAYER, entry, "/player/" + entry.tag(), request, response);
+        return add(FavoriteKind.PLAYER, entry, backTo(null, "/player/" + entry.tag(), lang), request, response);
     }
 
     @PostMapping("/players/{tag}/remove")
     public ResponseEntity<?> removePlayer(@PathVariable String tag, @RequestParam(required = false) String back,
-            HttpServletRequest request, HttpServletResponse response) {
+            @RequestParam(required = false) String lang, HttpServletRequest request, HttpServletResponse response) {
         String pathTag = favoriteService.tagToRemove(tag);
-        return remove(FavoriteKind.PLAYER, pathTag, backTo(back, "/player/" + pathTag), request, response);
+        return remove(FavoriteKind.PLAYER, pathTag, backTo(back, "/player/" + pathTag, lang), request, response);
     }
 
     @PostMapping("/clans/{tag}")
-    public ResponseEntity<?> addClan(@PathVariable String tag, HttpServletRequest request,
-            HttpServletResponse response) {
+    public ResponseEntity<?> addClan(@PathVariable String tag, @RequestParam(required = false) String lang,
+            HttpServletRequest request, HttpServletResponse response) {
         Favorites.Entry entry = favoriteService.clanEntry(tag);
-        return add(FavoriteKind.CLAN, entry, "/clan/" + entry.tag(), request, response);
+        return add(FavoriteKind.CLAN, entry, backTo(null, "/clan/" + entry.tag(), lang), request, response);
     }
 
     @PostMapping("/clans/{tag}/remove")
     public ResponseEntity<?> removeClan(@PathVariable String tag, @RequestParam(required = false) String back,
-            HttpServletRequest request, HttpServletResponse response) {
+            @RequestParam(required = false) String lang, HttpServletRequest request, HttpServletResponse response) {
         String pathTag = favoriteService.tagToRemove(tag);
-        return remove(FavoriteKind.CLAN, pathTag, backTo(back, "/clan/" + pathTag), request, response);
+        return remove(FavoriteKind.CLAN, pathTag, backTo(back, "/clan/" + pathTag, lang), request, response);
     }
 
-    private String backTo(String back, String defaultTo) {
-        return "favorites".equals(back) ? "/favorites" : defaultTo;
+    private static String backTo(String back, String defaultTo, String lang) {
+        return Urls.withLanguage("favorites".equals(back) ? "/favorites" : defaultTo, lang);
     }
 
     private ResponseEntity<?> add(FavoriteKind kind, Favorites.Entry entry, String backTo,
@@ -101,7 +103,7 @@ public class FavoriteController {
             if (wantsJson(request)) {
                 return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "limit"));
             }
-            return redirect(backTo + "?favoriteLimit");
+            return redirect(Urls.withParam(backTo, "favoriteLimit", null));
         }
         favoriteCookies.write(response, kind, favorites.add(entry.tag(), entry.name()));
         return result(request, backTo, true);

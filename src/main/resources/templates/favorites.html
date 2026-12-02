@@ -46,7 +46,7 @@
                                 <a th:if="${p.clanName() != null}" th:href="@{/clan/{tag}(tag=${p.clanPathTag()})}"><bdi th:text="${p.clanName()}"></bdi></a>
                             </td>
                             <td class="cell-action">
-                                <form method="post" th:action="@{/favorites/players/{tag}/remove(tag=${p.pathTag()})}">
+                                <form method="post" th:action="@{/favorites/players/{tag}/remove(tag=${p.pathTag()},lang=${#locale.language})}">
                                     <input type="hidden" name="back" value="favorites">
                                     <button type="submit" class="btn btn-secondary btn-small" th:text="#{action.remove}"></button>
                                 </form>
@@ -85,7 +85,7 @@
                             <td class="num" th:attr="data-label=#{clan.memberCount}"
                                 th:text="${c.members() != null} ? #{favorites.clans.members(${c.members()})} : '―'"></td>
                             <td class="cell-action">
-                                <form method="post" th:action="@{/favorites/clans/{tag}/remove(tag=${c.pathTag()})}">
+                                <form method="post" th:action="@{/favorites/clans/{tag}/remove(tag=${c.pathTag()},lang=${#locale.language})}">
                                     <input type="hidden" name="back" value="favorites">
                                     <button type="submit" class="btn btn-secondary btn-small" th:text="#{action.remove}"></button>
                                 </form>

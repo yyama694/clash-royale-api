@@ -19,6 +19,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.support.RequestContextUtils;
 
 /**
  * エラー画面の組み立てを1箇所に集約する。
@@ -30,7 +31,7 @@ public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     // @ExceptionHandler には @ControllerAdvice の @ModelAttribute が適用されないため、
-    // 全画面共通の属性(言語切替リンク・hreflang・検索フォームの文言が使う)をここで自分で詰める。
+    // 全画面共通の属性(言語切替リンク・hreflang・検索フォームの文言が使う)を GlobalModelAttributes に詰めてもらう。
     private final GlobalModelAttributes modelAttributes;
 
     public GlobalExceptionHandler(GlobalModelAttributes modelAttributes) {
@@ -73,26 +74,20 @@ public class GlobalExceptionHandler {
     }
 
     private String errorView(Model model, HttpServletRequest request) {
-        model.addAttribute("currentUri", modelAttributes.currentUri(request));
-        model.addAttribute("pageUri", modelAttributes.pageUri(request));
-        model.addAttribute("siteBaseUrl", modelAttributes.siteBaseUrl(request));
-        model.addAttribute("languageCodes", modelAttributes.languageCodes());
-        model.addAttribute("nameSearchEnabled", modelAttributes.nameSearchEnabled());
+        modelAttributes.addToErrorPage(model, request, RequestContextUtils.getLocale(request));
         return "error";
     }
 
-    private HttpStatus statusOf(ClashRoyaleApiException e) {
-        if (e instanceof ResourceNotFoundException || e instanceof BattleNotFoundException
-                || e instanceof CardNotFoundException) {
-            return HttpStatus.NOT_FOUND;
-        }
-        if (e instanceof ApiRateLimitException) {
-            return HttpStatus.TOO_MANY_REQUESTS;
-        }
-        // 403は公式APIのIP許可リスト起因、つまりこちら側の設定不備なので利用者には5xxとして見せる。
-        if (e instanceof ApiAccessDeniedException || e instanceof ApiUnavailableException) {
-            return HttpStatus.SERVICE_UNAVAILABLE;
-        }
-        return HttpStatus.INTERNAL_SERVER_ERROR;
+    // 例外の種類はsealedで決まっているので、種類を足すとここがコンパイルエラーになって振り分けの足し忘れに気付ける。
+    static HttpStatus statusOf(ClashRoyaleApiException e) {
+        return switch (e) {
+            case ResourceNotFoundException notFound -> HttpStatus.NOT_FOUND;
+            case BattleNotFoundException notFound -> HttpStatus.NOT_FOUND;
+            case CardNotFoundException notFound -> HttpStatus.NOT_FOUND;
+            case ApiRateLimitException rateLimit -> HttpStatus.TOO_MANY_REQUESTS;
+            // 403は公式APIのIP許可リスト起因、つまりこちら側の設定不備なので利用者には5xxとして見せる。
+            case ApiAccessDeniedException accessDenied -> HttpStatus.SERVICE_UNAVAILABLE;
+            case ApiUnavailableException unavailable -> HttpStatus.SERVICE_UNAVAILABLE;
+        };
     }
 }

@@ -5,6 +5,7 @@ import com.example.clashroyaleapi.web.CrossSiteRequestGuard;
 import com.example.clashroyaleapi.web.GlobalModelAttributes;
 import com.example.clashroyaleapi.web.HumanCheckInterceptor;
 import com.example.clashroyaleapi.web.LanguageInterceptor;
+import com.example.clashroyaleapi.web.SiteSection;
 import com.example.clashroyaleapi.web.SupportedLanguages;
 import com.example.clashroyaleapi.web.WebConstants;
 
@@ -47,9 +48,9 @@ public class WebConfig implements WebMvcConfigurer {
 
     private static final Duration STATIC_CACHE_MAX_AGE = Duration.ofDays(365);
 
-    // 通行証の確かめ(HumanCheckInterceptor)の対象。正体を隠したボットが取りに来るプレイヤー・クランの画面(2026-11-12)と、
-    // 絞り込みの組み合わせ(8枚の部分集合×10言語)をたどられて1日数十万件取られたデッキ画面(2026-11-30)。
-    static final String[] HUMAN_CHECK_PATHS = {"/player/**", "/clan/**", "/decks", "/decks/**"};
+    // 通行証の確かめ(HumanCheckInterceptor)と、他サイトからの送信の拒否(CrossSiteRequestGuard)の対象。理由は SiteSection。
+    static final String[] HUMAN_CHECK_PATHS = SiteSection.pathPatterns(SiteSection.Treatment.HUMAN_CHECK);
+    static final String[] CROSS_SITE_GUARD_PATHS = SiteSection.pathPatterns(SiteSection.Treatment.CROSS_SITE_GUARD);
 
     private final GlobalModelAttributes modelAttributes;
     private final HumanCheckProperties humanCheckProperties;
@@ -101,10 +102,8 @@ public class WebConfig implements WebMvcConfigurer {
     }
 
     // 対応外の言語・壊れた値は指定が無かったものとして扱う(Cookie・Accept-Languageで決まる)。
-    // 1つの言語でしか作っていない画面は、何が指定されてもその言語にする。
     private static Optional<Locale> requestedLanguage(HttpServletRequest request) {
-        return SupportedLanguages.fixedLanguage(request.getRequestURI())
-                .or(() -> SupportedLanguages.fromParameter(request.getParameter(WebConstants.LANGUAGE_PARAM)));
+        return SupportedLanguages.fromParameter(request.getParameter(WebConstants.LANGUAGE_PARAM));
     }
 
     @Override
@@ -119,7 +118,7 @@ public class WebConfig implements WebMvcConfigurer {
                     .addPathPatterns(HUMAN_CHECK_PATHS);
         }
         registry.addInterceptor(new LanguageInterceptor(localeResolver(), modelAttributes));
-        registry.addInterceptor(new CrossSiteRequestGuard()).addPathPatterns("/favorites/**", "/me/**", "/human-check", "/human-check/press");
+        registry.addInterceptor(new CrossSiteRequestGuard()).addPathPatterns(CROSS_SITE_GUARD_PATHS);
     }
 
     private static String humanCheckResource(String name) {

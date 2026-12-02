@@ -67,10 +67,7 @@ public class MeController {
 
     // 押した画面の言語(?lang=)で戻す。検索結果などから ?lang= 付きで来た人が、押したとたん別の言語にならないように。
     private static ResponseEntity<Void> redirectToPlayer(String pathTag, String lang) {
-        String path = "/player/" + UriUtils.encodePathSegment(pathTag, StandardCharsets.UTF_8)
-                + SupportedLanguages.fromParameter(lang)
-                        .map(locale -> "?" + WebConstants.LANGUAGE_PARAM + "=" + locale.getLanguage())
-                        .orElse("");
+        String path = Urls.withLanguage("/player/" + UriUtils.encodePathSegment(pathTag, StandardCharsets.UTF_8), lang);
         return ResponseEntity.status(HttpStatus.SEE_OTHER).location(URI.create(path)).build();
     }
 }

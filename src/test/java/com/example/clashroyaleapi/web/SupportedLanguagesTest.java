@@ -78,12 +78,6 @@ class SupportedLanguagesTest {
         assertTrue(SupportedLanguages.fromParameter(null).isEmpty());
     }
 
-    @Test
-    void 言語を固定する画面は今は無くクイズも10言語で出す() {
-        assertTrue(SupportedLanguages.fixedLanguage("/quiz").isEmpty());
-        assertTrue(SupportedLanguages.fixedLanguage("/").isEmpty());
-        assertTrue(SupportedLanguages.fixedLanguage(null).isEmpty());
-    }
 
     @Test
     void OGPの言語は対応言語ごとに代表的な国を付ける() {

@@ -43,7 +43,7 @@ public class LanguageInterceptor implements HandlerInterceptor {
         }
         Optional<Locale> language = SupportedLanguages.fromParameter(requested);
         if (isFromOwnPage(request.getHeader(CrossSiteRequestGuard.SEC_FETCH_SITE),
-                request.getHeader(HttpHeaders.REFERER), CrossSiteRequestGuard.ownOrigin(request))) {
+                request.getHeader(HttpHeaders.REFERER), Urls.origin(request))) {
             language.ifPresent(locale -> localeResolver.setLocale(request, response, locale));
         }
         // 存在しないURLのエラー画面は、転送しても同じエラーになるだけなので、転送せずにそのまま描く。
@@ -52,8 +52,7 @@ public class LanguageInterceptor implements HandlerInterceptor {
         }
         String uri = modelAttributes.currentUri(request);
         String target = language
-                .map(locale -> uri + (uri.contains("?") ? "&" : "?") + WebConstants.LANGUAGE_PARAM + "="
-                        + locale.getLanguage())
+                .map(locale -> Urls.withParam(uri, WebConstants.LANGUAGE_PARAM, locale.getLanguage()))
                 .orElse(uri);
         response.setStatus(HttpServletResponse.SC_SEE_OTHER);
         response.setHeader(HttpHeaders.LOCATION, target);

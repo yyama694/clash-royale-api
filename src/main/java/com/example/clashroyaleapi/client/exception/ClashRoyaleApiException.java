@@ -5,7 +5,9 @@ package com.example.clashroyaleapi.client.exception;
  * web層がSpringのHTTPクライアント例外(RestClientResponseException等)を直接知らなくて済むよう、
  * client層でこの型に変換してから投げる。messageKeyは画面表示用メッセージの解決に使う。
  */
-public class ClashRoyaleApiException extends RuntimeException {
+public abstract sealed class ClashRoyaleApiException extends RuntimeException
+        permits ApiAccessDeniedException, ApiRateLimitException, ApiUnavailableException, BattleNotFoundException,
+        CardNotFoundException, ResourceNotFoundException {
 
     private final String messageKey;
 

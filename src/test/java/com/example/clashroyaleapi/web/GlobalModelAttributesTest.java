@@ -5,9 +5,16 @@ import com.example.clashroyaleapi.config.PlayerIndexProperties;
 import jakarta.servlet.RequestDispatcher;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.ui.ExtendedModelMap;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.ModelAttribute;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -115,6 +122,22 @@ class GlobalModelAttributesTest {
         request.setAttribute(RequestDispatcher.ERROR_REQUEST_URI, "/nonexistent");
 
         assertNull(attributes.canonicalUrl(request));
+    }
+
+    /** @ExceptionHandler の画面には @ModelAttribute が効かないので、足した値をエラー画面に詰め忘れないように。 */
+    @Test
+    void エラー画面には正規URLとog_url以外の共通の値をすべて詰める() {
+        Model model = new ExtendedModelMap();
+        attributes.addToErrorPage(model, request("/player/ZZZ", "lang=en"), Locale.JAPANESE);
+
+        Set<String> expected = Arrays.stream(GlobalModelAttributes.class.getMethods())
+                .map(method -> method.getAnnotation(ModelAttribute.class))
+                .filter(Objects::nonNull)
+                .map(ModelAttribute::value)
+                .filter(name -> !GlobalModelAttributes.NOT_ON_ERROR_PAGE.contains(name))
+                .collect(Collectors.toSet());
+        assertEquals(expected, model.asMap().keySet());
+        assertEquals("ja_JP", model.getAttribute("ogLocale"));
     }
 
     private static MockHttpServletRequest request(String uri, String query) {

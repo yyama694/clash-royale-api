@@ -12,10 +12,26 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class WebConfigTest {
 
     // InterceptorRegistry#addPathPatterns と同じ解釈(PathPatternParser)で当てはめる。
-    private static boolean humanCheckApplies(String path) {
-        return Arrays.stream(WebConfig.HUMAN_CHECK_PATHS)
+    private static boolean applies(String[] patterns, String path) {
+        return Arrays.stream(patterns)
                 .map(PathPatternParser.defaultInstance::parse)
                 .anyMatch(pattern -> pattern.matches(PathContainer.parsePath(path)));
+    }
+
+    private static boolean humanCheckApplies(String path) {
+        return applies(WebConfig.HUMAN_CHECK_PATHS, path);
+    }
+
+    @Test
+    void 他サイトからの送信を拒否するのはCookieと通行証を変える画面() {
+        for (String path : new String[] {
+                "/favorites", "/favorites/players/2VG8GV9UV", "/favorites/clans/QP2LQJUP/remove", "/me/2VG8GV9UV",
+                "/me/2VG8GV9UV/remove", "/human-check", "/human-check/press"}) {
+            assertTrue(applies(WebConfig.CROSS_SITE_GUARD_PATHS, path), path);
+        }
+        for (String path : new String[] {"/", "/player/2VG8GV9UV", "/decks", "/beacon", "/favoritesx"}) {
+            assertFalse(applies(WebConfig.CROSS_SITE_GUARD_PATHS, path), path);
+        }
     }
 
     @Test
