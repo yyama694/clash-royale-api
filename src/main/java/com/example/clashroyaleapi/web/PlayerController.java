@@ -115,11 +115,8 @@ public class PlayerController {
         model.addAttribute("rankedLeague", viewMapper.toCurrentRankedLeague(player, locale));
         model.addAttribute("playerName", playerName);
         model.addAttribute("playerPathTag", playerPathTag);
-        model.addAttribute("favorite",
-                favoriteCookies.refreshName(request, response, FavoriteKind.PLAYER, playerPathTag, playerName)
-                        .contains(playerPathTag));
-        model.addAttribute("favoriteLimit", favoriteLimit != null);
-        model.addAttribute("favoriteHint", !favoriteCookies.hasAny(request));
+        favoriteCookies.addButtonState(model, request, response, FavoriteKind.PLAYER, playerPathTag, playerName,
+                favoriteLimit != null);
         model.addAttribute("isMe", meCookie.read(request).filter(playerPathTag::equals).isPresent());
         ProBadgeView pro = proPlayerService.find(player.tag()).map(found -> viewMapper.toProBadge(found, locale))
                 .orElse(null);

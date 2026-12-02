@@ -13,8 +13,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -49,7 +47,7 @@ public class BalanceController {
 
     @GetMapping("/balance/{date}")
     public String update(@PathVariable String date, Model model, Locale locale) {
-        BalanceUpdate update = balanceService.update(parse(date))
+        BalanceUpdate update = balanceService.update(DatedPages.day(date))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         model.addAttribute("updates", views(List.of(update), locale));
         model.addAttribute("single", true);
@@ -63,13 +61,5 @@ public class BalanceController {
         return updates.stream()
                 .map(update -> viewMapper.toBalanceUpdate(update, balanceService.usage(update), cardsByName, locale))
                 .toList();
-    }
-
-    private static LocalDate parse(String date) {
-        try {
-            return LocalDate.parse(date);
-        } catch (DateTimeParseException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
     }
 }

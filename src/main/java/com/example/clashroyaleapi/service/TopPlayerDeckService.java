@@ -43,7 +43,7 @@ public class TopPlayerDeckService {
      * @param finishedSeason 前のシーズンの最終順位の上位で集めたときのシーズン。今シーズンのランキングで集めたときは null
      */
     public record Page(Instant collectedAt, List<TopDecks.SampledDeck> decks, int total, int page, int from,
-                       boolean hasNext, int sampleSize, Integer topRank, YearMonth finishedSeason) {
+                       boolean hasNext, int sampleSize, Integer topRank, YearMonth finishedSeason) implements DeckPage {
     }
 
     /**
@@ -56,7 +56,25 @@ public class TopPlayerDeckService {
      * @param finishedSeason {@link Page#finishedSeason()}と同じ
      */
     public record PopularPage(Instant collectedAt, List<PopularDeck> decks, int total, int page, int from,
-                              boolean hasNext, int players, int sampleSize, YearMonth finishedSeason) {
+                              boolean hasNext, int players, int sampleSize, YearMonth finishedSeason)
+            implements DeckPage {
+    }
+
+    /** デッキ画面と人気のデッキ画面の1ページに共通の項目(ページ送りと集計)。 */
+    public interface DeckPage {
+        Instant collectedAt();
+
+        YearMonth finishedSeason();
+
+        List<?> decks();
+
+        int total();
+
+        int page();
+
+        int from();
+
+        boolean hasNext();
     }
 
     /**

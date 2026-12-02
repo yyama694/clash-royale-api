@@ -8,6 +8,7 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.stereotype.Component;
+import org.springframework.ui.Model;
 import org.springframework.web.util.WebUtils;
 
 import java.nio.charset.StandardCharsets;
@@ -51,6 +52,19 @@ public class FavoriteCookies {
         Favorites updated = favorites.updateName(tag, name);
         writeIfChanged(request, response, kind, favorites, updated);
         return updated;
+    }
+
+    /**
+     * プレイヤー情報画面・クラン情報画面の☆ボタン(layout.html の favoriteButton)に要る値を詰める。
+     * 登録済みで保存名と違えば、Cookieの名前も書き直す。
+     *
+     * @param limitReached 上限で登録できなかった後の表示か(JSなしで押したときの転送先の ?favoriteLimit)
+     */
+    public void addButtonState(Model model, HttpServletRequest request, HttpServletResponse response,
+            FavoriteKind kind, String pathTag, String name, boolean limitReached) {
+        model.addAttribute("favorite", refreshName(request, response, kind, pathTag, name).contains(pathTag));
+        model.addAttribute("favoriteLimit", limitReached);
+        model.addAttribute("favoriteHint", !hasAny(request));
     }
 
     /** 中身が変わっていなければ書かない(画面を開くたびにSet-Cookieを返さないため)。 */

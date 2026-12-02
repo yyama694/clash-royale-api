@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -43,16 +42,15 @@ public class RankingMovementController {
 
     @GetMapping("/ranking/players/movements/{date}")
     public String day(@PathVariable String date, Model model, Locale locale) {
-        LocalDate day = parse(date);
+        LocalDate day = DatedPages.day(date);
         Optional<RankingHistoryService.Report> report = historyService.day(day);
         if (report.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         List<LocalDate> days = historyService.archiveDays();
         fill(model, report, day, locale);
-        model.addAttribute("previousDay", days.stream().filter(other -> other.isBefore(day)).findFirst().orElse(null));
-        model.addAttribute("nextDay", days.stream().filter(other -> other.isAfter(day)).reduce((a, b) -> b)
-                .orElse(null));
+        model.addAttribute("previousDay", DatedPages.previous(days, day).orElse(null));
+        model.addAttribute("nextDay", DatedPages.next(days, day).orElse(null));
         return "ranking-movements";
     }
 
@@ -66,13 +64,5 @@ public class RankingMovementController {
         model.addAttribute("stale", report.map(historyService::isStale).orElse(false));
         model.addAttribute("rankingSize", RankingService.MAX_PLAYER_RANKING_SIZE);
         model.addAttribute("topSize", RankingHistoryService.TOP_SIZE);
-    }
-
-    private static LocalDate parse(String date) {
-        try {
-            return LocalDate.parse(date);
-        } catch (DateTimeParseException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
     }
 }

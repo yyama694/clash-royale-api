@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.YearMonth;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Locale;
 
@@ -42,7 +41,7 @@ public class SeasonRankingController {
 
     @GetMapping("/ranking/players/seasons/{season}")
     public String season(@PathVariable String season, Model model, Locale locale) {
-        YearMonth month = parse(season);
+        YearMonth month = DatedPages.month(season);
         List<PlayerRankingResponse.RankedPlayer> players = rankingService.finalStandings(month)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         List<YearMonth> seasons = rankingService.finishedSeasons();
@@ -51,18 +50,10 @@ public class SeasonRankingController {
         model.addAttribute("pageDescription", pageSummaries.seasonSummary(month, players, locale));
         model.addAttribute("lead", pageSummaries.seasonLead(month, players.size(), locale));
         model.addAttribute("ranking", viewMapper.toFinalStandings(players));
-        model.addAttribute("previousSeason", seasons.stream().filter(other -> other.isBefore(month)).findFirst()
+        model.addAttribute("previousSeason", DatedPages.previous(seasons, month)
                 .map(other -> viewMapper.toSeasonLink(other, locale)).orElse(null));
-        model.addAttribute("nextSeason", seasons.stream().filter(other -> other.isAfter(month)).reduce((a, b) -> b)
+        model.addAttribute("nextSeason", DatedPages.next(seasons, month)
                 .map(other -> viewMapper.toSeasonLink(other, locale)).orElse(null));
         return "season-ranking";
-    }
-
-    private static YearMonth parse(String season) {
-        try {
-            return YearMonth.parse(season);
-        } catch (DateTimeParseException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
     }
 }

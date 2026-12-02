@@ -85,11 +85,8 @@ public class ClanController {
         model.addAttribute("clanPathTag", clanPathTag);
         model.addAttribute("join", join);
         model.addAttribute("shareText", pageSummaries.clanShareText(clanName, join, locale));
-        model.addAttribute("favorite",
-                favoriteCookies.refreshName(request, response, FavoriteKind.CLAN, clanPathTag, clanName)
-                        .contains(clanPathTag));
-        model.addAttribute("favoriteLimit", favoriteLimit != null);
-        model.addAttribute("favoriteHint", !favoriteCookies.hasAny(request));
+        favoriteCookies.addButtonState(model, request, response, FavoriteKind.CLAN, clanPathTag, clanName,
+                favoriteLimit != null);
         model.addAttribute("members",
                 viewMapper.toMembers(clanService.sortMembers(clan.memberList(), sortKey, direction),
                         rankingHistoryService.currentWorldRanks(), locale));

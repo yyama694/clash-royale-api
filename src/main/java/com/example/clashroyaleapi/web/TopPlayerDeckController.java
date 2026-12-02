@@ -59,12 +59,7 @@ public class TopPlayerDeckController {
             model.addAttribute("decks", result.decks().stream()
                     .map(deck -> viewMapper.toTopPlayerDeck(deck, cardsById, locale))
                     .toList());
-            addCollected(result.collectedAt(), result.finishedSeason(), model, locale);
-            model.addAttribute("total", result.total());
-            model.addAttribute("from", result.from());
-            model.addAttribute("to", result.from() == 0 ? 0 : result.from() + result.decks().size() - 1);
-            model.addAttribute("prevPage", result.page() > 1 ? result.page() - 1 : null);
-            model.addAttribute("nextPage", result.hasNext() ? result.page() + 1 : null);
+            addPage(result, model, locale);
         });
         // 8枚とも選んだら束ねても1件で、この画面の一覧と同じなので、人気のデッキへの入口は出さない。
         model.addAttribute("showPopularLink", selected.size() < TopPlayerDeckService.MAX_FILTER_CARDS);
@@ -89,12 +84,7 @@ public class TopPlayerDeckController {
             model.addAttribute("popularDecks", result.decks().stream()
                     .map(popular -> viewMapper.toPopularDeck(popular, cardsById, locale))
                     .toList());
-            addCollected(result.collectedAt(), result.finishedSeason(), model, locale);
-            model.addAttribute("total", result.total());
-            model.addAttribute("from", result.from());
-            model.addAttribute("to", result.from() == 0 ? 0 : result.from() + result.decks().size() - 1);
-            model.addAttribute("prevPage", result.page() > 1 ? result.page() - 1 : null);
-            model.addAttribute("nextPage", result.hasNext() ? result.page() + 1 : null);
+            addPage(result, model, locale);
         });
         return "popular-decks";
     }
@@ -133,6 +123,16 @@ public class TopPlayerDeckController {
         return selected.stream()
                 .map(id -> viewMapper.cardName(cardsById.get(id), locale))
                 .toList();
+    }
+
+    /** ページ送り(何件目から何件目か・前後のページ)と集計の時刻。 */
+    private void addPage(TopPlayerDeckService.DeckPage result, Model model, Locale locale) {
+        addCollected(result.collectedAt(), result.finishedSeason(), model, locale);
+        model.addAttribute("total", result.total());
+        model.addAttribute("from", result.from());
+        model.addAttribute("to", result.from() == 0 ? 0 : result.from() + result.decks().size() - 1);
+        model.addAttribute("prevPage", result.page() > 1 ? result.page() - 1 : null);
+        model.addAttribute("nextPage", result.hasNext() ? result.page() + 1 : null);
     }
 
     private void addCollected(Instant collectedAt, YearMonth finishedSeason, Model model, Locale locale) {

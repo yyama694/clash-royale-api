@@ -75,12 +75,17 @@ public class RankingController {
         model.addAttribute("rows", clanLocationIdFor(country).map(id -> toClanRankingRows(id, locale))
                 .orElseGet(List::of));
         // 国別タブはすでにその国に絞っているため、グローバルタブだけ「国・地域」列を出す。
-        model.addAttribute("showLocation", country == null || country.isBlank());
+        model.addAttribute("showLocation", isGlobal(country));
         return "fragments/layout :: rankingTable(rows=${rows}, showLocation=${showLocation})";
     }
 
+    /** 国の指定が無ければ世界のランキング。 */
+    private static boolean isGlobal(String country) {
+        return country == null || country.isBlank();
+    }
+
     private Optional<String> clanLocationIdFor(String country) {
-        if (country == null || country.isBlank()) {
+        if (isGlobal(country)) {
             return Optional.of(RankingService.GLOBAL_LOCATION_ID);
         }
         return locationService.byCountryCode(locationService.countries(), country).map(c -> c.locationId());
@@ -127,14 +132,14 @@ public class RankingController {
     @GetMapping("/ranking/players/table")
     public String playerRankingTable(@RequestParam(required = false) String country, Model model, Locale locale) {
         // 24時間の変化は世界の記録しか無いので、世界のタブだけに付ける。
-        boolean global = country == null || country.isBlank();
+        boolean global = isGlobal(country);
         model.addAttribute("ranking", viewMapper.toPlayerRanking(playerRankingFor(country),
                 global ? rankingHistoryService.dayAgoSnapshot().orElse(null) : null, locale));
         return "fragments/layout :: playerRankingTable(ranking=${ranking}, detailed=true)";
     }
 
     private PlayerRanking playerRankingFor(String country) {
-        if (country == null || country.isBlank()) {
+        if (isGlobal(country)) {
             return rankingService.topPlayers(RankingService.GLOBAL_LOCATION_ID, PLAYER_RANKING_SIZE);
         }
         // 国が一覧に無ければ、グローバルの内容をその国のものとして見せないよう空にする(画面は「取得できません」を出す)。
