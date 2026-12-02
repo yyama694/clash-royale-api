@@ -1409,9 +1409,7 @@ public class ViewMapper {
                     player.clan() == null ? null : GameText.stripFormatting(player.clan().name()),
                     player.clan() == null ? null : Tags.toPathSegment(player.clan().tag()));
         }
-        FavoriteRowStatus status = result instanceof FavoriteFetch.NotFound<PlayerResponse>
-                ? FavoriteRowStatus.NOT_FOUND : FavoriteRowStatus.UNAVAILABLE;
-        return new FavoritePlayerView(status, pathTag, tag, result.name(), null, null, null, null);
+        return new FavoritePlayerView(statusOf(result), pathTag, tag, result.name(), null, null, null, null);
     }
 
     public List<FavoriteClanView> toFavoriteClanRows(List<FavoriteFetch<ClanResponse>> results) {
@@ -1426,9 +1424,16 @@ public class ViewMapper {
             return new FavoriteClanView(FavoriteRowStatus.FOUND, pathTag, tag,
                     GameText.stripFormatting(clan.name()), clan.clanScore(), clan.members());
         }
-        FavoriteRowStatus status = result instanceof FavoriteFetch.NotFound<ClanResponse>
-                ? FavoriteRowStatus.NOT_FOUND : FavoriteRowStatus.UNAVAILABLE;
-        return new FavoriteClanView(status, pathTag, tag, result.name(), null, null);
+        return new FavoriteClanView(statusOf(result), pathTag, tag, result.name(), null, null);
+    }
+
+    // sealedなので、取得の結果の種類を足すとここがコンパイルで止まる(以前は知らない種類を「取得できない」にしていた)。
+    private static FavoriteRowStatus statusOf(FavoriteFetch<?> result) {
+        return switch (result) {
+            case FavoriteFetch.Found<?> found -> FavoriteRowStatus.FOUND;
+            case FavoriteFetch.NotFound<?> notFound -> FavoriteRowStatus.NOT_FOUND;
+            case FavoriteFetch.Unavailable<?> unavailable -> FavoriteRowStatus.UNAVAILABLE;
+        };
     }
 
     public List<CountryOptionView> toCountryOptions(List<Country> countries, Locale locale) {

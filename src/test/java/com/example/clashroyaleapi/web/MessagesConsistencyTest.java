@@ -14,13 +14,18 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -86,6 +91,28 @@ class MessagesConsistencyTest {
         return properties.stringPropertyNames().stream()
                 .filter(key -> key.startsWith(PRIVACY_PREFIX))
                 .collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    /** 文言に無いキーは、画面にキーの名前(??キー_ja??)が出るだけでテストは通ってしまうため。 */
+    @Test
+    void テンプレートの固定のキーはすべて英語の文言にある() throws IOException {
+        Properties english = load("messages.properties");
+        Pattern fixedKey = Pattern.compile("#\\{([A-Za-z][A-Za-z0-9_.-]*)\\s*[}(]");
+        Set<String> used = new TreeSet<>();
+        Set<String> missing = new TreeSet<>();
+        try (Stream<Path> files = Files.walk(Path.of("src/main/resources/templates"))) {
+            for (Path file : files.filter(file -> file.toString().endsWith(".html")).toList()) {
+                Matcher matcher = fixedKey.matcher(Files.readString(file));
+                while (matcher.find()) {
+                    used.add(matcher.group(1));
+                    if (!english.containsKey(matcher.group(1))) {
+                        missing.add(file.getFileName() + ": " + matcher.group(1));
+                    }
+                }
+            }
+        }
+        assertTrue(used.size() > 400, "templates not found: " + used.size());
+        assertEquals(Set.of(), missing);
     }
 
     @Test

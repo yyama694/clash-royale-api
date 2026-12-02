@@ -31,10 +31,10 @@ public class CacheConfig {
 
     private static final String FINISHED_SEASON_TTL = "expireAfterWrite=1h";
 
-    // 一覧に無い名前で @Cacheable を足しても動くよう、既定も持っておく。
+    // 一覧に無い名前で @Cacheable を足しても動くよう、既定も持っておく(足し忘れは CacheConfigTest で止める)。
     private static final String DEFAULT_SPEC = "maximumSize=200," + TTL;
 
-    private static final Map<String, String> SPECS = Map.ofEntries(
+    static final Map<String, String> SPECS = Map.ofEntries(
             // 1件=プレイヤー1人(所持カード約120枚)。
             Map.entry("players", "maximumSize=300," + TTL),
             // 1件=クラン1つ(メンバー50人)。
