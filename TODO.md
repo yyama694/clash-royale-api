@@ -134,7 +134,6 @@
 1. トップページの表示速度が公式APIの応答に引きずられる(ユーザー判断で見送り)。キャッシュが空だと1.4秒、API障害時は最大24秒。案: 並列化/短いタイムアウト/ネガティブキャッシュ/定期ジョブでの先取得
 2. キャッシュが切れた瞬間に同じAPIを同時に何度も呼ぶ(ユーザー判断で見送り)。共有キャッシュは`@Cacheable(sync = true)`にする
 3. 国一覧のキャッシュが2分で切れる。有効期間を長くする(例: 1日)
-4. `LocationService#byCountryCode`が本番コードから未使用(テストからだけ)
 
 ## 画面デザイン・アクセシビリティ
 
@@ -410,22 +409,58 @@ ICU4Jでjarが24.8MB→40.0MBに増えた(大半は全言語分のロケール�
 
 - **スマホではヘッダーのメニュー10項目のうち、最初の4つ(検索・個人ランキング・ランキングの動き・デッキ)しか見えない**。残りの6つ(プロ・クリエイター・クランランキング・カード・バランス調整・クイズ・お気に入り)は横にスクロールしないと出ない(幅390pxで確認。右端のぼかしはある)。先頭の「検索」はロゴと同じトップページへのリンク。毎日来る理由になるクイズ・お気に入りを前に出すなど、並びを見直す。どの項目が押されているかの数字は無いので、決めるならメニューのリンクにも経路の目印を付けて数えてから(「アクセス集計の改善案」のトップページの目印と同じ考え)
 
-## ソースコードの行数削減候補(2026-11-09)
+## ソースコードのレビュー(圧縮とバグの入りにくさ。2026-12-02)
 
-現状のJava 215ファイル(約15,900行)とThymeleaf 24ファイル(約4,350行)を静的に確認。利用者操作ではなく、ソースの重複とコメントを中心に見た。修正はしていない。行数だけを減らして読みやすさや保守性を落とさないことを優先する。
+ユーザーの「ソースコードの圧縮やバグ混入しにくさを観点にソースコードレビューして。改善案をメモしておいて」。masterの`6ee0b36`で`src/main`(Java 222ファイル・HTML 27ファイル・設定)を読み、文言のキーはスクリプトで照合した。コードは直していない。行番号は`6ee0b36`のもの。11/9の「行数削減候補」「品質・セキュリティ確認」はこの節にまとめ直した(引き継いだ項目に「11/9から」と書いた)。
 
-- **中: 変更履歴・調査経緯を説明するコメントを整理する**。Javaにはコメント行が約2,500行あり、Java・テンプレートを合わせて日付を含むコメントが約99行見つかった(ViewMapper.java、layout.html、quiz.htmlなど)。動作条件・制約・理由は残し、進捗ログにある日付や過去の確認経緯だけを削る候補。すべて削れるわけではないが、最も副作用の少ない削減策。
-- **低: ファイルを一時ファイルに書いてatomic moveする共通処理**。`RankingSnapshotStore`・`TopDecksFile`・`DeckWinRatesFile`・`TopBattleStore`・`PlayerNameIndexWriter`・`PlayerIndexCompactor`で、UTF-8 Writer・`.tmp`・`ATOMIC_MOVE`の枠組みが重複している。シリアライズ部分は各クラスに残し、保存枠だけ共通化すれば数十行弱を減らせる可能性がある。`.tmp`の扱い、親ディレクトリ作成、例外時の後始末がクラスごとに同じか確認してから判断する。
-- **低: プレイヤー・クラン検索フォームのHTML**。`templates/fragments/layout.html`の検索フォーム4断片(920行付近)はラベル・入力欄・送信ボタンの骨格が似ている。共通化で少し減らせるが、プレイヤー名検索だけのヒント表示と再検索時の値保持があり、汎用化で条件分岐が増えるなら現状維持の方が読みやすい。
-- **圧縮対象にしない**。`ViewMapper.java`(約1,650行)は表示項目ごとの変換が多く、機能単位にファイルを分けても合計行数はほぼ減らない。`layout.html`(約1,440行)・`quiz.html`(約1,050行)からJSを別ファイルに移してもソース行数は減らず、minify(配信用に空白などを削る処理)は配信物のサイズを減らすだけ。10言語の文言やデータ定義を一行化・短縮しても保守性を損なう割に、実質的な削減にならない。
+**結論**: 減らせる行数は全部やってもJava本体の約2%(約350行)と文言の約60行で、圧縮の効き目は小さい(11/9の見立てと同じ)。効き目が大きいのは、同じ判断を何か所にも手で書いているところを1か所にすること。今は片方を直し忘れても画面は動くので気付けず、`CLAUDE.md`に「〇〇を足したら△△も足す」と書いて人が覚えているところもある。
 
-**まとめ**: 大幅な削減に直結する重複は見当たらない。手を付けるならコメントの履歴部分から。保存処理の共通化と検索フォームの統合は効果が小さいため、今後同じ処理を直す機会があれば合わせて検討する。これは静的な行数削減のレビューで、全215 Javaファイルの動作不具合を網羅的に検査したものではない。テストは実行していない。
+**今のステップ数**(減った量を後で測る基準。git管理のファイルだけで`.md`を除く。実ステップは空行とコメント行を除いた行):
 
-## ソースコードの品質・セキュリティ確認(2026-11-09)
+| 種類 | 物理行 | 実ステップ |
+|---|---:|---:|
+| Java本体(222ファイル) | 16,977 | 12,295 |
+| HTML(27ファイル。中のJSを含む) | 4,500 | 3,832 |
+| CSS | 3,518 | 2,785 |
+| テスト(95ファイル) | 12,573 | 10,000 |
+| 文言(10言語) | 11,302 | 10,766 |
+| スクリプト・データ・設定 | 6,109 | 5,166 |
+| 合計 | 54,979 | 44,844 |
 
-- **低: Cookieに`Secure`属性がない**。`FavoriteCookies`・`MeCookie`・`CountryPreference`のCookie生成と、`WebConfig`の言語Cookie設定にHTTPS限定属性が見当たらない。本番はHTTPSだが、HTTPでアクセスした場合はHTTPSへ転送される前に、既存CookieがHTTPリクエストに付いて送られる可能性がある。お気に入りには保存したプレイヤー・クランのタグと名前、「これは自分」にはプレイヤータグが入るが、認証情報ではなく、ゲーム上の公開情報が中心。HTTPS応答で`Secure`を付ける方法を検討する(ローカルHTTP起動との両立に注意)。
+**すぐ直せるもの**(小さく、今すでに食い違っている)
+- `llms.txt`(`SitemapController`226〜228)のクイズの説明に、スキルのエリクサー(11/8〜)と何発で倒せるか(11/27〜)が無い。同じ文の`.formatted()`は`base`を16回、位置で渡している(236〜238)。1つずれると別の行に別の値が入るので、`{base}`の置き換えなど名前で埋める形にする。
+- お気に入りの☆をJSなしで押したときの転送(`FavoriteController`104・121)に`?lang=`が付かない。「これは自分」(`MeController`68〜74)は押した画面の言語で戻している。JSの動かない人だけ、押すと別の言語に変わりうる。
+- 使われていない文言が6つ(`player.pageTitle`・`clan.pageTitle`・`battlelog.col.time`・`.mode`・`.result`・`.detail`)。10言語で約60行。
+- `QuizService.HITS_FROM`(62。使うのは161)は11/27を過ぎ、今日から先の問題には効かない(過去の日のクイズを出す画面は無い)。消す(その日付より前を使うテストも直す)。
+- `.claude/skills/ranking-live/scripts/__pycache__/collect.cpython-312.pyc`がgitに入っている。`git rm --cached`して`.gitignore`に`__pycache__/`を足す。
 
-入力値の扱い、CSRF対策、HTML挿入箇所、API例外変換、ファイル保存・並行処理を静的に確認した範囲で、ほかに追加で記録する問題は見つからなかった。コード変更・テスト実行はしていない。キャッシュ失効時の同時API呼び出しは既存の「パフォーマンス」に記録済みで、再掲していない。
+**高**
+- **公式APIの並列の呼び出しを1つの部品にし、同時に呼ぶ数をサイト全体で抑える**。`PlayerService`(114〜150)・`FavoriteService`(98付近)・`ProPlayerService`(136付近)が同じ形の並列取得を持ち、`MAX_CONCURRENT = 4`と`join()`も3クラスに同じものがある。`Semaphore`はメソッドの中で毎回作るので、上限4は1回のリクエストの中でしか効かない(10リクエストが同時に来れば40本)。`RankingService.warTrophiesOfTopClans`(187〜208)は上限なしで20クラン分を同時に呼ぶ。「運用・堅牢性」の`too many concurrent streams`(同時の呼び出しが多すぎて503)の対策を入れるにも、今は4か所を直すことになる。上限をサイト全体で共有する部品にまとめれば約70行減り、上限を1か所で決められる。
+- **画面の種類ごとの扱いを1つの一覧から作る**。新しい画面を足すたびに、入れるかを決めて揃える一覧が4つある: sitemapの`SitemapController.STATIC_PATHS`(35〜37)、`?lang=`を付ける`LanguageLinkFilter.SECTIONS`(31〜32)、通行証の`WebConfig.HUMAN_CHECK_PATHS`(52)、CSRFの対象を直書きした`WebConfig`122行目。今は`CLAUDE.md`の「sitemapに載せたら`SECTIONS`にも足す」を人が覚えて揃えていて、漏れても画面は動く。まず「`STATIC_PATHS`の各パスの最初の区切りがすべて`SECTIONS`にある」ことを確かめるテストを足す。その上で、画面の区分(sitemap・言語のリンク・通行証・CSRF)を1つのenumにまとめて各一覧を作り、`robots()`のDisallowの3回の繰り返しもそこから作る。
+
+**中**
+- **公式APIの癖と決まった値を知る場所を1つにする**。ランク戦かどうかの`"pathOfLegend"`が6か所(`ViewMapper`1649・`TrophyChange`26・`TopBattle`17・`ElixirLeak`27・`DeckWinRateTally`27・`TopDeckCollector`66)→`BattleLogEntry`に`isRanked()`。今シーズンの順位の有無`ranked != null && ranked.hasRank()`が6か所(`PageSummaries`97・122、`ViewMapper`1018・1024・1468、`ProPlayerService`104)→`PlayerResponse`に`currentRank()`など。順位の癖は10/5と11/1に見つけて直しており、次の癖も1か所で直せるようにする。ほかに、デッキの8枚が3か所(`Deck.SIZE`・`CurrentDeck`27・`TopDeckCollector`65)、タグの形`[0-9A-Z]{3,15}`が3か所(`Tags`14・`FavoriteCookies`32・`MeCookie`23)、`"global"`の直書きが3か所(`Crawler`175・183、`TopDeckCollector`163。`RankingService.GLOBAL_LOCATION_ID`がある)、順位表が今シーズンのものかの判定が2か所(`ViewMapper`1267・`PageSummaries`486。`PlayerRanking`に`isCurrentSeason()`)。
+- **Cookieの書き出しを1つにする(11/9の「`Secure`が無い」もここで直す)**。`FavoriteCookies.write`(63〜72)・`MeCookie.cookie`(39〜46。「お気に入りのCookieと同じ設定」と書いて手で揃えている)・`CountryPreference.remember`(45〜51)・`HumanCheckController.respond`(62〜73)で属性が揃っていない。`Secure`は通行証だけにあり、国の選択には`SameSite=Lax`も無い。1つの部品で、`Path=/`・`HttpOnly`・`SameSite=Lax`と、HTTPSのときだけ`Secure`(`request.isSecure()`。ローカルのHTTPとも両立する)を必ず付ける。約20行減り、Cookieを足すときに属性を考えなくてよくなる。
+- **URLにパラメータを足す処理を1つにする**。`?`か`&`を選んでつなぐ処理が5か所(`GlobalModelAttributes`94・107、`LanguageInterceptor`55、`MeController`70〜73、`LanguageLinkFilter`69〜70)、クエリを手で分ける処理が2か所(`GlobalModelAttributes.uriWithout`134〜145、`LanguageLinkFilter.hasLanguage`78〜83)ある。`FavoriteController`の`backTo + "?favoriteLimit"`(104)は、`backTo`に`?`が付いた時点で壊れる。`UriComponentsBuilder`か1つの部品にする。
+- **サイトのURLの組み立てを1つにする**。`GlobalModelAttributes.siteBaseUrl`(126〜132)と`CrossSiteRequestGuard.ownOrigin`(50〜55)が同じ組み立てを別々に持つ。CSRFの確かめの側だけがずれると、正しい利用者の送信が403になる(10/14の「これは自分」と同じ症状)。
+- **エラー画面にも画面と同じ共通の値を詰める**。`@ExceptionHandler`の画面には`@ModelAttribute`が効かないので、`GlobalExceptionHandler.errorView`(75〜82)が`GlobalModelAttributes`の一部を手で写している。ヘッダー・フッターに値を足すと、ふだん見ないエラー画面だけが崩れる。`GlobalModelAttributes`に全部を詰めるメソッドを作り、両方から呼ぶ。
+- **sealedの型はswitchで分け、種類の足し忘れをコンパイルで止める**。`FavoriteFetch`はsealedなのに、`ViewMapper`(1410〜1438)はinstanceofで分け、どれでもなければ「取得できない」にする(プレイヤーとクランで2回)。例外の`ClashRoyaleApiException`はsealedでなく、`GlobalExceptionHandler.statusOf`(84〜97)は知らない例外を500にする。sealedにしてswitchで分ければ、種類を足したときに直す場所をコンパイラが教える。
+- **キャッシュ名と文言のキーの食い違いをテストで止める**。`@Cacheable`の名前が`CacheConfig.SPECS`に無いと、黙って既定(200件・2分)になる。最も重い対戦履歴(9/21にFull GCで画面が止まったのを受けて、キャッシュごとに上限を分けて80件にしている)の名前を片方だけ変えると、上限が200件に戻っても気付けない。テンプレートの`#{キー}`が文言に無いと、画面にキーの名前(`??キー_ja??`など)が出るだけでテストは通る。どちらも今は揃っている(キャッシュ14件・テンプレートの固定のキー466件)ので、揃っていることを確かめるテストを足す(Springを起動しない普通のテストで書ける)。
+- **ファイルの保存(一時ファイルに書いて差し替える)を1つの部品にする(11/9から。範囲を広げた)**。7クラス9か所(`RankingSnapshotStore`47〜61・`TopDecksFile`66〜89・`DeckWinRatesFile`65〜87・`TopBattleStore`122〜134・`PlayerNameIndexWriter`100〜106・`PlayerIndexCompactor`266〜317と405〜417・`TagQueue`136〜170と224〜226)。どれも`ATOMIC_MOVE`で差し替え、ディスクへの書き出しを待つ処理(fsync)は無い。まとめると約50行減り、fsyncを入れるか(取り逃すと埋められないランキングの記録など)を1か所で決められる。一時ファイルの名前と失敗したときの後始末の違いは、まとめるときに確かめる。
+
+**低**(そのファイルを直すついでに)
+- `ViewMapper`: 中サイズの画像をnullを避けて取る式が7か所(368・429・456・480・691・1092・1175)、デッキの指標の計算が3か所(760〜766・794〜802・1589〜1600)、小数1桁に丸める同じ式が3か所(524・695・1099)、上がった・下がったのCSSのクラス名の文字列が5か所(1108〜1115・1231・1285〜1288・1365・1370。enumにする)。`rankAxis`(907〜923)は`int[]`を返し、何番目が何かを覚えて使う(recordにする)。
+- 日付をICUに渡す形にする変換が4つ(`ViewMapper`の`utcNoon`520・`seasonMonth`1295・`toDayLinks`1347〜、`PageSummaries`の`monthOf`・`dateOf`515〜521。同じコメントが`PageSummaries`514と`ViewMapper`1294にある)。`PageSummaries`の`ListFormatter`の作成が5回(129・204・235・261・356)、上位3人の引数作りが2回(468〜473・491〜496)。
+- `ClashRoyaleApiClient`: `response == null || response.items() == null ? List.of() : …`が5か所、タグのキャッシュキーのSpELが5か所(`FINISHED_SEASONS_KEY`のように定数にする)、シーズン一覧の取得が2つのメソッドに(168〜177・186〜195)。
+- クラスパスのファイルを読む部品が4つ(`CardStatsService`・`ProPlayerService`・`BalanceService`の`lines()`と`WebConfig.humanCheckResource`)。
+- Controller: `TopPlayerDeckController`のページ送りが2回(63〜67・93〜97。Serviceの`Page`と`PopularPage`も同じ項目)、日付を読んで無ければ404と前後の日のリンクが3画面(`BalanceController`・`RankingMovementController`・`SeasonRankingController`)、お気に入りの状態の設定(`PlayerController`118〜122・`ClanController`88〜92)、`RankingController`の`country == null || country.isBlank()`が4回。
+- `SitemapController`の3つのsitemapのXMLの頭。`RankingHistoryService`の「記録が古い」の判定が3回(126・191・232)。`CardService`の`byId`と`allById`の`Stream.concat`(`allById`は呼ぶたびにMapを作り直す)。
+- `DailyQuiz`: `of()`の重ね書きが5つ(145〜165)。`chooseSlots`(268)は同じ型(`List<Integer>`)の出力引数を4つ取り、取り違えてもコンパイルが通る(結果をrecordで返す)。
+- `SupportedLanguages.FIXED_LANGUAGE_PATHS`は空(`Map.of()`)なのに、`WebConfig`・`GlobalModelAttributes`・`LanguageSuggestionAdvice`から使っている。使う予定が無ければ仕組みごと消す。
+- `layout.html`のsessionStorageを安全に使う`storage()`が2つ(289・536)。JSを別ファイルに出すのは、行数が減らないので今はしない(11/9と同じ判断)。
+- 11/9から: 検索フォーム4断片(`layout.html`920行付近)の共通化(条件分岐が増えるなら今のまま)。コメントの経緯の整理(Javaのコメントは11/9の約2,500行→2,676行)。ただし日付つきの経緯の多くは「なぜこの守りがあるか」の説明で、消すと同じ間違いを繰り返しやすくなる。消すのは今の動きに関係しない経緯(例: `layout.html`465の`favoriteUsed`)だけにする。
+
+**分けないもの・確かめて問題なかったもの**: `ViewMapper`(1,676行)を画面ごとに分けても行数は減らず、11/1以降の変更も5回と少ないので今は分けない(11/9と同じ)。ランキングの記録(`SeasonRankLog`)は記録のスレッドと画面のスレッドから同時に触るが、メソッドの同期と`volatile`で守られている。
 
 ## サイトの情報のファクトチェック
 
