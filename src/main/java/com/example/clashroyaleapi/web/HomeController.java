@@ -21,7 +21,7 @@ import java.util.Optional;
 @Controller
 public class HomeController {
 
-    // 2026-09-20にユーザー判断で100人に変更(以前は「トップページを軽く保つ」方針で10人にしていた)。
+    // 2026-09-20にユーザーが決めた(件数を変えるときはユーザーに確かめる)。
     private static final int PLAYER_RANKING_SIZE = 100;
 
     private final RankingService rankingService;

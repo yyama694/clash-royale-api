@@ -7,7 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.time.Duration;
 
 /**
- * このサイトのCookieの属性を1か所で決める(以前はCookieごとに書いていて、Secure・SameSiteの有無が揃っていなかった)。
+ * このサイトのCookieの属性を1か所で決める(Cookieごとに書くと、Secure・SameSiteの有無が揃わなくなる)。
  * どれも Path=/・HttpOnly(JSからは読まない)・SameSite=Lax で、HTTPSで来たときは Secure も付ける
  * (本番はApacheがHTTPSで受けて X-Forwarded-Proto で伝える。ローカルのHTTPでは付けない)。
  * SameSite=Lax は他サイトからのPOSTにCookieを送らないだけで、その応答のSet-Cookieまでは止めない。

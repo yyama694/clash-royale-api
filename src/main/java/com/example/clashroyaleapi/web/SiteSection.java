@@ -8,7 +8,7 @@ import java.util.stream.Stream;
 /**
  * パスの最初の区切りごとの画面の種類と、その扱い。sitemap(SitemapController)・?lang= を付けるリンク
  * (LanguageLinkFilter)・通行証の確かめと他サイトからの送信の拒否の対象(WebConfig)は、どれもここから作る。
- * 新しい種類の画面を足したら、ここに足して扱いを決める(以前は4つの一覧を手で揃えていた)。
+ * 新しい種類の画面を足したら、ここに足して扱いを決める(一覧を別々に持つと、足し忘れても画面は動くので気付けない)。
  */
 public enum SiteSection {
 

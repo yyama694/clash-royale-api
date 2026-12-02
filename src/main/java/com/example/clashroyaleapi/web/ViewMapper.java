@@ -1417,7 +1417,7 @@ public class ViewMapper {
         return new FavoriteClanView(statusOf(result), pathTag, tag, result.name(), null, null);
     }
 
-    // sealedなので、取得の結果の種類を足すとここがコンパイルで止まる(以前は知らない種類を「取得できない」にしていた)。
+    // sealedなので、取得の結果の種類を足すとここがコンパイルで止まる。
     private static FavoriteRowStatus statusOf(FavoriteFetch<?> result) {
         return switch (result) {
             case FavoriteFetch.Found<?> found -> FavoriteRowStatus.FOUND;

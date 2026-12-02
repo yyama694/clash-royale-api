@@ -230,6 +230,16 @@
             });
         });
     </script>
+    <!--/* sessionStorageは、使えない環境(一部のプライベートモードなど)では触るだけで例外になる。失敗したら null を返す。 */-->
+    <script>
+        function withSessionStorage(action) {
+            try {
+                return action(window.sessionStorage);
+            } catch (e) {
+                return null;
+            }
+        }
+    </script>
     <!--/*
       戻るリンク(.back-link)を「ひとつ前の画面」に戻す。行き先はブラウザの履歴に任せ(history.back)、
       文言だけ直前のページのパスから決める。サーバーから戻り先を決めると、戻った先の画面でも
@@ -284,25 +294,18 @@
                     return null;
                 }
             }
-            function storage(action) {
-                try {
-                    return action(window.sessionStorage);
-                } catch (e) {
-                    return null;
-                }
-            }
 
             var referrer = document.referrer ? sameOrigin(document.referrer) : null;
             var backFrom = null;
             if (referrer && referrer.pathname === location.pathname) {
-                backFrom = storage(function (s) { return s.getItem(storageKey); });
+                backFrom = withSessionStorage(function (s) { return s.getItem(storageKey); });
             } else {
                 if (referrer) {
                     // hrefにも使うので、別タブで開いたときに言語が切り替わらないよう lang は落とす。
                     referrer.searchParams.delete('lang');
                     backFrom = referrer.pathname + referrer.search;
                 }
-                storage(function (s) {
+                withSessionStorage(function (s) {
                     if (backFrom) {
                         s.setItem(storageKey, backFrom);
                     } else {
@@ -316,7 +319,7 @@
             // ?lang= 付きのリンクで来ただけの画面は、言語の設定を変えていないので読み直さない。
             var languageKey = 'languageRenderedAt:' + location.pathname;
             function languageChanged() {
-                return storage(function (s) {
+                return withSessionStorage(function (s) {
                     return (s.getItem(languageKey) || '') !== (s.getItem('languageChangedAt') || '');
                 });
             }
@@ -327,7 +330,7 @@
                 location.replace(url.href);
             }
             function rememberLanguage() {
-                storage(function (s) { s.setItem(languageKey, s.getItem('languageChangedAt') || ''); });
+                withSessionStorage(function (s) { s.setItem(languageKey, s.getItem('languageChangedAt') || ''); });
             }
             var navigation = performance.getEntriesByType('navigation')[0];
             if (navigation && navigation.type === 'back_forward' && languageChanged()) {
@@ -343,7 +346,7 @@
             // 下の遷移の置き換えより先に登録する(置き換えは既定の動作を止めるため)。
             document.addEventListener('click', function (event) {
                 if (event.target.closest('.lang-menu a[href]')) {
-                    storage(function (s) { s.setItem('languageChangedAt', String(Date.now())); });
+                    withSessionStorage(function (s) { s.setItem('languageChangedAt', String(Date.now())); });
                 }
             });
 
@@ -445,12 +448,9 @@
                     var label = favorite ? button.dataset.labelRemove : button.dataset.labelAdd;
                     button.setAttribute('aria-label', label);
                     button.setAttribute('title', label);
-                    // お気に入りを表示する他の画面(トップページなど)がbfcacheから古いまま戻ってこないよう、変更時刻を残す。
-                    try {
-                        sessionStorage.setItem('favoritesChangedAt', String(Date.now()));
-                    } catch (e) {
-                        // ストレージが使えない環境ではあきらめる(その画面はブラウザの更新で最新化される)。
-                    }
+                    // お気に入りを表示する他の画面(トップページなど)がbfcacheから古いまま戻ってこないよう、変更時刻を残す
+                    // (ストレージが使えない環境ではあきらめる。その画面はブラウザの更新で最新化される)。
+                    withSessionStorage(function (s) { s.setItem('favoritesChangedAt', String(Date.now())); });
                 })
                 .catch(function () {
                     // 通信エラー時はボタンの状態をサーバー側の実際の状態(=変更前のまま)と揃えておく。何もしない。
@@ -460,7 +460,7 @@
     <!--/*
       お気に入りの案内の吹き出し(☆が気付かれにくいため)。今お気に入りが0件の人に、☆のある画面を開いた回数で
       1回目・6回目・11回目…と5回に1回出す。1回目に出すのは、1〜2ページで離れる人にも一度は見せるため。回数はlocalStorageで数える。
-      登録してから全部外した人にも出す(2026-10-08にユーザーが決定)。以前はその人に出さないよう使ったことを`favoriteUsed`に残していた。
+      登録してから全部外した人にも出す(2026-10-08にユーザーが決定)。
       ストレージが使えない環境では数えられず毎回出てしまうので、出さない。
       スマホで☆が画面の右端に寄ったときにはみ出さないよう、画面内に収まるだけ横にずらし、矢印は☆を指したままにする。
     */-->
@@ -531,22 +531,15 @@
             if (!document.querySelector('[data-favorites-tracked]')) {
                 return;
             }
-            function storage(action) {
-                try {
-                    return action(window.sessionStorage);
-                } catch (e) {
-                    return null;
-                }
-            }
             var key = 'favoritesRenderedAt:' + location.pathname;
             var changedKey = 'favoritesChangedAt';
-            storage(function (s) { s.setItem(key, s.getItem(changedKey) || ''); });
+            withSessionStorage(function (s) { s.setItem(key, s.getItem(changedKey) || ''); });
             window.addEventListener('pageshow', function (event) {
                 if (!event.persisted) {
                     return;
                 }
-                var rendered = storage(function (s) { return s.getItem(key); }) || '';
-                var latest = storage(function (s) { return s.getItem(changedKey); }) || '';
+                var rendered = withSessionStorage(function (s) { return s.getItem(key); }) || '';
+                var latest = withSessionStorage(function (s) { return s.getItem(changedKey); }) || '';
                 if (rendered !== latest) {
                     location.reload();
                 }
