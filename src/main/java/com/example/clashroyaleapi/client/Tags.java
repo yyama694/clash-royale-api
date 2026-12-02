@@ -79,6 +79,13 @@ public final class Tags {
     }
 
     /**
+     * 正規化済みの「#」を除いたタグ(URLのパスやCookieに入れる形)か。Cookieのように利用者が書き換えられる値を確かめる。
+     */
+    public static boolean isPathSegment(String value) {
+        return value != null && TAG_BODY.matcher(value).matches();
+    }
+
+    /**
      * タグに使われる文字だけでできているか。プレイヤー検索で、名前として探すべき入力(「bob」など)を
      * 公式APIに問い合わせずに名前検索へ回すために使う。
      */

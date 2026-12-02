@@ -5,11 +5,13 @@ import com.example.clashroyaleapi.web.CrossSiteRequestGuard;
 import com.example.clashroyaleapi.web.GlobalModelAttributes;
 import com.example.clashroyaleapi.web.HumanCheckInterceptor;
 import com.example.clashroyaleapi.web.LanguageInterceptor;
+import com.example.clashroyaleapi.web.SiteCookies;
 import com.example.clashroyaleapi.web.SiteSection;
 import com.example.clashroyaleapi.web.SupportedLanguages;
 import com.example.clashroyaleapi.web.WebConstants;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -93,8 +95,24 @@ public class WebConfig implements WebMvcConfigurer {
                 return requestedLanguage(request).<LocaleContext>map(SimpleLocaleContext::new)
                         .orElseGet(() -> super.resolveLocaleContext(request));
             }
+
+            // 保存(LanguageInterceptor の ?setlang=)も他のCookieと同じ属性で書く(SiteCookies)。
+            // Spring の書き方では Secure をリクエストごとに決められず、HTTPSでも Secure が付かなかったため。
+            @Override
+            public void setLocaleContext(HttpServletRequest request, HttpServletResponse response,
+                    LocaleContext localeContext) {
+                Locale locale = localeContext == null ? null : localeContext.getLocale();
+                if (locale == null) {
+                    SiteCookies.clear(request, response, WebConstants.LANGUAGE_PARAM);
+                } else {
+                    SiteCookies.write(request, response, WebConstants.LANGUAGE_PARAM, toLocaleValue(locale),
+                            LANGUAGE_COOKIE_MAX_AGE);
+                }
+                // 同じリクエストの続き(エラー画面をそのまま描くとき)でも、選んだ言語で出す。
+                request.setAttribute(LOCALE_REQUEST_ATTRIBUTE_NAME,
+                        locale != null ? locale : SupportedLanguages.fromAcceptLanguage(request));
+            }
         };
-        resolver.setCookieMaxAge(LANGUAGE_COOKIE_MAX_AGE);
         // 既定では壊れたCookie値で例外(500)になる。言語の選択が壊れていても画面は出したいので無視させる。
         resolver.setRejectInvalidCookies(false);
         resolver.setDefaultLocaleFunction(SupportedLanguages::fromAcceptLanguage);

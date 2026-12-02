@@ -52,9 +52,9 @@ public class FavoriteController {
         List<FavoriteFetch<PlayerResponse>> playerResults = favoriteService.fetchPlayers(players.entries());
         List<FavoriteFetch<ClanResponse>> clanResults = favoriteService.fetchClans(clans.entries());
         // 取得できた最新の名前でCookieを書き直しておく(トップページがAPIを呼ばずにほぼ最新の名前を出せるように)。
-        favoriteCookies.writeIfChanged(response, FavoriteKind.PLAYER, players,
+        favoriteCookies.writeIfChanged(request, response, FavoriteKind.PLAYER, players,
                 favoriteService.refreshPlayerNames(players, playerResults));
-        favoriteCookies.writeIfChanged(response, FavoriteKind.CLAN, clans,
+        favoriteCookies.writeIfChanged(request, response, FavoriteKind.CLAN, clans,
                 favoriteService.refreshClanNames(clans, clanResults));
 
         model.addAttribute("favoritePlayers", viewMapper.toFavoritePlayerRows(playerResults));
@@ -105,14 +105,14 @@ public class FavoriteController {
             }
             return redirect(Urls.withParam(backTo, "favoriteLimit", null));
         }
-        favoriteCookies.write(response, kind, favorites.add(entry.tag(), entry.name()));
+        favoriteCookies.write(request, response, kind, favorites.add(entry.tag(), entry.name()));
         return result(request, backTo, true);
     }
 
     private ResponseEntity<?> remove(FavoriteKind kind, String tag, String backTo,
             HttpServletRequest request, HttpServletResponse response) {
         Favorites favorites = favoriteCookies.read(request, kind);
-        favoriteCookies.write(response, kind, favorites.remove(tag));
+        favoriteCookies.write(request, response, kind, favorites.remove(tag));
         return result(request, backTo, false);
     }
 

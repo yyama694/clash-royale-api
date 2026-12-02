@@ -30,7 +30,7 @@ class FavoriteCookiesTest {
         Favorites favorites = Favorites.empty().add("AAA", "太郎").add("BBB", "次郎");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        favoriteCookies.write(response, FavoriteKind.PLAYER, favorites);
+        favoriteCookies.write(new MockHttpServletRequest(), response, FavoriteKind.PLAYER, favorites);
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setCookies(response.getCookie(FavoriteKind.PLAYER.cookieName()));
@@ -42,7 +42,7 @@ class FavoriteCookiesTest {
     void Cookieの属性() {
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        favoriteCookies.write(response, FavoriteKind.CLAN, Favorites.empty().add("AAA", "名前"));
+        favoriteCookies.write(new MockHttpServletRequest(), response, FavoriteKind.CLAN, Favorites.empty().add("AAA", "名前"));
 
         Cookie cookie = response.getCookie(FavoriteKind.CLAN.cookieName());
         assertEquals("/", cookie.getPath());
@@ -60,7 +60,7 @@ class FavoriteCookiesTest {
     @Test
     void どちらかに登録があればhasAnyはtrue() {
         MockHttpServletResponse response = new MockHttpServletResponse();
-        favoriteCookies.write(response, FavoriteKind.CLAN, Favorites.empty().add("AAA", "名前"));
+        favoriteCookies.write(new MockHttpServletRequest(), response, FavoriteKind.CLAN, Favorites.empty().add("AAA", "名前"));
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setCookies(response.getCookie(FavoriteKind.CLAN.cookieName()));
 
@@ -70,7 +70,7 @@ class FavoriteCookiesTest {
     @Test
     void 登録が無ければhasAnyはfalse() {
         MockHttpServletResponse response = new MockHttpServletResponse();
-        favoriteCookies.write(response, FavoriteKind.PLAYER, Favorites.empty());
+        favoriteCookies.write(new MockHttpServletRequest(), response, FavoriteKind.PLAYER, Favorites.empty());
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setCookies(response.getCookie(FavoriteKind.PLAYER.cookieName()));
 
@@ -141,7 +141,7 @@ class FavoriteCookiesTest {
     @Test
     void 登録済みで名前が変わっていれば書き直す() {
         MockHttpServletResponse writeResponse = new MockHttpServletResponse();
-        favoriteCookies.write(writeResponse, FavoriteKind.PLAYER, Favorites.empty().add("AAA", "旧名前"));
+        favoriteCookies.write(new MockHttpServletRequest(), writeResponse, FavoriteKind.PLAYER, Favorites.empty().add("AAA", "旧名前"));
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setCookies(writeResponse.getCookie(FavoriteKind.PLAYER.cookieName()));
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -155,7 +155,7 @@ class FavoriteCookiesTest {
     @Test
     void 名前が同じなら書き直さない() {
         MockHttpServletResponse writeResponse = new MockHttpServletResponse();
-        favoriteCookies.write(writeResponse, FavoriteKind.PLAYER, Favorites.empty().add("AAA", "名前"));
+        favoriteCookies.write(new MockHttpServletRequest(), writeResponse, FavoriteKind.PLAYER, Favorites.empty().add("AAA", "名前"));
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setCookies(writeResponse.getCookie(FavoriteKind.PLAYER.cookieName()));
         MockHttpServletResponse response = new MockHttpServletResponse();

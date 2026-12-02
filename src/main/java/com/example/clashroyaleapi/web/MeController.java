@@ -45,7 +45,7 @@ public class MeController {
     public ResponseEntity<?> set(@PathVariable String tag, @RequestParam(required = false) String lang,
             HttpServletRequest request, HttpServletResponse response) {
         String pathTag = Tags.toPathSegment(playerService.findPlayer(tag).tag());
-        meCookie.write(response, pathTag);
+        meCookie.write(request, response, pathTag);
         return result(request, pathTag, lang, true);
     }
 
@@ -53,7 +53,7 @@ public class MeController {
     public ResponseEntity<?> remove(@PathVariable String tag, @RequestParam(required = false) String lang,
             HttpServletRequest request, HttpServletResponse response) {
         String pathTag = favoriteService.tagToRemove(tag);
-        meCookie.clear(response);
+        meCookie.clear(request, response);
         return result(request, pathTag, lang, false);
     }
 

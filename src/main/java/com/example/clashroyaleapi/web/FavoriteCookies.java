@@ -1,5 +1,6 @@
 package com.example.clashroyaleapi.web;
 
+import com.example.clashroyaleapi.client.Tags;
 import com.example.clashroyaleapi.domain.Favorites;
 import com.example.clashroyaleapi.domain.GameText;
 
@@ -15,7 +16,6 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
-import java.util.regex.Pattern;
 
 /**
  * お気に入り(プレイヤー・クラン)のCookieの読み書き。
@@ -29,7 +29,7 @@ public class FavoriteCookies {
     private static final String VERSION_PREFIX = "1.";
     private static final Duration COOKIE_MAX_AGE = Duration.ofDays(365);
     private static final int MAX_NAME_LENGTH = 50;
-    private static final Pattern TAG_LINE = Pattern.compile("[0-9A-Z]{3,15}");
+
 
     public Favorites read(HttpServletRequest request, FavoriteKind kind) {
         Cookie cookie = WebUtils.getCookie(request, kind.cookieName());
@@ -49,26 +49,21 @@ public class FavoriteCookies {
             String tag, String name) {
         Favorites favorites = read(request, kind);
         Favorites updated = favorites.updateName(tag, name);
-        writeIfChanged(response, kind, favorites, updated);
+        writeIfChanged(request, response, kind, favorites, updated);
         return updated;
     }
 
     /** 中身が変わっていなければ書かない(画面を開くたびにSet-Cookieを返さないため)。 */
-    public void writeIfChanged(HttpServletResponse response, FavoriteKind kind, Favorites before, Favorites after) {
+    public void writeIfChanged(HttpServletRequest request, HttpServletResponse response, FavoriteKind kind,
+            Favorites before, Favorites after) {
         if (after != before) {
-            write(response, kind, after);
+            write(request, response, kind, after);
         }
     }
 
-    public void write(HttpServletResponse response, FavoriteKind kind, Favorites favorites) {
-        Cookie cookie = new Cookie(kind.cookieName(), encode(favorites));
-        cookie.setPath("/");
-        cookie.setMaxAge((int) COOKIE_MAX_AGE.toSeconds());
-        cookie.setHttpOnly(true);
-        // 他サイトからのPOSTにはCookieを送らないLaxにする。ただしLaxはその応答のSet-Cookieまでは止めないため、
-        // CSRF対策の本体は他サイトからのPOSTを拒否する CrossSiteRequestGuard にある。
-        cookie.setAttribute("SameSite", "Lax");
-        response.addCookie(cookie);
+    public void write(HttpServletRequest request, HttpServletResponse response, FavoriteKind kind,
+            Favorites favorites) {
+        SiteCookies.write(request, response, kind.cookieName(), encode(favorites), COOKIE_MAX_AGE);
     }
 
     private Favorites decode(String value) {
@@ -99,7 +94,7 @@ public class FavoriteCookies {
         }
         String tag = line.substring(0, tab);
         String name = line.substring(tab + 1);
-        if (!TAG_LINE.matcher(tag).matches() || name.isEmpty()) {
+        if (!Tags.isPathSegment(tag) || name.isEmpty()) {
             return null;
         }
         String stripped = GameText.stripFormatting(name);

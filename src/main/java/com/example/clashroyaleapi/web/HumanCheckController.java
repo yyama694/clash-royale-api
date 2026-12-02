@@ -64,13 +64,7 @@ public class HumanCheckController {
         if (value.isEmpty()) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).header(HttpHeaders.CACHE_CONTROL, "no-store").build();
         }
-        Cookie cookie = new Cookie(HumanCheckInterceptor.COOKIE, value.get());
-        cookie.setPath("/");
-        cookie.setMaxAge((int) maxAge.toSeconds());
-        cookie.setHttpOnly(true);
-        cookie.setSecure(request.isSecure());
-        cookie.setAttribute("SameSite", "Lax");
-        response.addCookie(cookie);
+        SiteCookies.write(request, response, HumanCheckInterceptor.COOKIE, value.get(), maxAge);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).header(HttpHeaders.CACHE_CONTROL, "no-store").build();
     }
 }

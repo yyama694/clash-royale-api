@@ -44,7 +44,7 @@ public class RankingScope {
         boolean chosenExplicitly = country != null
                 && selected.filter(c -> c.countryCode().equalsIgnoreCase(country.strip())).isPresent();
         if (chosenExplicitly) {
-            countryPreference.remember(selected.get().countryCode(), response);
+            countryPreference.remember(selected.get().countryCode(), request, response);
         }
 
         model.addAttribute("countries", viewMapper.toCountryOptions(countries, locale));

@@ -26,14 +26,14 @@ class MeCookieTest {
     @Test
     void 保存は1年_解除は同じ名前で期限0のCookieを返す() {
         MockHttpServletResponse saved = new MockHttpServletResponse();
-        meCookie.write(saved, "2ABC123");
+        meCookie.write(new MockHttpServletRequest(), saved, "2ABC123");
         Cookie cookie = saved.getCookie(MeCookie.NAME);
         assertEquals("2ABC123", cookie.getValue());
         assertEquals(365 * 24 * 60 * 60, cookie.getMaxAge());
         assertTrue(cookie.isHttpOnly());
 
         MockHttpServletResponse cleared = new MockHttpServletResponse();
-        meCookie.clear(cleared);
+        meCookie.clear(new MockHttpServletRequest(), cleared);
         assertEquals(0, cleared.getCookie(MeCookie.NAME).getMaxAge());
     }
 

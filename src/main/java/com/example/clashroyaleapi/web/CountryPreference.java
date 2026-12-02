@@ -42,12 +42,8 @@ public class CountryPreference {
                 .or(() -> Optional.of(countries.get(0)));
     }
 
-    public void remember(String countryCode, HttpServletResponse response) {
-        Cookie cookie = new Cookie(WebConstants.COUNTRY_PARAM, countryCode);
-        cookie.setPath("/");
-        cookie.setMaxAge((int) COOKIE_MAX_AGE.toSeconds());
-        cookie.setHttpOnly(true);
-        response.addCookie(cookie);
+    public void remember(String countryCode, HttpServletRequest request, HttpServletResponse response) {
+        SiteCookies.write(request, response, WebConstants.COUNTRY_PARAM, countryCode, COOKIE_MAX_AGE);
     }
 
     /**

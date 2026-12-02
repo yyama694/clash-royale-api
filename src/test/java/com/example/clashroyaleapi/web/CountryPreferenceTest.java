@@ -117,7 +117,7 @@ class CountryPreferenceTest {
     void 選択した国をCookieに保存する() {
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        countryPreference.remember("DE", response);
+        countryPreference.remember("DE", new MockHttpServletRequest(), response);
 
         Cookie cookie = response.getCookie(WebConstants.COUNTRY_PARAM);
         assertEquals("DE", cookie.getValue());

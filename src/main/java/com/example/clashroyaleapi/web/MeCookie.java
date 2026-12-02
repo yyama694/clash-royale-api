@@ -1,5 +1,6 @@
 package com.example.clashroyaleapi.web;
 
+import com.example.clashroyaleapi.client.Tags;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -8,7 +9,6 @@ import org.springframework.web.util.WebUtils;
 
 import java.time.Duration;
 import java.util.Optional;
-import java.util.regex.Pattern;
 
 /**
  * 「これは自分」で登録したプレイヤーのタグ(先頭の"#"なし)のCookie。トップページの一番上に、その人の今の成績を出すために使う。
@@ -20,28 +20,17 @@ public class MeCookie {
 
     static final String NAME = "me";
     private static final Duration MAX_AGE = Duration.ofDays(365);
-    private static final Pattern TAG = Pattern.compile("[0-9A-Z]{3,15}");
 
     public Optional<String> read(HttpServletRequest request) {
         Cookie cookie = WebUtils.getCookie(request, NAME);
-        return Optional.ofNullable(cookie).map(Cookie::getValue).filter(value -> TAG.matcher(value).matches());
+        return Optional.ofNullable(cookie).map(Cookie::getValue).filter(Tags::isPathSegment);
     }
 
-    public void write(HttpServletResponse response, String pathTag) {
-        response.addCookie(cookie(pathTag, (int) MAX_AGE.toSeconds()));
+    public void write(HttpServletRequest request, HttpServletResponse response, String pathTag) {
+        SiteCookies.write(request, response, NAME, pathTag, MAX_AGE);
     }
 
-    public void clear(HttpServletResponse response) {
-        response.addCookie(cookie("", 0));
-    }
-
-    // お気に入りのCookieと同じ設定。CSRF対策の本体は CrossSiteRequestGuard にある(SameSite=Laxだけでは足りない)。
-    private static Cookie cookie(String value, int maxAge) {
-        Cookie cookie = new Cookie(NAME, value);
-        cookie.setPath("/");
-        cookie.setMaxAge(maxAge);
-        cookie.setHttpOnly(true);
-        cookie.setAttribute("SameSite", "Lax");
-        return cookie;
+    public void clear(HttpServletRequest request, HttpServletResponse response) {
+        SiteCookies.clear(request, response, NAME);
     }
 }
