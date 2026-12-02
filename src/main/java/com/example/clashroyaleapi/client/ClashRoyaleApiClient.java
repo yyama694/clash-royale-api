@@ -28,6 +28,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 @Component
@@ -35,6 +36,9 @@ public class ClashRoyaleApiClient {
 
     // 公式APIはこれより古い週を返さない(limit=12で頼んでも10週だった。2026-10-18に確認)。
     private static final int RIVER_RACE_HISTORY_WEEKS = 10;
+
+    // キーは正規化後のタグにする。"2pyl" と "#2PYL" のような表記違いで同じプレイヤー・クランを取り直さないため。
+    private static final String TAG_KEY = "T(com.example.clashroyaleapi.client.Tags).normalize(#tag)";
 
     private static final String FINISHED_SEASONS_KEY =
             "T(com.example.clashroyaleapi.domain.SeasonCalendar).currentSeasonStart(T(java.time.Instant).now())";
@@ -52,8 +56,7 @@ public class ClashRoyaleApiClient {
                 .build();
     }
 
-    // キーは正規化後のタグにする。"2pyl" と "#2PYL" のような表記違いで同じプレイヤーを取り直さないため。
-    @Cacheable(cacheNames = "players", key = "T(com.example.clashroyaleapi.client.Tags).normalize(#tag)")
+    @Cacheable(cacheNames = "players", key = TAG_KEY)
     public PlayerResponse getPlayer(String tag) {
         PlayerResponse player = call(() -> restClient.get()
                 .uri("/players/{tag}", Tags.normalize(tag))
@@ -62,7 +65,7 @@ public class ClashRoyaleApiClient {
         return requireFound(player, ResourceNotFoundException.PLAYER, "player " + tag);
     }
 
-    @Cacheable(cacheNames = "clans", key = "T(com.example.clashroyaleapi.client.Tags).normalize(#tag)")
+    @Cacheable(cacheNames = "clans", key = TAG_KEY)
     public ClanResponse getClan(String tag) {
         ClanResponse clan = call(() -> restClient.get()
                 .uri("/clans/{tag}", Tags.normalize(tag))
@@ -72,13 +75,13 @@ public class ClashRoyaleApiClient {
     }
 
     /** クラン対戦に参加していないクランでは404(ResourceNotFoundException)になる。 */
-    @Cacheable(cacheNames = "riverRaces", key = "T(com.example.clashroyaleapi.client.Tags).normalize(#clanTag)")
-    public CurrentRiverRaceResponse getCurrentRiverRace(String clanTag) {
+    @Cacheable(cacheNames = "riverRaces", key = TAG_KEY)
+    public CurrentRiverRaceResponse getCurrentRiverRace(String tag) {
         CurrentRiverRaceResponse race = call(() -> restClient.get()
-                .uri("/clans/{tag}/currentriverrace", Tags.normalize(clanTag))
+                .uri("/clans/{tag}/currentriverrace", Tags.normalize(tag))
                 .retrieve()
                 .body(CurrentRiverRaceResponse.class));
-        return requireFound(race, ResourceNotFoundException.ANY, "current river race " + clanTag);
+        return requireFound(race, ResourceNotFoundException.ANY, "current river race " + tag);
     }
 
     // 公式APIのクラン名検索。タグ検索と異なり、完全一致ではなく部分一致で検索される。
@@ -90,7 +93,7 @@ public class ClashRoyaleApiClient {
                 .uri(uriBuilder -> uriBuilder.path("/clans").queryParam("name", "{name}").build(name))
                 .retrieve()
                 .body(ClanSearchResponse.class));
-        return response == null || response.items() == null ? List.of() : response.items();
+        return itemsOf(response, ClanSearchResponse::items);
     }
 
     /**
@@ -105,7 +108,7 @@ public class ClashRoyaleApiClient {
                         .build(locationId))
                 .retrieve()
                 .body(ClanRankingResponse.class));
-        return response == null || response.items() == null ? List.of() : response.items();
+        return itemsOf(response, ClanRankingResponse::items);
     }
 
     /**
@@ -118,12 +121,7 @@ public class ClashRoyaleApiClient {
                 .uri(uriBuilder -> uriBuilder.path("/cards").build())
                 .retrieve()
                 .body(CardsResponse.class));
-        if (response == null) {
-            return new CardsResponse(List.of(), List.of());
-        }
-        return new CardsResponse(
-                response.items() == null ? List.of() : response.items(),
-                response.supportItems() == null ? List.of() : response.supportItems());
+        return new CardsResponse(itemsOf(response, CardsResponse::items), itemsOf(response, CardsResponse::supportItems));
     }
 
     /**
@@ -136,7 +134,7 @@ public class ClashRoyaleApiClient {
                 .uri(uriBuilder -> uriBuilder.path("/locations").queryParam("limit", 1000).build())
                 .retrieve()
                 .body(LocationsResponse.class));
-        return response == null || response.items() == null ? List.of() : response.items();
+        return itemsOf(response, LocationsResponse::items);
     }
 
     /**
@@ -152,7 +150,7 @@ public class ClashRoyaleApiClient {
                         .build(locationId))
                 .retrieve()
                 .body(PlayerRankingResponse.class));
-        return response == null || response.items() == null ? List.of() : response.items();
+        return itemsOf(response, PlayerRankingResponse::items);
     }
 
     /**
@@ -166,14 +164,8 @@ public class ClashRoyaleApiClient {
             unless = "#result == null || T(com.example.clashroyaleapi.domain.SeasonCalendar)"
                     + ".awaitingLastFinishedSeason(T(java.util.List).of(#result), T(java.time.Instant).now())")
     public String getLatestFinishedSeasonId() {
-        SeasonsResponse response = call(() -> restClient.get()
-                .uri("/locations/global/seasons")
-                .retrieve()
-                .body(SeasonsResponse.class));
-        if (response == null || response.items() == null || response.items().isEmpty()) {
-            return null;
-        }
-        return response.items().getLast().id();
+        List<SeasonsResponse.Season> seasons = finishedSeasons();
+        return seasons.isEmpty() ? null : seasons.getLast().id();
     }
 
     /**
@@ -184,14 +176,15 @@ public class ClashRoyaleApiClient {
             unless = "T(com.example.clashroyaleapi.domain.SeasonCalendar)"
                     + ".awaitingLastFinishedSeason(#result, T(java.time.Instant).now())")
     public List<String> getFinishedSeasonIds() {
+        return finishedSeasons().stream().map(SeasonsResponse.Season::id).distinct().toList();
+    }
+
+    private List<SeasonsResponse.Season> finishedSeasons() {
         SeasonsResponse response = call(() -> restClient.get()
                 .uri("/locations/global/seasons")
                 .retrieve()
                 .body(SeasonsResponse.class));
-        if (response == null || response.items() == null) {
-            return List.of();
-        }
-        return response.items().stream().map(SeasonsResponse.Season::id).distinct().toList();
+        return itemsOf(response, SeasonsResponse::items);
     }
 
     /**
@@ -206,11 +199,11 @@ public class ClashRoyaleApiClient {
                         .build(seasonId))
                 .retrieve()
                 .body(PlayerRankingResponse.class));
-        return response == null || response.items() == null ? List.of() : response.items();
+        return itemsOf(response, PlayerRankingResponse::items);
     }
 
     // battlelogはAPI仕様上、直近の対戦を返すのみで件数指定やページネーションはできない。返却件数は変動する(上限は保証されない)。
-    @Cacheable(cacheNames = "battleLogs", key = "T(com.example.clashroyaleapi.client.Tags).normalize(#tag)")
+    @Cacheable(cacheNames = "battleLogs", key = TAG_KEY)
     public List<BattleLogEntry> getBattleLog(String tag) {
         return fetchBattleLog(tag);
     }
@@ -238,9 +231,9 @@ public class ClashRoyaleApiClient {
     }
 
     /** クラン情報画面の「クラン対戦成績」用。巡回の分とは別のキャッシュに載せ、利用者の分だけを持つ。 */
-    @Cacheable(cacheNames = "riverRaceLogs", key = "T(com.example.clashroyaleapi.client.Tags).normalize(#clanTag)")
-    public RiverRaceLogResponse getRiverRaceHistory(String clanTag) {
-        return fetchRiverRaceLog(clanTag, RIVER_RACE_HISTORY_WEEKS);
+    @Cacheable(cacheNames = "riverRaceLogs", key = TAG_KEY)
+    public RiverRaceLogResponse getRiverRaceHistory(String tag) {
+        return fetchRiverRaceLog(tag, RIVER_RACE_HISTORY_WEEKS);
     }
 
     private RiverRaceLogResponse fetchRiverRaceLog(String clanTag, int limit) {
@@ -251,6 +244,12 @@ public class ClashRoyaleApiClient {
                 .retrieve()
                 .body(RiverRaceLogResponse.class));
         return response == null || response.items() == null ? new RiverRaceLogResponse(List.of()) : response;
+    }
+
+    /** 応答が空(null)のときや、一覧の項目が無いときは空の一覧にする。 */
+    private static <R, T> List<T> itemsOf(R response, Function<R, List<T>> items) {
+        List<T> list = response == null ? null : items.apply(response);
+        return list == null ? List.of() : list;
     }
 
     private <T> T call(Supplier<T> request) {
