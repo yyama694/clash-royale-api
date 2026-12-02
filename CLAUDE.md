@@ -61,7 +61,7 @@
   - **Boot 4では`RestClient.Builder`の自動設定が`spring-boot-starter-restclient`に分かれている**。無いとDIに失敗する。
 - 表示用の文言はすべて`messages.properties`(英語)と`messages_ja`・`_es`・`_pt`・`_de`・`_fr`・`_it`・`_ru`・`_tr`・`_ko`に置く。テンプレートから`T(...)`でstaticメソッドを呼ばない。複数形などはICU(`IcuMessageSource`)。
   - 表示言語は`?lang=xx` > Cookie > Accept-Language > 英語の順に決める。**`?lang=`はその画面の表示だけでCookieに保存しない**(共有・X・検索結果のURLに付けても、踏んだ人の設定を上書きしないため)。保存するのは言語メニューで選んだとき(`?setlang=xx`→保存して`?lang=xx`へ転送。`LanguageInterceptor`)だけで、それもこのサイトの画面から来たときに限る(`setlang`付きのURLが検索結果に載っていたため)。`?lang=`の言語がその人の言語と違えば、自動転送はせず「〇〇語で表示」のリンクを出す(`LanguageSuggestionAdvice`)。対応言語の一覧は`SupportedLanguages.SUPPORTED`の1か所だけで、言語切替・hreflang・テストはそこから作る。
-  - `?lang=xx`で開いた画面では、sitemapに載せている画面(カード・デッキ・ランキングなど)へのリンクにも`?lang=xx`を付ける(`LanguageLinkFilter`。検索エンジンが各言語の画面をリンクでたどれるように。2026-11-28)。プレイヤー・クランへのリンクには付けない。**新しい種類の画面をsitemapに載せたら、`LanguageLinkFilter.SECTIONS`にも足す**。
+  - `?lang=xx`で開いた画面では、sitemapに載せている画面(カード・デッキ・ランキングなど)へのリンクにも`?lang=xx`を付ける(`LanguageLinkFilter`。検索エンジンが各言語の画面をリンクでたどれるように。2026-11-28)。プレイヤー・クランへのリンクには付けない。**新しい種類の画面を足したら、`SiteSection`に足して扱い(sitemap・通行証・他サイトからの送信の拒否)を決める**。sitemap・`?lang=`を付けるリンク・通行証とCSRFの対象は、どれもこの1つの一覧から作る(2026-12-02。前は一覧が4つあり、足し忘れても画面は動くので気付けなかった)。
   - 言語や用語を足すときは、ゲーム内の公式の表記で裏付ける(方法は`ハマりどころ.md`の「訳語・用語の裏付け」)。
 - DBは**当面なし**(2026-09-13にユーザーが決定)。公式APIの結果をそのまま表示する。保存が必要になったらPostgreSQLを検討する。名前検索の索引にPostgreSQLを入れる案は2026-11-19に検討して見送った(理由と見直しの条件は`設計_プレイヤー名検索.md`)。
 - 本番: OCIのA1.Flex(Oracle Linux 9)で、Apacheがリバースプロキシ+HTTPS(Let's Encrypt)。構成・設定・定期処理は`運用.md`。
@@ -102,6 +102,7 @@
   - `domain` … 勝敗判定・集計など、HTTPにもThymeleafにも依存しない計算。
   - `service` … タグ/名前の振り分け、ソート、絞り込みなどのアプリケーションロジック。Controllerには置かない。
   - `web` … Controllerは「パラメータを受けてServiceを呼びModelに詰める」だけ。表示用の整形は`ViewMapper`と`web/view`のViewModelで行い、テンプレートにロジックを書かない。
+- 決まった処理は部品を通す(2026-12-02にまとめた。個別に書くと設定や上限が揃わなくなる): Cookieの書き出しは`SiteCookies`(`Path=/`・`HttpOnly`・`SameSite=Lax`、HTTPSなら`Secure`)。公式APIを1つの画面で何件も呼ぶときは`ParallelApiCalls`(1回の画面で4本・サイト全体で16本まで。自分でスレッドや`Semaphore`を作らない)。VMに保存するファイルは`AtomicFiles`(一時ファイルに書いて差し替える)。jarの中のファイルは`ClasspathFiles`。URLにパラメータを足すのは`Urls`。
 - エラー画面は`GlobalExceptionHandler`(`@ControllerAdvice`)に集める。Controllerで`model.addAttribute("error", ...)`を書かない。
   - 例外: 画面の一部だけ取れなかったときは、エラー画面にせずその部分に文言を出す(プレイヤー情報画面の対戦履歴、ランキング、お気に入り画面の各行)。
 - 秘密情報をapplication.yml などに書いてコミットしない。`.gitignore`は`target/`・`.idea/`・`*.iml`・`/config/`・`application-*.yml`をパターンで弾く。`config`には必ず先頭の`/`を付ける(付けないとソースの`config`パッケージまで無視される)。
@@ -112,9 +113,9 @@
 
 - 公式APIのキー、OCIの認証情報(APIキー・SSH秘密鍵・config)はコミットしない。
 - 外部に開けるポートは22・80・443だけ。アプリの8080番はApache経由でだけ届く。
-- **Cookieやサーバー側の状態を変えるPOSTは`CrossSiteRequestGuard`の対象にする**(`WebConfig#addInterceptors`。今は`/favorites/**`と「これは自分」の`/me/**`と、通行証を発行する`/human-check`・`/human-check/press`)。Spring Securityを入れていないので、他サイトからの送信(CSRF)はここで拒否している。`SameSite=Lax`だけでは足りない。
+- **Cookieやサーバー側の状態を変えるPOSTは`CrossSiteRequestGuard`の対象にする**(`SiteSection`で`CROSS_SITE_GUARD`を付けた区分。今は`/favorites/**`と「これは自分」の`/me/**`と、通行証を発行する`/human-check`・`/human-check/press`)。Spring Securityを入れていないので、他サイトからの送信(CSRF)はここで拒否している。`SameSite=Lax`だけでは足りない。
   - **画面からはfetchで送る**(JSが動かないときだけフォーム送信)。フォームで画面ごと送ると、一部の環境ではブラウザが他サイトからの送信として扱い、正しい利用者まで拒否する(10/14に常連の「これは自分」が403になった。`大問題点.md`)。
-- **プレイヤー・クラン・デッキの画面は、通行証(Cookie`pt`)を持つ閲覧者にだけ出す**(`HumanCheckInterceptor`。対象のパスは`WebConfig.HUMAN_CHECK_PATHS`。2026-11-12。デッキ画面は、絞り込みの組み合わせを量のボットにたどられたので2026-11-30から)。正体を隠したボットがUA・Referer・固定のCookieを1日で真似してきたため、IPの範囲と期限にサーバーの鍵で署名した値にし、確かめ用のページのJSが計算を解き、続くボタンのページでボタンが押されたときだけ出す(ボタンの段は2026-11-17から。計算を解くボットが来たため。押す操作も自動化はできるので、決め手ではない。次の手は`TODO.md`の「正体を隠したボットの追加対策」)。名乗っているクローラー・リンクのプレビュー・自分たちのツール(curl・`princess-tower-`・`ranking-live/`)は通す。**サイトを取りに行くツールを足すときは、この例外に当たるUAを付ける**。IPはApacheが外から来た`X-Forwarded-For`を消してから付けた値で、Apacheの設定を作り直すときはこれを落とさない(落とすとIPを偽って通行証を使い回せる。`運用.md`)。
+- **プレイヤー・クラン・デッキの画面は、通行証(Cookie`pt`)を持つ閲覧者にだけ出す**(`HumanCheckInterceptor`。対象は`SiteSection`で`HUMAN_CHECK`を付けた区分。2026-11-12。デッキ画面は、絞り込みの組み合わせを量のボットにたどられたので2026-11-30から)。正体を隠したボットがUA・Referer・固定のCookieを1日で真似してきたため、IPの範囲と期限にサーバーの鍵で署名した値にし、確かめ用のページのJSが計算を解き、続くボタンのページでボタンが押されたときだけ出す(ボタンの段は2026-11-17から。計算を解くボットが来たため。押す操作も自動化はできるので、決め手ではない。次の手は`TODO.md`の「正体を隠したボットの追加対策」)。名乗っているクローラー・リンクのプレビュー・自分たちのツール(curl・`princess-tower-`・`ranking-live/`)は通す。**サイトを取りに行くツールを足すときは、この例外に当たるUAを付ける**。IPはApacheが外から来た`X-Forwarded-For`を消してから付けた値で、Apacheの設定を作り直すときはこれを落とさない(落とすとIPを偽って通行証を使い回せる。`運用.md`)。
 
 ## 画面についての決めごと
 
