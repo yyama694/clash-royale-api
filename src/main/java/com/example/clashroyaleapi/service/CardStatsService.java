@@ -3,13 +3,10 @@ package com.example.clashroyaleapi.service;
 import com.example.clashroyaleapi.domain.CardAbility;
 import com.example.clashroyaleapi.domain.CardStats;
 import com.example.clashroyaleapi.domain.CardUnit;
+import com.example.clashroyaleapi.store.ClasspathFiles;
 
 import org.springframework.stereotype.Service;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 
@@ -26,8 +23,9 @@ public class CardStatsService {
     private final List<CardAbility> abilities;
 
     public CardStatsService() {
-        this(CardStats.parse(lines("cards/stats.tsv")), CardUnit.parse(lines("cards/units.tsv")),
-                CardAbility.parse(lines("cards/abilities.tsv")));
+        this(CardStats.parse(ClasspathFiles.lines("cards/stats.tsv")),
+                CardUnit.parse(ClasspathFiles.lines("cards/units.tsv")),
+                CardAbility.parse(ClasspathFiles.lines("cards/abilities.tsv")));
     }
 
     CardStatsService(CardStats stats) {
@@ -58,16 +56,5 @@ public class CardStatsService {
 
     public Optional<CardAbility> ability(String card) {
         return abilities.stream().filter(ability -> ability.card().equals(card)).findFirst();
-    }
-
-    private static List<String> lines(String resource) {
-        try (InputStream in = CardStatsService.class.getClassLoader().getResourceAsStream(resource)) {
-            if (in == null) {
-                throw new IllegalStateException("missing resource: " + resource);
-            }
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 }

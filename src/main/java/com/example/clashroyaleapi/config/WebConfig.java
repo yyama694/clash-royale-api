@@ -1,6 +1,7 @@
 package com.example.clashroyaleapi.config;
 
 import com.example.clashroyaleapi.domain.HumanPass;
+import com.example.clashroyaleapi.store.ClasspathFiles;
 import com.example.clashroyaleapi.web.CrossSiteRequestGuard;
 import com.example.clashroyaleapi.web.GlobalModelAttributes;
 import com.example.clashroyaleapi.web.HumanCheckInterceptor;
@@ -17,7 +18,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.i18n.LocaleContext;
 import org.springframework.context.i18n.SimpleLocaleContext;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.CacheControl;
 import org.springframework.web.servlet.LocaleResolver;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -26,10 +26,6 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.i18n.CookieLocaleResolver;
 import org.springframework.web.servlet.resource.VersionResourceResolver;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
@@ -129,22 +125,14 @@ public class WebConfig implements WebMvcConfigurer {
         // ボットのリクエストに余計な処理をさせないよう、ほかより先に確かめる。
         if (humanCheckProperties.enabled()) {
             Map<String, String> buttonPages = humanCheckProperties.button()
-                    ? HumanCheckInterceptor.buttonPages(humanCheckResource("button.html"), messageSource)
+                    ? HumanCheckInterceptor.buttonPages(ClasspathFiles.read("human-check/button.html"), messageSource)
                     : Map.of();
             registry.addInterceptor(new HumanCheckInterceptor(humanPass(), humanCheckProperties.exemptMobile(),
-                            humanCheckResource("page.html"), buttonPages))
+                            ClasspathFiles.read("human-check/page.html"), buttonPages))
                     .addPathPatterns(HUMAN_CHECK_PATHS);
         }
         registry.addInterceptor(new LanguageInterceptor(localeResolver(), modelAttributes));
         registry.addInterceptor(new CrossSiteRequestGuard()).addPathPatterns(CROSS_SITE_GUARD_PATHS);
-    }
-
-    private static String humanCheckResource(String name) {
-        try (InputStream in = new ClassPathResource("human-check/" + name).getInputStream()) {
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 
     /**

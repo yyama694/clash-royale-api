@@ -6,16 +6,13 @@ import com.example.clashroyaleapi.client.dto.PlayerResponse;
 import com.example.clashroyaleapi.client.exception.ClashRoyaleApiException;
 import com.example.clashroyaleapi.domain.CurrentDeck;
 import com.example.clashroyaleapi.domain.ProPlayer;
+import com.example.clashroyaleapi.store.ClasspathFiles;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -65,8 +62,8 @@ public class ProPlayerService {
 
     @Autowired
     public ProPlayerService(PlayerService playerService, ParallelApiCalls parallelApiCalls) {
-        this(ProPlayer.parse(lines("pros/players.tsv")), playerService, parallelApiCalls, Clock.systemUTC(),
-                task -> Thread.ofVirtual().start(task));
+        this(ProPlayer.parse(ClasspathFiles.lines("pros/players.tsv")), playerService, parallelApiCalls,
+                Clock.systemUTC(), task -> Thread.ofVirtual().start(task));
     }
 
     /** @param refresher 古くなった結果の取り直しを走らせる先 */
@@ -157,17 +154,6 @@ public class ProPlayerService {
             return new Entry(pro, player, playerService.currentDeckOf(player, battleLog).orElse(null));
         } catch (ClashRoyaleApiException e) {
             return new Entry(pro, null, null);
-        }
-    }
-
-    private static List<String> lines(String resource) {
-        try (InputStream in = ProPlayerService.class.getClassLoader().getResourceAsStream(resource)) {
-            if (in == null) {
-                throw new IllegalStateException("missing resource: " + resource);
-            }
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
         }
     }
 }

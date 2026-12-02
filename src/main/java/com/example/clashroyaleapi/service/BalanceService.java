@@ -4,14 +4,11 @@ import com.example.clashroyaleapi.domain.BalanceSnapshot;
 import com.example.clashroyaleapi.domain.BalanceUpdate;
 import com.example.clashroyaleapi.domain.BalanceUsage;
 import com.example.clashroyaleapi.domain.CardUsage;
+import com.example.clashroyaleapi.store.ClasspathFiles;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -35,8 +32,8 @@ public class BalanceService {
 
     @Autowired
     public BalanceService(CardUsageService cardUsageService, CardService cardService) {
-        this(BalanceUpdate.parse(lines("balance/changes.tsv")),
-                BalanceSnapshot.parse(lines("balance/usage-before.tsv")), cardUsageService, cardService);
+        this(BalanceUpdate.parse(ClasspathFiles.lines("balance/changes.tsv")),
+                BalanceSnapshot.parse(ClasspathFiles.lines("balance/usage-before.tsv")), cardUsageService, cardService);
     }
 
     BalanceService(List<BalanceUpdate> updates, Map<LocalDate, BalanceSnapshot> recordedBaselines,
@@ -104,16 +101,5 @@ public class BalanceService {
 
     private static Instant startOf(LocalDate day) {
         return day.atStartOfDay(ZoneOffset.UTC).toInstant();
-    }
-
-    private static List<String> lines(String resource) {
-        try (InputStream in = BalanceService.class.getClassLoader().getResourceAsStream(resource)) {
-            if (in == null) {
-                throw new IllegalStateException("missing resource: " + resource);
-            }
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 }

@@ -25,8 +25,8 @@ public record TrophyChange(Kind kind, int amount) {
         }
         Kind kind = switch (battleType == null ? "" : battleType) {
             case "PvP" -> Kind.TROPHIES;
-            case BattleLogEntry.RANKED_TYPE -> RankedLeague.of(leagueNumber).orElse(RankedLeague.TOP) == RankedLeague.TOP
-                    ? Kind.RATING : null;
+            case BattleLogEntry.RANKED_TYPE ->
+                    RankedLeague.of(leagueNumber).orElse(RankedLeague.TOP) == RankedLeague.TOP ? Kind.RATING : null;
             default -> null;
         };
         return kind == null ? Optional.empty() : Optional.of(new TrophyChange(kind, trophyChange));

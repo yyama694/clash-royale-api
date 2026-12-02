@@ -121,7 +121,8 @@ public class ClashRoyaleApiClient {
                 .uri(uriBuilder -> uriBuilder.path("/cards").build())
                 .retrieve()
                 .body(CardsResponse.class));
-        return new CardsResponse(itemsOf(response, CardsResponse::items), itemsOf(response, CardsResponse::supportItems));
+        return new CardsResponse(itemsOf(response, CardsResponse::items),
+                itemsOf(response, CardsResponse::supportItems));
     }
 
     /**
