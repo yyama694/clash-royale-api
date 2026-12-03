@@ -46,11 +46,13 @@ class QuizServiceTest {
     private static final int WITH_HEALTH = 30;
 
     private ClashRoyaleApiClient apiClient;
+    private CardService cardService;
     private CardStatsService cardStatsService;
 
     @BeforeEach
     void setUp() {
         apiClient = mock(ClashRoyaleApiClient.class);
+        cardService = new CardService(apiClient);
         List<CardsResponse.Card> items = new ArrayList<>();
         IntStream.range(0, 40).forEach(i -> items.add(card(i, 1 + i % 9)));
         items.add(card(MIRROR, null));
@@ -72,7 +74,7 @@ class QuizServiceTest {
         Set<QuizQuestion.HpCard> units = new HashSet<>();
         for (int day = 0; day < 60; day++) {
             Clock clock = Clock.fixed(Instant.parse("2026-10-26T12:00:00Z").plusSeconds(day * 86_400L), ZoneId.of("UTC"));
-            new QuizService(apiClient, withUnits, clock).today().questions().stream()
+            new QuizService(cardService, withUnits, clock).today().questions().stream()
                     .filter(QuizQuestion.HpOrder.class::isInstance)
                     .flatMap(question -> ((QuizQuestion.HpOrder) question).cards().stream())
                     .filter(card -> card.unit() != null)
@@ -159,11 +161,11 @@ class QuizServiceTest {
         // 日本時間 2026-10-28 08:59 はUTCではまだ27日。
         Clock tokyo = Clock.fixed(Instant.parse("2026-10-27T23:59:00Z"), ZoneId.of("Asia/Tokyo"));
 
-        assertEquals(LocalDate.of(2026, 10, 27), new QuizService(apiClient, cardStatsService, tokyo).today().date());
+        assertEquals(LocalDate.of(2026, 10, 27), new QuizService(cardService, cardStatsService, tokyo).today().date());
     }
 
     private QuizService service(Instant now) {
-        return new QuizService(apiClient, cardStatsService, Clock.fixed(now, ZoneId.of("UTC")));
+        return new QuizService(cardService, cardStatsService, Clock.fixed(now, ZoneId.of("UTC")));
     }
 
     private static List<QuizQuestion.Elixir> elixirs(DailyQuiz quiz) {
@@ -231,7 +233,7 @@ class QuizServiceTest {
         Set<Integer> candidates = new HashSet<>();
         for (int day = 0; day < 60; day++) {
             Clock clock = Clock.fixed(Instant.parse("2026-10-26T12:00:00Z").plusSeconds(day * 86_400L), ZoneId.of("UTC"));
-            for (QuizQuestion question : new QuizService(apiClient, withSpell, clock).today().questions()) {
+            for (QuizQuestion question : new QuizService(cardService, withSpell, clock).today().questions()) {
                 if (question instanceof QuizQuestion.SpellKill spellKill) {
                     assertEquals(201, spellKill.spellId());
                     for (int i = 0; i < spellKill.cards().size(); i++) {
@@ -254,7 +256,7 @@ class QuizServiceTest {
         Map<Integer, Set<String>> seen = new HashMap<>();
         for (int day = 0; day < 30; day++) {
             Clock clock = Clock.fixed(Instant.parse("2026-10-26T12:00:00Z").plusSeconds(day * 86_400L), ZoneId.of("UTC"));
-            for (QuizQuestion question : new QuizService(apiClient, withAbilities, clock).today().questions()) {
+            for (QuizQuestion question : new QuizService(cardService, withAbilities, clock).today().questions()) {
                 if (question instanceof QuizQuestion.AbilityCost ability) {
                     seen.computeIfAbsent(ability.cardId(), id -> new HashSet<>())
                             .add(ability.champion() + ":" + ability.correctChoice());
@@ -273,7 +275,7 @@ class QuizServiceTest {
                 row("stat.TID_SPELL_ATTRIBUTE_TARGET", "{t:stat.TID_TARGETS_GROUND}")));
         CardStatsService withAttacker = new CardStatsService(new CardStats(LocalDate.of(2026, 10, 25), rows));
         for (int day = 0; day < 20; day++) {
-            DailyQuiz quiz = new QuizService(apiClient, withAttacker,
+            DailyQuiz quiz = new QuizService(cardService, withAttacker,
                     Clock.fixed(Instant.parse("2026-11-27T12:00:00Z").plusSeconds(day * 86_400L), ZoneId.of("UTC")))
                     .today();
 

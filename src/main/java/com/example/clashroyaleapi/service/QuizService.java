@@ -1,6 +1,5 @@
 package com.example.clashroyaleapi.service;
 
-import com.example.clashroyaleapi.client.ClashRoyaleApiClient;
 import com.example.clashroyaleapi.client.dto.CardsResponse;
 import com.example.clashroyaleapi.domain.CardStats;
 import com.example.clashroyaleapi.domain.DailyQuiz;
@@ -99,17 +98,17 @@ public class QuizService {
     private static final Pattern HITS = Pattern.compile("(\\d+)(?: x(\\d+))?");
     private static final Pattern SECONDS = Pattern.compile("\\{s:([\\d.]+)}");
 
-    private final ClashRoyaleApiClient apiClient;
+    private final CardService cardService;
     private final CardStatsService cardStatsService;
     private final Clock clock;
 
     @Autowired
-    public QuizService(ClashRoyaleApiClient apiClient, CardStatsService cardStatsService) {
-        this(apiClient, cardStatsService, Clock.systemUTC());
+    public QuizService(CardService cardService, CardStatsService cardStatsService) {
+        this(cardService, cardStatsService, Clock.systemUTC());
     }
 
-    QuizService(ClashRoyaleApiClient apiClient, CardStatsService cardStatsService, Clock clock) {
-        this.apiClient = apiClient;
+    QuizService(CardService cardService, CardStatsService cardStatsService, Clock clock) {
+        this.cardService = cardService;
         this.cardStatsService = cardStatsService;
         this.clock = clock;
     }
@@ -126,7 +125,7 @@ public class QuizService {
      */
     public DailyQuiz today() {
         CardStats stats = cardStatsService.stats();
-        List<CardsResponse.Card> apiCards = apiClient.getCards().items();
+        List<CardsResponse.Card> apiCards = cardService.cards().items();
         Map<String, Integer> ids = apiCards.stream()
                 .collect(Collectors.toMap(CardsResponse.Card::name, CardsResponse.Card::id, (a, b) -> a));
         List<DailyQuiz.Unit> units = cardStatsService.units().stream()

@@ -2,6 +2,7 @@ package com.example.clashroyaleapi.service;
 
 import com.example.clashroyaleapi.client.ClashRoyaleApiClient;
 import com.example.clashroyaleapi.client.dto.CardsResponse;
+import com.example.clashroyaleapi.client.exception.ApiMaintenanceException;
 import com.example.clashroyaleapi.client.exception.CardNotFoundException;
 import com.example.clashroyaleapi.domain.CardUsage;
 import com.example.clashroyaleapi.domain.TopDecks;
@@ -14,17 +15,20 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class CardServiceTest {
 
+    private ClashRoyaleApiClient apiClient;
     private CardService cardService;
 
     @BeforeEach
     void setUp() {
-        ClashRoyaleApiClient apiClient = mock(ClashRoyaleApiClient.class);
+        apiClient = mock(ClashRoyaleApiClient.class);
         when(apiClient.getCards()).thenReturn(new CardsResponse(
                 List.of(
                         card(1, "Epic5", "epic", 5),
@@ -83,6 +87,28 @@ class CardServiceTest {
     void 詳細はタワーユニットも引ける() {
         assertEquals("Tower Princess", cardService.byId(9).name());
         assertThrows(CardNotFoundException.class, () -> cardService.byId(999));
+    }
+
+    @Test
+    void 公式APIが失敗したら最後に取れた一覧を使い戻ったら新しい一覧にする() {
+        CardsResponse first = cardService.cards();
+        ApiMaintenanceException maintenance = new ApiMaintenanceException("in maintenance", null);
+        when(apiClient.getCards()).thenThrow(maintenance);
+
+        assertSame(first, cardService.cards());
+        assertEquals("Tower Princess", cardService.byId(9).name());
+
+        CardsResponse updated = new CardsResponse(List.of(card(1, "Epic5", "epic", 5)), List.of());
+        doReturn(updated).when(apiClient).getCards();
+        assertSame(updated, cardService.cards());
+    }
+
+    @Test
+    void 一度も取れていなければ公式APIの例外のまま() {
+        ApiMaintenanceException maintenance = new ApiMaintenanceException("in maintenance", null);
+        when(apiClient.getCards()).thenThrow(maintenance);
+
+        assertSame(maintenance, assertThrows(ApiMaintenanceException.class, () -> cardService.catalog()));
     }
 
     private static List<Integer> ids(CardService.CardGroup group) {

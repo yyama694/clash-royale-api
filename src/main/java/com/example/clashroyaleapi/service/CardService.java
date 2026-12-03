@@ -3,9 +3,12 @@ package com.example.clashroyaleapi.service;
 import com.example.clashroyaleapi.client.ClashRoyaleApiClient;
 import com.example.clashroyaleapi.client.dto.CardsResponse;
 import com.example.clashroyaleapi.client.exception.CardNotFoundException;
+import com.example.clashroyaleapi.client.exception.ClashRoyaleApiException;
 import com.example.clashroyaleapi.domain.CardUsage;
 import com.example.clashroyaleapi.domain.Rarity;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -15,11 +18,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 @Service
 public class CardService {
+
+    private static final Logger log = LoggerFactory.getLogger(CardService.class);
 
     // 鏡のようにエリクサーが固定でないカードは elixirCost が無いので、同じグループの最後に回す。
     private static final Comparator<CardsResponse.Card> BY_ELIXIR = Comparator
@@ -27,6 +33,10 @@ public class CardService {
             .thenComparingInt(CardsResponse.Card::id);
 
     private final ClashRoyaleApiClient apiClient;
+    // カード一覧はゲームの更新のときにしか変わらないので、公式APIが止まっている間(更新の日のメンテナンスなど)は
+    // 最後に取れた分で、クイズ・カード・デッキなどの画面を出す(2026-12-01のメンテナンスでは、これらも503になっていた)。
+    private volatile CardsResponse lastCards;
+    private final AtomicBoolean usingLastCards = new AtomicBoolean();
     // 公式APIの一覧はキャッシュから同じものが返る(2分)ので、その間はIDの表を作り直さない。
     private volatile ById byId;
 
@@ -41,6 +51,29 @@ public class CardService {
     public record CardGroup(String rarity, List<CardsResponse.Card> cards) {
     }
 
+    /** 公式APIのカード一覧(キャッシュ済み)。取れなければ最後に取れた一覧を返し、一度も取れていなければ例外のまま。 */
+    public CardsResponse cards() {
+        CardsResponse cards;
+        try {
+            cards = apiClient.getCards();
+        } catch (ClashRoyaleApiException e) {
+            CardsResponse last = lastCards;
+            if (last == null) {
+                throw e;
+            }
+            // メンテナンス中は表示のたびに失敗するので、ログは切り替わったときだけ出す。
+            if (usingLastCards.compareAndSet(false, true)) {
+                log.warn("card list: the official API failed, so the last one is used: {}", e.toString());
+            }
+            return last;
+        }
+        lastCards = cards;
+        if (usingLastCards.compareAndSet(true, false)) {
+            log.info("card list: the official API is back");
+        }
+        return cards;
+    }
+
     /** 公式APIにカードを1枚だけ引くAPIは無いため、一覧(キャッシュ済み)から探す。 */
     public CardsResponse.Card byId(int id) {
         CardsResponse.Card card = allById().get(id);
@@ -52,7 +85,7 @@ public class CardService {
 
     /** 通常のカードとタワーユニットの両方を、IDで引けるようにする。 */
     public Map<Integer, CardsResponse.Card> allById() {
-        CardsResponse cards = apiClient.getCards();
+        CardsResponse cards = cards();
         ById last = byId;
         if (last == null || last.source() != cards) {
             last = new ById(cards, Collections.unmodifiableMap(
@@ -65,7 +98,7 @@ public class CardService {
 
     /** 公式APIの英語名で引く(バランス調整の内容は英語名で書いているため)。 */
     public Map<String, CardsResponse.Card> cardsByName() {
-        return apiClient.getCards().items().stream()
+        return cards().items().stream()
                 .collect(Collectors.toMap(CardsResponse.Card::name, card -> card, (first, second) -> first));
     }
 
@@ -74,7 +107,7 @@ public class CardService {
      * タワーユニットはレアリティを持つが、デッキのカードとは別枠なので、レアリティに関係なく最後の1グループにまとめる。
      */
     public List<CardGroup> catalog() {
-        CardsResponse cards = apiClient.getCards();
+        CardsResponse cards = cards();
         List<CardGroup> groups = new ArrayList<>();
         cards.items().stream()
                 .sorted(Comparator.comparingInt((CardsResponse.Card card) -> Rarity.rankOf(card.rarity()))
@@ -115,7 +148,7 @@ public class CardService {
      * 鏡とタワーユニットはコストを持たないため、ここには現れない。
      */
     public List<Integer> elixirCosts() {
-        return apiClient.getCards().items().stream()
+        return cards().items().stream()
                 .map(CardsResponse.Card::elixirCost)
                 .filter(Objects::nonNull)
                 .distinct()
