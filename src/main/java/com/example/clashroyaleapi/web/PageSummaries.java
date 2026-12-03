@@ -211,7 +211,8 @@ public class PageSummaries {
 
     /** 調整ごとの画面。「クラロワ バランス調整 10月」のような日付つきの検索に合うよう、日付を入れる。 */
     public String balanceUpdateTitle(BalanceUpdate update, Locale locale) {
-        return labels.message("balance.update.seo.title", locale, IcuDates.day(update.date()));
+        return labels.message(update.tentative() ? "balance.update.seo.titleTentative" : "balance.update.seo.title",
+                locale, IcuDates.day(update.date()));
     }
 
     /** 最新の調整の日付と、強化・弱体化されたカードの名前を入れる(検索結果で中身が分かるように)。 */
@@ -221,7 +222,8 @@ public class PageSummaries {
         }
         BalanceUpdate latest = updates.getFirst();
         List<String> sentences = new ArrayList<>();
-        sentences.add(labels.message("balance.summary", locale, IcuDates.day(latest.date())));
+        sentences.add(labels.message(latest.tentative() ? "balance.summaryTentative" : "balance.summary", locale,
+                IcuDates.day(latest.date())));
         for (BalanceUpdate.Kind kind : List.of(BalanceUpdate.Kind.NERF, BalanceUpdate.Kind.BUFF)) {
             List<String> cards = latest.changes().stream()
                     .filter(change -> change.kind() == kind)

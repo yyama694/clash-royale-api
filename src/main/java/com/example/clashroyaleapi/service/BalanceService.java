@@ -54,18 +54,22 @@ public class BalanceService {
         return updates.stream().filter(update -> update.date().equals(date)).findFirst();
     }
 
-    /** そのカードに触れた調整(新しい順)。 */
+    /** そのカードに触れた調整(新しい順)。カード詳細画面には確定したものだけを出すので、暫定版は除く(2026-12-03にユーザーが決定)。 */
     public List<BalanceUpdate> updatesOf(String card) {
-        return updates.stream().filter(update -> update.touches(card)).toList();
+        return updates.stream().filter(update -> !update.tentative() && update.touches(card)).toList();
     }
 
     /**
      * 調整の対象カードの使用率の推移(調整前・1日後・3日後・7日後・今)。そのカードが後の調整でまた変わっていれば、
-     * 「今」の代わりに次の調整の前の最後の集計で止める。
+     * 「今」の代わりに次の調整の前の最後の集計で止める。暫定版は今の使用率だけ。
      */
     public BalanceUsage usage(BalanceUpdate update) {
         Map<String, Integer> ids = cardService.cardsByName().entrySet().stream()
                 .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().id()));
+        if (update.tentative()) {
+            return BalanceUsage.current(update,
+                    cardUsageService.current().map(usage -> BalanceSnapshot.of(usage, ids)).orElse(null));
+        }
         Map<Integer, BalanceSnapshot> daysAfter = new HashMap<>();
         for (int days : BalanceUsage.DAYS_AFTER) {
             cardUsageService.firstOn(update.date().plusDays(days))
@@ -73,8 +77,10 @@ public class BalanceService {
         }
         Map<String, BalanceUsage.Next> nexts = new HashMap<>();
         for (BalanceUpdate.CardChanges changes : update.byCard()) {
+            // 暫定版はまだ実施していないので、前の調整の推移をそこで止めない。
             updates.stream()
-                    .filter(other -> other.date().isAfter(update.date()) && other.touches(changes.card()))
+                    .filter(other -> !other.tentative() && other.date().isAfter(update.date())
+                            && other.touches(changes.card()))
                     .min(Comparator.comparing(BalanceUpdate::date))
                     .ifPresent(next -> {
                         Instant start = startOf(next.date());

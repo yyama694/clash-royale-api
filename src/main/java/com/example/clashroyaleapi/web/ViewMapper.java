@@ -152,6 +152,7 @@ public class ViewMapper {
     // 船のバトルは守備側を本人が操作せず、消費漏れも7割が0だった(2026-10-18に279戦で確認)ので、消費漏れを出さない。
     private static final String BOAT_BATTLE_TYPE = "boatBattle";
     private static final String TILES = "tiles";
+    private static final Pattern TIMES = Pattern.compile("(.+)x(\\d+)");
     private static final Pattern STAT_TOKEN = Pattern.compile("\\{([st]):([^}]+)}");
     private static final Pattern DECIMAL = Pattern.compile("\\d+\\.\\d+");
 
@@ -210,27 +211,35 @@ public class ViewMapper {
      */
     public BalanceUpdateView toBalanceUpdate(BalanceUpdate update, BalanceUsage usage,
             Map<String, CardsResponse.Card> cardsByName, Locale locale) {
+        boolean tentative = update.tentative();
         Map<BalanceUpdate.Kind, List<BalanceUpdateView.CardChangeView>> byKind = new LinkedHashMap<>();
         for (BalanceUpdate.CardChanges changes : update.byCard()) {
             byKind.computeIfAbsent(changes.kind(), kind -> new ArrayList<>())
-                    .add(toCardChange(changes, usage.of(changes.card(), changes.form()), cardsByName, locale));
+                    .add(toCardChange(changes, usage.of(changes.card(), changes.form()), tentative, cardsByName,
+                            locale));
         }
         List<BalanceUpdateView.KindGroup> groups = byKind.entrySet().stream()
                 .map(entry -> new BalanceUpdateView.KindGroup(entry.getKey().code(),
                         labels.message("balance.kind." + entry.getKey().code(), locale), List.copyOf(entry.getValue())))
                 .toList();
         List<String> digests = byKind.keySet().stream()
-                .flatMap(kind -> usage.digest(update, kind).map(digest -> balanceDigest(kind, digest, locale)).stream())
+                .flatMap(kind -> tentative
+                        ? usage.mostUsed(update, kind).map(leader -> balanceLeader(kind, leader, locale)).stream()
+                        : usage.digest(update, kind).map(digest -> balanceDigest(kind, digest, locale)).stream())
                 .toList();
         List<BalanceUsage.Point> points = update.byCard().stream()
                 .flatMap(changes -> usage.of(changes.card(), changes.form()).after().stream())
                 .toList();
         BalanceSnapshot before = usage.before();
         Optional<String> localizedSource = update.localizedSourceUrl(locale);
-        return new BalanceUpdateView(update.date().toString(),
-                labels.message("balance.update.heading", locale, IcuDates.day(update.date())),
+        String sourceLabel = tentative
+                ? (localizedSource.isPresent() ? "balance.sourceTentativeLocalized" : "balance.sourceTentative")
+                : (localizedSource.isPresent() ? "balance.sourceLocalized" : "balance.source");
+        return new BalanceUpdateView(update.date().toString(), tentative,
+                labels.message(tentative ? "balance.update.headingTentative" : "balance.update.heading", locale,
+                        IcuDates.day(update.date())),
                 localizedSource.orElse(update.sourceUrl()),
-                labels.message(localizedSource.isPresent() ? "balance.sourceLocalized" : "balance.source", locale),
+                labels.message(sourceLabel, locale),
                 groups, digests,
                 before == null ? null : labels.message("balance.date", locale, IcuDates.day(before.collectedOn())),
                 before == null ? null : before.sampleSize(),
@@ -241,7 +250,8 @@ public class ViewMapper {
     }
 
     private BalanceUpdateView.CardChangeView toCardChange(BalanceUpdate.CardChanges changes,
-            BalanceUsage.Series series, Map<String, CardsResponse.Card> cardsByName, Locale locale) {
+            BalanceUsage.Series series, boolean tentative, Map<String, CardsResponse.Card> cardsByName,
+            Locale locale) {
         CardsResponse.Card card = cardsByName.get(changes.card());
         CardsResponse.Card.IconUrls icons = card == null ? null : card.iconUrls();
         String iconUrl = icons == null ? null
@@ -250,7 +260,14 @@ public class ViewMapper {
                 labels.cardName(changes.card(), locale), iconUrl, formLabel(changes.form(), locale),
                 changes.kind().code(), labels.message("balance.kind." + changes.kind().code(), locale),
                 changes.changes().stream().map(change -> balanceLine(change, locale)).toList(),
-                balanceUsage(series, locale));
+                tentative ? currentUsage(series, locale) : balanceUsage(series, locale));
+    }
+
+    /** 暫定版の「世界トップ層の今の使用率: 38.9%」。集計が無ければ null。 */
+    private String currentUsage(BalanceUsage.Series series, Locale locale) {
+        return series.last()
+                .map(point -> labels.message("balance.usage.current", locale, oneDecimal(point.percent())))
+                .orElse(null);
     }
 
     /** 「世界トップ層の使用率: 調整前 38.9% → 1日後 36.0% → 今 34.3%(-4.6ポイント)」。調整後の集計が無ければ null。 */
@@ -279,13 +296,26 @@ public class ViewMapper {
     /** 「弱体化(4枚): 世界トップ層の使用率は平均-2.5ポイント。いちばん大きく変わったのはガーゴイルジャイアント(-5.0ポイント)」 */
     private String balanceDigest(BalanceUpdate.Kind kind, BalanceUsage.Digest digest, Locale locale) {
         String kindLabel = labels.message("balance.kind." + kind.code(), locale);
-        String name = labels.cardName(digest.largest().card(), locale);
-        String formLabel = formLabel(digest.largest().form(), locale);
-        String card = formLabel == null ? name : labels.message("balance.digest.cardForm", locale, name, formLabel);
+        String card = cardWithForm(digest.largest(), locale);
         return digest.cards() == 1
                 ? labels.message("balance.digest.single", locale, kindLabel, card, digest.largestDelta())
                 : labels.message("balance.digest", locale, kindLabel, digest.cards(), digest.averageDelta(), card,
                         digest.largestDelta());
+    }
+
+    /** 暫定版の「弱体化(7枚): 世界トップ層で今いちばん使われているのはアイスウィザード(ヒーロー)(4.1%)」 */
+    private String balanceLeader(BalanceUpdate.Kind kind, BalanceUsage.Leader leader, Locale locale) {
+        String kindLabel = labels.message("balance.kind." + kind.code(), locale);
+        String card = cardWithForm(leader.mostUsed(), locale);
+        return leader.cards() == 1
+                ? labels.message("balance.leader.single", locale, kindLabel, card, leader.percent())
+                : labels.message("balance.leader", locale, kindLabel, leader.cards(), card, leader.percent());
+    }
+
+    private String cardWithForm(BalanceUsage.Key key, Locale locale) {
+        String name = labels.cardName(key.card(), locale);
+        String formLabel = formLabel(key.form(), locale);
+        return formLabel == null ? name : labels.message("balance.digest.cardForm", locale, name, formLabel);
     }
 
     /** 「ダメージ: 232 → 215(-8%)」。数値の無い変更は項目の文言だけ。 */
@@ -301,7 +331,10 @@ public class ViewMapper {
                 : labels.message("balance.line.percent", locale, stat, values, change.percent());
     }
 
-    /** 末尾の s は秒、tiles はマス。60秒以上は「1分33秒」のように分と秒に分ける(公式の記事も "1m 33s")。 */
+    /**
+     * 末尾の s は秒、tiles はマス、% は割合、x2 は回数(「179×2」。2回当たる攻撃)。
+     * 60秒以上は「1分33秒」のように分と秒に分ける(公式の記事も "1m 33s")。
+     */
     static String balanceValue(String raw, LabelResolver labels, Locale locale) {
         // "0.5tiles" も s で終わるので、秒より先に見る。
         if (raw.endsWith(TILES)) {
@@ -309,6 +342,15 @@ public class ViewMapper {
                     new BigDecimal(raw.substring(0, raw.length() - TILES.length())));
         }
         ULocale uLocale = ULocale.forLocale(locale);
+        if (raw.endsWith("%")) {
+            com.ibm.icu.text.NumberFormat percent = com.ibm.icu.text.NumberFormat.getPercentInstance(uLocale);
+            percent.setMaximumFractionDigits(2);
+            return percent.format(new BigDecimal(raw.substring(0, raw.length() - 1)).movePointLeft(2));
+        }
+        Matcher times = TIMES.matcher(raw);
+        if (times.matches()) {
+            return balanceValue(times.group(1), labels, locale) + "×" + times.group(2);
+        }
         if (!raw.endsWith("s")) {
             return com.ibm.icu.text.NumberFormat.getInstance(uLocale).format(new BigDecimal(raw));
         }

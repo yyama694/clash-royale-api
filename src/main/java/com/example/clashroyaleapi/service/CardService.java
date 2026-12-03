@@ -98,7 +98,9 @@ public class CardService {
 
     /** 公式APIの英語名で引く(バランス調整の内容は英語名で書いているため)。 */
     public Map<String, CardsResponse.Card> cardsByName() {
-        return cards().items().stream()
+        CardsResponse cards = cards();
+        // タワーユニット(ロイヤルシェフなど)も調整の対象になる。
+        return Stream.concat(cards.items().stream(), cards.supportItems().stream())
                 .collect(Collectors.toMap(CardsResponse.Card::name, card -> card, (first, second) -> first));
     }
 

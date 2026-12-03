@@ -447,6 +447,15 @@ class ViewMapperTest {
     }
 
     @Test
+    void バランス調整の割合と回数は言語ごとの書き方にする() {
+        assertEquals("15%", ViewMapper.balanceValue("15%", labels, Locale.ENGLISH));
+        assertEquals("%15", ViewMapper.balanceValue("15%", labels, Locale.forLanguageTag("tr")));
+        assertEquals("12,5 %", ViewMapper.balanceValue("12.5%", labels, Locale.GERMAN));
+        assertEquals("1,179×2", ViewMapper.balanceValue("1179x2", labels, Locale.ENGLISH));
+        assertEquals("179×2", ViewMapper.balanceValue("179x2", labels, Locale.JAPANESE));
+    }
+
+    @Test
     void バランス調整のマスは秒と取り違えず言語ごとの単位で出す() {
         // 単位の語と複数形は messages にあるので、本番と同じ ICU のメッセージソースで組み立てる。
         LabelResolver icu = new LabelResolver(IcuMessageSource.forBasename("messages"));

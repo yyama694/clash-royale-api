@@ -93,4 +93,31 @@ class BalanceUsageTest {
         assertEquals(0.0, usage.digest(UPDATE, BalanceUpdate.Kind.REWORK).orElseThrow().largestDelta());
         assertTrue(usage.digest(UPDATE, BalanceUpdate.Kind.FIX).isEmpty());
     }
+
+    @Test
+    void 暫定版は今の使用率だけを出し_まとめは今いちばん使われているカード_同じなら記事の順で先() {
+        BalanceUpdate tentative = BalanceUpdate.parse(List.of(
+                "tentative\t2026-12-07\thttps://example.com",
+                "change\tIce Wizard\thero\tnerf\tsnowmanHitpoints\t266\t81\t-69",
+                "change\tFurnace\tnormal\tnerf\tspawnSpeed\t5s\t6s\t20",
+                "change\tRoyal Chef\tnormal\tnerf\tcookingTimeAtBattleStart\t7s\t15s\t114",
+                "change\tVoid\tnormal\tbuff\tdamage5PlusTargets\t153\t168\t10")).getFirst();
+        BalanceSnapshot latest = snapshot("2026-12-03T07:00:00Z", Map.of(
+                "Ice Wizard/HERO", 4.12, "Furnace/NORMAL", 4.08, "Void/NORMAL", 9.0));
+
+        BalanceUsage usage = BalanceUsage.current(tentative, latest);
+
+        assertNull(usage.before());
+        BalanceUsage.Series iceWizard = usage.of("Ice Wizard", CardForm.HERO);
+        assertNull(iceWizard.before());
+        assertEquals(List.of(new BalanceUsage.Point(BalanceUsage.PointKind.NOW, 0, 4.12)), iceWizard.after());
+        assertTrue(usage.of("Royal Chef", CardForm.NORMAL).after().isEmpty());
+        // 4.12% と 4.08% は画面ではどちらも 4.1% なので、記事の順で先のアイスウィザードにする。
+        assertEquals(Optional.of(new BalanceUsage.Leader(3, new BalanceUsage.Key("Ice Wizard", CardForm.HERO), 4.1)),
+                usage.mostUsed(tentative, BalanceUpdate.Kind.NERF));
+        assertEquals(Optional.of(new BalanceUsage.Leader(1, new BalanceUsage.Key("Void", CardForm.NORMAL), 9.0)),
+                usage.mostUsed(tentative, BalanceUpdate.Kind.BUFF));
+        assertTrue(usage.mostUsed(tentative, BalanceUpdate.Kind.REWORK).isEmpty());
+        assertTrue(BalanceUsage.current(tentative, null).mostUsed(tentative, BalanceUpdate.Kind.NERF).isEmpty());
+    }
 }
