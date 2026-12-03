@@ -39,6 +39,21 @@ class BalanceUpdateTest {
     }
 
     @Test
+    void 暫定版はtentativeの行で始まる() {
+        List<BalanceUpdate> updates = BalanceUpdate.parse(List.of(
+                "update\t2026-10-19\thttps://example.com/oct",
+                "change\tVoid\tnormal\tbuff\tdamage2to4Targets\t296\t307\t3",
+                "tentative\t2026-12-07\thttps://example.com/wip\tja=https://example.com/wip-ja",
+                "change\tVoid\tnormal\tbuff\tdamage2to4Targets\t307\t335\t9"));
+
+        assertEquals(LocalDate.of(2026, 12, 7), updates.get(0).date());
+        assertTrue(updates.get(0).tentative());
+        assertEquals("https://example.com/wip-ja", updates.get(0).localizedSourceUrl(Locale.JAPANESE).orElseThrow());
+        assertEquals("335", updates.get(0).changes().getFirst().after());
+        assertFalse(updates.get(1).tentative());
+    }
+
+    @Test
     void 書式の崩れた行があれば失敗する() {
         assertThrows(IllegalArgumentException.class, () -> BalanceUpdate.parse(List.of(
                 "change\tKnight\tnormal\tbuff\thitpoints\t100\t110\t10")));

@@ -68,8 +68,36 @@ public record BalanceUsage(BalanceSnapshot before, BalanceSnapshot latest, Map<K
     public record Digest(int cards, double averageDelta, Key largest, double largestDelta) {
     }
 
+    /**
+     * 暫定版の種類ごとのまとめ。
+     *
+     * @param cards   その種類のカード(形ごと)の数
+     * @param mostUsed 今の使用率がいちばん高いカード(同じなら記事の順で先のもの)
+     */
+    public record Leader(int cards, Key mostUsed, double percent) {
+    }
+
     public Series of(String card, CardForm form) {
         return series.getOrDefault(new Key(card, form), Series.EMPTY);
+    }
+
+    /** 暫定版の、種類ごとの今いちばん使われているカード。使用率は画面と同じ小数1桁で比べる。 */
+    public Optional<Leader> mostUsed(BalanceUpdate update, BalanceUpdate.Kind kind) {
+        List<Key> keys = update.byCard().stream()
+                .filter(changes -> changes.kind() == kind)
+                .map(changes -> new Key(changes.card(), changes.form()))
+                .distinct()
+                .toList();
+        Key leader = null;
+        double leaderPercent = 0;
+        for (Key key : keys) {
+            Optional<Point> last = of(key.card(), key.form()).last();
+            if (last.isPresent() && (leader == null || oneDecimal(last.get().percent()) > leaderPercent)) {
+                leader = key;
+                leaderPercent = oneDecimal(last.get().percent());
+            }
+        }
+        return leader == null ? Optional.empty() : Optional.of(new Leader(keys.size(), leader, leaderPercent));
     }
 
     public Optional<Digest> digest(BalanceUpdate update, BalanceUpdate.Kind kind) {
@@ -129,6 +157,23 @@ public record BalanceUsage(BalanceSnapshot before, BalanceSnapshot latest, Map<K
             series.putIfAbsent(key, new Series(beforePercent, List.copyOf(after)));
         }
         return new BalanceUsage(before, latest, Map.copyOf(series));
+    }
+
+    /**
+     * 暫定版(まだ実施していない調整)は、対象カードの今の使用率だけにする。予定の日を過ぎても暫定のままなら、
+     * 調整前と後のどちらの集計か分からないので、比べは最終版に差し替えてから出す。
+     */
+    public static BalanceUsage current(BalanceUpdate update, BalanceSnapshot latest) {
+        Map<Key, Series> series = new LinkedHashMap<>();
+        for (BalanceUpdate.CardChanges changes : update.byCard()) {
+            Key key = new Key(changes.card(), changes.form());
+            List<Point> now = latest == null ? List.of()
+                    : latest.percentOf(key.card(), key.form())
+                            .map(percent -> List.of(new Point(PointKind.NOW, 0, percent)))
+                            .orElse(List.of());
+            series.putIfAbsent(key, new Series(null, now));
+        }
+        return new BalanceUsage(null, latest, Map.copyOf(series));
     }
 
     static double oneDecimal(double value) {

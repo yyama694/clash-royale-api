@@ -12,12 +12,14 @@ import java.util.Optional;
 /**
  * 1回分のバランス調整(公式のリリースノートの内容)。中身は {@code balance/changes.tsv} に手で写す。
  *
- * @param sourceUrl          公式の記事(英語版)
+ * @param date               実施日(UTC)。暫定版では予定の日
+ * @param tentative          確定前の暫定版(公式クリエイターが公開する開発中の内容)。最終版が出たら同じ日付のまま公式の内容に差し替える
+ * @param sourceUrl          公式の記事(英語版)。暫定版では英語で出した公式クリエイターの記事
  * @param localizedSourceUrls 公式の記事の各言語版(言語コード → URL)。公式XのArticleには日本語版があることがある
  * @param changes            公式の記事の順(弱体化→強化→調整→不具合の修正)
  */
-public record BalanceUpdate(LocalDate date, String sourceUrl, Map<String, String> localizedSourceUrls,
-        List<Change> changes) {
+public record BalanceUpdate(LocalDate date, boolean tentative, String sourceUrl,
+        Map<String, String> localizedSourceUrls, List<Change> changes) {
 
     /** その言語の公式の記事。無ければ空(英語版へのリンクを出す)。 */
     public Optional<String> localizedSourceUrl(Locale locale) {
@@ -76,12 +78,13 @@ public record BalanceUpdate(LocalDate date, String sourceUrl, Map<String, String
     }
 
     /**
-     * {@code balance/changes.tsv} の行を読む。新しい調整から順に返す。
+     * {@code balance/changes.tsv} の行を読む。新しい調整から順に返す。暫定版は {@code update} の代わりに {@code tentative} で始める。
      * 書式が崩れた行は、気付かずに公開しないよう起動時に失敗させる。
      */
     public static List<BalanceUpdate> parse(List<String> lines) {
         List<BalanceUpdate> updates = new ArrayList<>();
         LocalDate date = null;
+        boolean tentative = false;
         String url = null;
         Map<String, String> localizedUrls = new LinkedHashMap<>();
         List<Change> changes = new ArrayList<>();
@@ -91,12 +94,14 @@ public record BalanceUpdate(LocalDate date, String sourceUrl, Map<String, String
             }
             String[] f = line.split("\t", -1);
             switch (f[0]) {
-                case "update" -> {
+                case "update", "tentative" -> {
                     if (date != null) {
-                        updates.add(new BalanceUpdate(date, url, Map.copyOf(localizedUrls), List.copyOf(changes)));
+                        updates.add(new BalanceUpdate(date, tentative, url, Map.copyOf(localizedUrls),
+                                List.copyOf(changes)));
                     }
                     require(f.length >= 3, line);
                     date = LocalDate.parse(f[1]);
+                    tentative = f[0].equals("tentative");
                     url = f[2];
                     localizedUrls = new LinkedHashMap<>();
                     for (int i = 3; i < f.length; i++) {
@@ -118,7 +123,7 @@ public record BalanceUpdate(LocalDate date, String sourceUrl, Map<String, String
             }
         }
         if (date != null) {
-            updates.add(new BalanceUpdate(date, url, Map.copyOf(localizedUrls), List.copyOf(changes)));
+            updates.add(new BalanceUpdate(date, tentative, url, Map.copyOf(localizedUrls), List.copyOf(changes)));
         }
         updates.sort(Comparator.comparing(BalanceUpdate::date).reversed());
         return List.copyOf(updates);
