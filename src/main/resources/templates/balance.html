@@ -10,8 +10,9 @@
 
         <div class="card">
             <h1 th:text="${single} ? ${updates[0].heading()} : #{balance.heading}"></h1>
-            <!--/* 「公式の調整と、調整前と今の使用率」は暫定版には当てはまらない。暫定版の画面では下の断り書きで説明する */-->
-            <p th:unless="${single and updates[0].tentative()}" th:text="#{balance.lead}"></p>
+            <!--/* 「公式の調整と、調整前と今の使用率」は暫定版には当てはまらないので、暫定版の画面では下の断り書きで説明する。
+                 一覧では single が無い(null)。null を and に渡すと描画が途中で止まるので、== true で比べる */-->
+            <p th:unless="${single == true and updates[0].tentative()}" th:text="#{balance.lead}"></p>
         </div>
 
         <section class="card" th:each="u : ${updates}" th:id="${u.anchor()}">
