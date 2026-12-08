@@ -254,6 +254,52 @@ class MessagesConsistencyTest {
         return missing;
     }
 
+    /** 差し込む値({0}・複数形の#)の直前のイタリア語の定冠詞。前置詞と合わさった形(del・ai など)と省略形(l’・dell’ など)も含む。 */
+    private static final Pattern ITALIAN_ARTICLE_BEFORE_ARGUMENT = Pattern.compile(
+            "(?iU)(?<![\\p{L}’'])(il|lo|la|i|gli|le|al|allo|alla|ai|agli|alle|dal|dallo|dalla|dai|dagli|dalle"
+                    + "|del|dello|della|dei|degli|delle|nel|nello|nella|nei|negli|nelle"
+                    + "|sul|sullo|sulla|sui|sugli|sulle|col|coi)\\s+⁨?(\\{\\d|#)"
+                    + "|(?<!\\p{L})(l|all|dall|dell|nell|sull)(’|'')⁨?(\\{\\d|#)");
+
+    /** 冠詞の直後でも、値が定数で形が変わらないもの(勝率の画面の、1人の対戦の割合の上限30%)。 */
+    private static final Set<String> ITALIAN_CONSTANT_AFTER_ARTICLE = Set.of("decks.winRate.lead");
+
+    /**
+     * イタリア語の冠詞は続く語の読みで形が変わり、数の前でも「il 5 → l’8・l’11・l’80」「dei 5 → degli 8」
+     * 「alle 2 → all’una(1時)」となる。差し込む日付・割合・人数・順位・時刻の直前に冠詞を置くと、
+     * 8日・11日や8%・11人のときだけ誤りになり、画面を見ても気付きにくい(2026-12-08にまとめて直した)。
+     * 値の直前には冠詞を置かず、「in data {0}」「i migliori # giocatori」「…: {0}%」「alle ore {0}」のように言い換える。
+     */
+    @Test
+    void イタリア語は差し込む値の直前に冠詞を置かない() throws IOException {
+        Properties italian = load("messages_it.properties");
+        Set<String> found = italian.stringPropertyNames().stream()
+                .filter(key -> !ITALIAN_CONSTANT_AFTER_ARTICLE.contains(key))
+                .filter(key -> hasArticleBeforeArgument(italian.getProperty(key)))
+                .collect(Collectors.toCollection(TreeSet::new));
+        assertEquals(Set.of(), found);
+    }
+
+    @Test
+    void イタリア語の値の直前の冠詞の判定() {
+        assertTrue(hasArticleBeforeArgument("Bilanciamenti del {0,date,::yMMMMd}"));
+        assertTrue(hasArticleBeforeArgument("Vedi {0, plural, one{questo mazzo} other{i mazzi dei # giocatori}}"));
+        assertTrue(hasArticleBeforeArgument("{0, plural, one{Il miglior clan} other{I # migliori clan}}"));
+        assertTrue(hasArticleBeforeArgument("dalla posizione {3, number, integer} alla {4, number, integer}"));
+        assertTrue(hasArticleBeforeArgument("Nuove domande ogni giorno alle {0}"));
+        assertTrue(hasArticleBeforeArgument("è adesso nell’{0}%"));
+        assertTrue(hasArticleBeforeArgument("le statistiche del ⁨{0}⁩"));
+        assertFalse(hasArticleBeforeArgument("Valori del gioco in data {0,date,::yMMMMd}"));
+        assertFalse(hasArticleBeforeArgument("Vedi i mazzi di tutti e # i giocatori"));
+        assertFalse(hasArticleBeforeArgument("dalla posizione {3, number, integer} alla posizione {4, number, integer}"));
+        assertFalse(hasArticleBeforeArgument("Nuove domande ogni giorno alle ore {0}"));
+        assertFalse(hasArticleBeforeArgument("i mazzi con ⁨{0}⁩ e di ⁨{1}⁩"));
+    }
+
+    private static boolean hasArticleBeforeArgument(String message) {
+        return ITALIAN_ARTICLE_BEFORE_ARGUMENT.matcher(message).find();
+    }
+
     @Test
     void 漢字で始まるカード名にはすべて読み仮名がある() throws IOException {
         Properties japanese = load("messages_ja.properties");
