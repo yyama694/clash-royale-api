@@ -98,4 +98,30 @@ class CardStatsTest {
         assertThrows(IllegalArgumentException.class,
                 () -> CardStats.parse(List.of("Knight\tnormal\tstat.TID_SPELL_ATTRIBUTE_HEALTH\t2822\t1766\t")));
     }
+
+    @Test
+    void 後から1枚だけ読み取ったカードはその日とレベル11で読んだことを返す() {
+        CardStats stats = CardStats.parse(List.of(
+                "@asof\t2026-10-25",
+                "@asof\t2026-12-08\tBarbarian King\t11",
+                "Knight\tnormal\tstat.TID_SPELL_ATTRIBUTE_HEALTH\t2822\t1766\t",
+                "Barbarian King\tnormal\tstat.TID_SPELL_ATTRIBUTE_HEALTH\t5623\t3520\t"));
+
+        assertEquals(LocalDate.of(2026, 10, 25), stats.asOf("Knight"));
+        assertFalse(stats.readAtLevel11("Knight"));
+        assertEquals(LocalDate.of(2026, 12, 8), stats.asOf("Barbarian King"));
+        assertTrue(stats.readAtLevel11("Barbarian King"));
+    }
+
+    @Test
+    void カードごとの読み取った日はレベルが無いかステータスの無いカードなら読まない() {
+        assertThrows(IllegalArgumentException.class, () -> CardStats.parse(List.of(
+                "@asof\t2026-10-25",
+                "@asof\t2026-12-08\tKnight",
+                "Knight\tnormal\tstat.TID_SPELL_ATTRIBUTE_HEALTH\t2822\t1766\t")));
+        assertThrows(IllegalArgumentException.class, () -> CardStats.parse(List.of(
+                "@asof\t2026-10-25",
+                "@asof\t2026-12-08\tBarbarian Kng\t11",
+                "Barbarian King\tnormal\tstat.TID_SPELL_ATTRIBUTE_HEALTH\t5623\t3520\t")));
+    }
 }

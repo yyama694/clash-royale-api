@@ -15,12 +15,36 @@ import java.util.regex.Pattern;
  * カードのステータス(cards/stats.tsv)。公式APIは返さないので、ゲーム内のカード情報の画面から読み取り、
  * レベル16とレベル11の値にしたもの(作り方は card-stats-capture スキル)。
  *
- * @param asOf 画面を読み取った日。この日より後のバランス調整は、読み取り直すまで入っていない
+ * @param asOf     画面を読み取った日。この日より後のバランス調整は、読み取り直すまで入っていない
+ * @param readings 後から1枚だけ読み取ったカード(出たばかりの新カード)の、読み取った日と画面のレベル
  */
-public record CardStats(LocalDate asOf, Map<String, List<Row>> byCard) {
+public record CardStats(LocalDate asOf, Map<String, List<Row>> byCard, Map<String, Reading> readings) {
+
+    public CardStats(LocalDate asOf, Map<String, List<Row>> byCard) {
+        this(asOf, byCard, Map.of());
+    }
 
     public enum Form {
         NORMAL, EVOLUTION, HERO, CHAMPION
+    }
+
+    /**
+     * level は画面で読んだレベル(11か16)で、もう一方のレベルの値は倍率から計算した。
+     * 持っていないカードは、ゲームの画面にレベル11の値しか出ない。
+     */
+    public record Reading(LocalDate date, int level) {
+    }
+
+    /** そのカードの値を読み取った日。 */
+    public LocalDate asOf(String card) {
+        Reading reading = readings.get(card);
+        return reading == null ? asOf : reading.date();
+    }
+
+    /** ゲームでレベル11の値を読み、レベル16の値を倍率から計算したカードか(ほかのカードは逆)。 */
+    public boolean readAtLevel11(String card) {
+        Reading reading = readings.get(card);
+        return reading != null && reading.level() == 11;
     }
 
     /**
@@ -40,17 +64,29 @@ public record CardStats(LocalDate asOf, Map<String, List<Row>> byCard) {
 
     private static final String AS_OF = "@asof";
 
-    /** カードは公式APIの英語名。行の並びはゲームの画面の順のまま。 */
+    /**
+     * カードは公式APIの英語名。行の並びはゲームの画面の順のまま。
+     * {@code @asof<TAB>日付} が全カードの読み取った日で、{@code @asof<TAB>日付<TAB>カード<TAB>レベル} はそのカードだけ
+     * 後から読み取った日と画面で読んだレベル。
+     */
     public static CardStats parse(List<String> lines) {
         LocalDate asOf = null;
         Map<String, List<Row>> byCard = new LinkedHashMap<>();
+        Map<String, Reading> readings = new LinkedHashMap<>();
         for (String line : lines) {
             if (line.isBlank() || line.startsWith("#")) {
                 continue;
             }
             String[] f = line.split("\t", -1);
             if (f[0].equals(AS_OF)) {
-                asOf = LocalDate.parse(f[1]);
+                if (f.length == 2) {
+                    asOf = LocalDate.parse(f[1]);
+                } else if (f.length == 4 && (f[3].equals("11") || f[3].equals("16"))) {
+                    readings.put(f[2], new Reading(LocalDate.parse(f[1]), Integer.parseInt(f[3])));
+                } else {
+                    throw new IllegalArgumentException(
+                            AS_OF + " needs a date, or a date, a card and the level read (11 or 16): " + line);
+                }
                 continue;
             }
             if (f.length != 6) {
@@ -62,7 +98,12 @@ public record CardStats(LocalDate asOf, Map<String, List<Row>> byCard) {
         if (asOf == null) {
             throw new IllegalArgumentException("card stats need an " + AS_OF + " line");
         }
-        return new CardStats(asOf, byCard);
+        for (String card : readings.keySet()) {
+            if (!byCard.containsKey(card)) {
+                throw new IllegalArgumentException(AS_OF + " for a card without stats: " + card);
+            }
+        }
+        return new CardStats(asOf, byCard, readings);
     }
 
     private static String emptyToNull(String value) {

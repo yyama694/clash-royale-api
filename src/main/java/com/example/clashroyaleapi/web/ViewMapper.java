@@ -439,7 +439,7 @@ public class ViewMapper {
         String name = card == null ? null : card.name();
         CardsResponse.Card.IconUrls icons = card == null ? null : card.iconUrls();
         String iconUrl = icons == null ? null
-                : question.champion() ? icons.medium() : cardImages.formIconUrl(name, CardForm.HERO, icons.heroMedium());
+                : question.champion() ? mediumIcon(card) : cardImages.formIconUrl(name, CardForm.HERO, icons.heroMedium());
         String abilityName = name == null ? "" : labels.message("ability." + name, locale);
         String prompt = labels.message("quiz." + type + ".prompt", locale, abilityName);
         // 結果の「間違えた問題」で、カード自体のエリクサーの問題と見分けられるよう、カード名の下にスキル名を添える
@@ -574,7 +574,7 @@ public class ViewMapper {
                 card.id(),
                 labels.cardName(card.name(), locale),
                 card.name(),
-                icons == null ? null : icons.medium(),
+                mediumIcon(card),
                 cardImages.formIconUrl(card.name(), CardForm.EVOLUTION, icons == null ? null : icons.evolutionMedium()),
                 cardImages.formIconUrl(card.name(), CardForm.HERO, icons == null ? null : icons.heroMedium()),
                 ground,
@@ -629,7 +629,8 @@ public class ViewMapper {
         addStatsSection(sections, labels.message("cardStats.section.hero", locale,
                 cardAbility != null && !cardAbility.champion() ? abilityName : ability,
                 labels.message("card.hero", locale)), null, byForm.get(CardStats.Form.HERO));
-        return new CardStatsView(labels.message("cardStats.notice", locale, IcuDates.day(stats.asOf()),
+        String notice = stats.readAtLevel11(card) ? "cardStats.notice.readAtLevel11" : "cardStats.notice";
+        return new CardStatsView(labels.message(notice, locale, IcuDates.day(stats.asOf(card)),
                 labels.message("stat.TID_BUTTON_TOURNAMENT_LEVEL", locale)),
                 anyReduction ? labels.message("cardStats.towerReduction.notice", locale,
                         labels.message("stat.TID_SPELL_ATTRIBUTE_TOWER_DAMAGE", locale)) : null,
@@ -997,7 +998,7 @@ public class ViewMapper {
             case HERO -> cardImages.formIconUrl(card, form, hero);
             case NORMAL -> null;
         };
-        return url != null ? url : medium;
+        return url != null ? url : cardImages.normalIconUrl(card, medium);
     }
 
     private String formLabel(CardForm form, Locale locale) {
@@ -1628,9 +1629,10 @@ public class ViewMapper {
         return cards.stream().map(card -> CardLevel.inGame(card.level(), card.maxLevel())).toList();
     }
 
-    /** 通常の形の画像(中サイズ)。カードが分からない・公式APIが画像を返さないときは null。 */
-    private static String mediumIcon(CardsResponse.Card card) {
-        return card == null || card.iconUrls() == null ? null : card.iconUrls().medium();
+    /** 通常の形の画像(中サイズ)。カードが分からない・公式APIが画像を返さず代わりの画像も無いときは null。 */
+    private String mediumIcon(CardsResponse.Card card) {
+        return card == null ? null
+                : cardImages.normalIconUrl(card.name(), card.iconUrls() == null ? null : card.iconUrls().medium());
     }
 
     private static Double toNullable(OptionalDouble value) {
@@ -1661,7 +1663,8 @@ public class ViewMapper {
             CardMatchups matchups, Locale locale) {
         return performances.stream()
                 .map(card -> new CardPerformanceView(card.cardId(), labels.cardName(card.cardName(), locale),
-                        card.iconUrl(), card.uses(), card.wins(), card.winRatePercent(),
+                        cardImages.normalIconUrl(card.cardName(), card.iconUrl()), card.uses(), card.wins(),
+                        card.winRatePercent(),
                         matchups != null && matchups.decksWith(card.cardId())
                                 .filter(stats -> !stats.unfavorable().isEmpty()).isPresent()))
                 .toList();

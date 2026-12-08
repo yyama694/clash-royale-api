@@ -3,7 +3,10 @@
 # card<TAB>form(normal|evolution|hero|champion)<TAB>項目のメッセージキー<TAB>レベル16の値<TAB>レベル11の値(空=求められない)<TAB>言語(空=全言語)
 # 値の {s:1.8} は秒(stat.TID_VALUE_SECONDS)、{t:キー} はその言葉のメッセージ。並びはゲームの画面の順
 # 言語が ja の行は公式の訳が無い項目で、日本語の画面にだけ出す。項目名(=の後)と値はゲームの日本語の表記のまま
+# @asof は全カードを読み取った日。カード名を添えた @asof は、そのカードだけ後から読み取った日と、画面で読んだレベル(11か16)。
+# 持っていないカード(出たばかりの新カード)はゲームにレベル11の値しか出ないので、レベル16の値を倍率から計算する
 @asof	2026-10-25
+@asof	2026-12-08	Barbarian King	11
 Goblinstein	champion	stat.TID_SPELL_ATTRIBUTE_DAMAGE_PER_SECOND	302		
 Goblinstein	champion	stat.TID_SPELL_ATTRIBUTE_TOWER_DPS	72		
 Goblinstein	champion	stat.TID_SPELL_ATTRIBUTE_DURATION	{s:3.5}	{s:3.5}	
@@ -1035,3 +1038,14 @@ Spirit Empress (Ground)	normal	stat.TID_SPELL_ATTRIBUTE_HIT_SPEED	{s:1.2}	{s:1.2
 Spirit Empress (Ground)	normal	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_GROUND}	{t:stat.TID_TARGETS_GROUND}	
 Spirit Empress (Ground)	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_4}	{t:stat.TID_SPEED_4}	
 Spirit Empress (Ground)	normal	stat.TID_SPELL_ATTRIBUTE_RANGE	{t:stat.TID_MELEE_MEDIUM}	{t:stat.TID_MELEE_MEDIUM}	
+Barbarian King	champion	stat.TID_SPELL_ATTRIBUTE_AREA_DAMAGE	899	563	
+Barbarian King	champion	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_AIR_AND_GROUND}	{t:stat.TID_TARGETS_AIR_AND_GROUND}	
+Barbarian King	champion	stat.TID_SPELL_ATTRIBUTE_RADIUS	5.5	5.5	
+Barbarian King	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE	613	384	
+Barbarian King	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE_PER_SECOND	408	256	
+Barbarian King	normal	stat.TID_SPELL_ATTRIBUTE_HEALTH	5623	3520	
+Barbarian King	normal	stat.TID_SPELL_ATTRIBUTE_HIT_SPEED	{s:1.5}	{s:1.5}	
+Barbarian King	normal	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_GROUND}	{t:stat.TID_TARGETS_GROUND}	
+Barbarian King	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_3}	{t:stat.TID_SPEED_3}	
+Barbarian King	normal	stat.TID_SPELL_ATTRIBUTE_RANGE	{t:stat.TID_MELEE_LONG}	{t:stat.TID_MELEE_LONG}	
+Barbarian King	normal	=レイジ発動までのカード数	4	4	ja

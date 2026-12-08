@@ -91,6 +91,7 @@ class ViewMapperTest {
         when(labels.rarity(anyString(), any())).thenAnswer(invocation -> invocation.getArgument(0));
         cardImages = mock(CardImageService.class);
         when(cardImages.formIconUrl(any(), any(), any())).thenAnswer(invocation -> invocation.getArgument(2));
+        when(cardImages.normalIconUrl(any(), any())).thenAnswer(invocation -> invocation.getArgument(1));
         viewMapper = new ViewMapper(labels, mock(CountryNames.class), mock(TimeFormatter.class), cardImages);
     }
 
@@ -632,6 +633,22 @@ class ViewMapperTest {
     }
 
     @Test
+    void 新カードの通常の画像が置き場所に無ければデッキとカード詳細に代わりの画像を出す() {
+        when(cardImages.normalIconUrl("Barbarian King", "king.png")).thenReturn("/images/cards/barbarian-king.png");
+        BattleLogEntry.IconUrls icons = new BattleLogEntry.IconUrls("king.png", null, null);
+        BattleLogEntry battle = duel(List.of(new BattleLogEntry.Participant("#VIEWER", "Viewer", 1,
+                List.of(new BattleLogEntry.Card(1, "Barbarian King", 6, 6, 7, 0, icons)), List.of(), null)));
+        CardsResponse.Card card = new CardsResponse.Card(1, "Barbarian King", 6, null, 7, "champion",
+                new CardsResponse.Card.IconUrls("king.png", null, null));
+
+        CardView inDeck = viewMapper.toBattleDetail(battle, "viewer", Locale.JAPANESE).team().get(0).cards().get(0);
+        CardDetailView detail = viewMapper.toCardDetail(card, stats(), Locale.JAPANESE);
+
+        assertEquals("/images/cards/barbarian-king.png", inDeck.iconUrl());
+        assertEquals("/images/cards/barbarian-king.png", detail.iconUrl());
+    }
+
+    @Test
     void デッキのカードにはエリクサーを付けタワーユニットには付けない() {
         BattleLogEntry battle = duel(List.of(new BattleLogEntry.Participant("#VIEWER", "Viewer", 1,
                 List.of(new BattleLogEntry.Card(1, "Knight", 16, 16, 3, null, null),
@@ -902,6 +919,26 @@ class ViewMapperTest {
         assertTrue(view.notice().startsWith("2026年10月25日時点のゲーム内の値"), view.notice());
         assertTrue(view.notice().contains("レベル11(チャレンジレベル)"), view.notice());
         assertNull(mapper.toCardStats(stats("Musketeer", rows), "Tower Princess", Locale.JAPANESE));
+    }
+
+    @Test
+    void 後から1枚だけレベル11で読み取ったカードは注記にその日とレベル16を計算したことを出す() {
+        ViewMapper mapper = new ViewMapper(new LabelResolver(IcuMessageSource.forBasename("messages")),
+                mock(CountryNames.class), mock(TimeFormatter.class), mock(CardImageService.class));
+        CardStats stats = new CardStats(LocalDate.of(2026, 10, 25), Map.of(
+                "Barbarian King", List.of(new CardStats.Row(CardStats.Form.NORMAL, "stat.TID_SPELL_ATTRIBUTE_HEALTH",
+                        "5623", "3520", null)),
+                "Knight", List.of(new CardStats.Row(CardStats.Form.NORMAL, "stat.TID_SPELL_ATTRIBUTE_HEALTH",
+                        "2822", "1766", null))),
+                Map.of("Barbarian King", new CardStats.Reading(LocalDate.of(2026, 12, 8), 11)));
+
+        String king = mapper.toCardStats(stats, "Barbarian King", Locale.JAPANESE).notice();
+        String knight = mapper.toCardStats(stats, "Knight", Locale.JAPANESE).notice();
+
+        assertEquals("2026年12月8日時点のゲーム内の値です。レベル16の値は、レベル11(チャレンジレベル)の値から倍率で計算しました。",
+                king);
+        assertTrue(knight.startsWith("2026年10月25日時点のゲーム内の値"), knight);
+        assertTrue(knight.contains("レベル11(チャレンジレベル)の値は倍率から計算"), knight);
     }
 
     @Test

@@ -21,22 +21,24 @@ import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 /**
- * 進化・ヒーローの画像を、公式の画像が使えるときだけ公式のURLで、使えないときは手元の代わりの画像で出す。
+ * 進化・ヒーローと新カードの画像を、公式の画像が使えるときだけ公式のURLで、使えないときは手元の代わりの画像で出す。
  * 新しい進化・ヒーローは、公式の画像が遅れて来ることがある。URLだけ先に公式APIに載って置き場所では404のもの
  * (2026-10のエレクトロジャイアントの進化とエレクトロウィザードのヒーロー、2026-11の鏡の進化)と、対戦では使われているのに公式APIに
- * URLすら無いもの(2026-11のジャイアントの進化)があった。404のURLは裏で定期的に確かめて覚えておき、画面の表示を
- * 待たせない。後から公式に置かれれば、次の確認で公式の画像に戻る。
+ * URLすら無いもの(2026-11のジャイアントの進化)があった。新カードの通常の画像も404のことがある(2026-12のバーバリアンキング)。
+ * 404のURLは裏で定期的に確かめて覚えておき、画面の表示を待たせない。後から公式に置かれれば、次の確認で公式の画像に戻る。
  *
- * 代わりの画像(`static/images/cards/`)はファンWiki(clashroyale.fandom.com)のカード画像を公式と同じ285x420に
- * 収めたもので、枠の光り方が公式と少し違う。公式の画像が出るようになったら、画像と対応表から消してよい
- * (上の4つは2026-11-13に公式の画像が揃ったので消した。新しい形が来たときのために仕組みは残す)。
+ * 代わりの画像(`static/images/cards/`)はファンWiki(clashroyale.fandom.com)か公式ブログのカード画像を、公式と同じ
+ * 285x420の同じ位置に収めたもので、枠の光り方が公式と少し違う。公式の画像が出るようになったら、画像と対応表から消してよい
+ * (2026-10〜11の4つは2026-11-13に公式の画像が揃ったので消した。新しい形が来たときのために仕組みは残す)。
  */
 @Service
 public class CardImageService {
 
     private static final Logger log = LoggerFactory.getLogger(CardImageService.class);
 
-    static final Map<FormIcon, String> SUBSTITUTES = Map.of();
+    // バーバリアンキングは公式ブログ(2026-12のアップデートのお知らせ)の画像から、周りの黄色い光を除いて作った
+    static final Map<FormIcon, String> SUBSTITUTES = Map.of(
+            new FormIcon("Barbarian King", CardForm.NORMAL), "/images/cards/barbarian-king.png");
 
     private static final Map<String, String> GROUND_ICONS = Map.of(
             "Spirit Empress", "/images/cards/spirit-empress-ground.png");
@@ -76,7 +78,7 @@ public class CardImageService {
             return;
         }
         Set<String> found = new HashSet<>();
-        for (String url : alternateIconUrls(cards)) {
+        for (String url : checkedIconUrls(cards)) {
             try {
                 if (!imageClient.exists(url)) {
                     found.add(url);
@@ -115,14 +117,35 @@ public class CardImageService {
         return substitute == null ? null : staticUrl.apply(substitute);
     }
 
-    private static Set<String> alternateIconUrls(CardsResponse cards) {
+    /**
+     * カードの通常の画像。公式のURL(officialUrl)が無い・置き場所に無いと分かっていて、代わりの画像があればそれを返す。
+     * 代わりが無ければ公式のURLのまま(null にすると、デッキの並びからカードごと消えてしまうため)。
+     */
+    public String normalIconUrl(String card, String officialUrl) {
+        if (officialUrl != null && !missing.contains(officialUrl)) {
+            return officialUrl;
+        }
+        String substitute = substitutes.get(new FormIcon(card, CardForm.NORMAL));
+        return substitute != null ? staticUrl.apply(substitute) : officialUrl;
+    }
+
+    /**
+     * 進化・ヒーローの画像は全部確かめる(無ければ通常の画像で出すため)。通常の画像は代わりの画像を置いたカードだけ
+     * (代わりが無ければ置き場所に無くても公式のURLのまま出すので、確かめても使い道が無い)。
+     */
+    private Set<String> checkedIconUrls(CardsResponse cards) {
         Set<String> urls = new HashSet<>();
         Stream.concat(cards.items().stream(), cards.supportItems().stream())
-                .map(CardsResponse.Card::iconUrls)
-                .filter(Objects::nonNull)
-                .forEach(icons -> Stream.of(icons.evolutionMedium(), icons.heroMedium())
-                        .filter(Objects::nonNull)
-                        .forEach(urls::add));
+                .filter(card -> card.iconUrls() != null)
+                .forEach(card -> {
+                    CardsResponse.Card.IconUrls icons = card.iconUrls();
+                    Stream.of(icons.evolutionMedium(), icons.heroMedium())
+                            .filter(Objects::nonNull)
+                            .forEach(urls::add);
+                    if (icons.medium() != null && substitutes.containsKey(new FormIcon(card.name(), CardForm.NORMAL))) {
+                        urls.add(icons.medium());
+                    }
+                });
         return urls;
     }
 

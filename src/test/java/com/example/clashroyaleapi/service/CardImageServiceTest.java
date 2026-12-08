@@ -19,6 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class CardImageServiceTest {
@@ -38,7 +40,8 @@ class CardImageServiceTest {
         when(imageClient.exists(anyString())).thenReturn(true);
         service = new CardImageService(apiClient, imageClient,
                 Map.of(new CardImageService.FormIcon("Card2", CardForm.HERO), "/images/giant-hero.png",
-                        new CardImageService.FormIcon("Card3", CardForm.EVOLUTION), "/images/zap-evo.png"),
+                        new CardImageService.FormIcon("Card3", CardForm.EVOLUTION), "/images/zap-evo.png",
+                        new CardImageService.FormIcon("Card3", CardForm.NORMAL), "/images/zap.png"),
                 path -> path.replace(".png", "-abc123.png"));
     }
 
@@ -139,6 +142,31 @@ class CardImageServiceTest {
         service.refresh();
 
         assertEquals("giant-hero.png", service.formIconUrl("Card2", CardForm.HERO, "giant-hero.png"));
+    }
+
+    @Test
+    void 新カードの通常の画像は置き場所に無ければ代わりの画像を使う() {
+        when(imageClient.exists("zap.png")).thenReturn(false);
+        service.refresh();
+
+        assertEquals("/images/zap-abc123.png", service.normalIconUrl("Card3", "zap.png"));
+    }
+
+    @Test
+    void 通常の画像は代わりの画像があっても置き場所にあれば公式の画像を使う() {
+        service.refresh();
+
+        assertEquals("zap.png", service.normalIconUrl("Card3", "zap.png"));
+        assertEquals("/images/zap-abc123.png", service.normalIconUrl("Card3", null));
+    }
+
+    @Test
+    void 代わりの画像の無い通常の画像は確かめずに公式のURLのまま使う() {
+        when(imageClient.exists("knight.png")).thenReturn(false);
+        service.refresh();
+
+        assertEquals("knight.png", service.normalIconUrl("Card1", "knight.png"));
+        verify(imageClient, never()).exists("knight.png");
     }
 
     private String giantEvolution() {
