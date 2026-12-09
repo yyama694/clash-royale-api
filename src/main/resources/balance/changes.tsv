@@ -1,7 +1,7 @@
 # バランス調整の内容。公式のリリースノートから写す(数値も変化率も公式の表記のまま。変化率は計算し直さない)。
-# update<TAB>実施日(UTC)<TAB>公式の記事(英語版)のURL(シーズン途中の調整は公式ブログに載らず、公式XのArticleだけのことがある)[<TAB>言語コード=その言語版のURL ...]
+# update<TAB>実施日(UTC)<TAB>公式の記事(英語版)のURL[<TAB>言語コード=その言語版のURL ...]
 # 公式の各言語版があれば足す。その言語の画面ではそちらへリンクする。公式ブログの記事は /en/games/clashroyale/<言語>/blog/... に各言語版がある(トルコ語は無い)。
-# シーズン途中の調整は公式XのArticle(英語と@ClashRoyaleJPの日本語)だけのことがある
+# シーズン途中の調整は、先に公式XのArticle(英語と@ClashRoyaleJPの日本語)だけに出て、後から同じ月のブログの記事に足されることがある(2026年10月19日の回)
 # 確定前の暫定版は update の代わりに tentative で始める(日付は予定の実施日。URLは公式クリエイターの記事で、英語はRoyaleAPI、日本語はkabutom氏のnote)。
 # 最終版が出たら tentative を update に変え、URLと中身を公式のものに差し替える。実施日が予定の日とずれたら実施日で書き、
 # 最後に planned=<予定の日> を足す(予定の日のURLから実施日のURLへ転送する。手順は balance-update スキル)
@@ -10,7 +10,7 @@
 # tiles はマス、% は割合、x2 は2回当たる攻撃。
 # 数でない値(移動速度の「おそい」など)はゲームの文言のID(TID_SPEED_2 など。messages の stat.<ID>で、カード詳細のステータスと同じ語)。
 # 前・後が無い行は数値の無い変更(文言だけ出す)。
-update	2026-10-06	https://supercell.com/en/games/clashroyale/blog/release-notes/october-balance-changes-2026/
+update	2026-10-06	https://supercell.com/en/games/clashroyale/blog/release-notes/october-balance-changes-2026/	ja=https://supercell.com/en/games/clashroyale/ja/blog/release-notes/10%E6%9C%88-%E3%81%AE-%E3%83%90%E3%83%A9%E3%83%B3%E3%82%B9-%E8%AA%BF%E6%95%B4-2026/	de=https://supercell.com/en/games/clashroyale/de/blog/release-notes/balanceaenderungen-im-oktober-2026/	es=https://supercell.com/en/games/clashroyale/es/blog/release-notes/ajustes-de-equilibrio-de-octubre-2026/	fr=https://supercell.com/en/games/clashroyale/fr/blog/release-notes/equilibrages-d-octobre-2026/	it=https://supercell.com/en/games/clashroyale/it/blog/release-notes/le-modifiche-di-bilanciamento-di-ottobre-2026/	ko=https://supercell.com/en/games/clashroyale/ko/blog/release-notes/10%EC%9B%94-%EB%B0%B8%EB%9F%B0%EC%8A%A4-%EC%A1%B0%EC%A0%95-2026/	pt=https://supercell.com/en/games/clashroyale/pt/blog/release-notes/balanceamento-de-outubro-2026/	ru=https://supercell.com/en/games/clashroyale/ru/blog/release-notes/%D0%BE%D0%BA%D1%82%D1%8F%D0%B1%D1%80%D1%8C%D1%81%D0%BA%D0%B8%D0%B5-%D0%B8%D0%B7%D0%BC%D0%B5%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%B1%D0%B0%D0%BB%D0%B0%D0%BD%D1%81%D0%B0-2026/
 change	Ice Wizard	hero	nerf	freezeDamage	89	46	-49
 change	Ice Wizard	hero	nerf	freezeIgnoresSkeletonsBats
 change	Cannon	evolution	nerf	barrageDamage	281	261	-7
@@ -33,7 +33,7 @@ change	Golden Knight	normal	rework	damage	161	168	5
 change	Golden Knight	normal	rework	dashRange	5.5	5	-9
 change	Elite Barbarians	evolution	fix	spearSightRange	4.5	6	33
 change	Royal Ghost	normal	fix	damage	261	263	1
-update	2026-10-19	https://x.com/ClashRoyale/status/2112122416725893630	ja=https://x.com/ClashRoyaleJP/status/2112127815047057805
+update	2026-10-19	https://supercell.com/en/games/clashroyale/blog/release-notes/october-balance-changes-2026/	ja=https://supercell.com/en/games/clashroyale/ja/blog/release-notes/10%E6%9C%88-%E3%81%AE-%E3%83%90%E3%83%A9%E3%83%B3%E3%82%B9-%E8%AA%BF%E6%95%B4-2026/	de=https://supercell.com/en/games/clashroyale/de/blog/release-notes/balanceaenderungen-im-oktober-2026/	es=https://supercell.com/en/games/clashroyale/es/blog/release-notes/ajustes-de-equilibrio-de-octubre-2026/	fr=https://supercell.com/en/games/clashroyale/fr/blog/release-notes/equilibrages-d-octobre-2026/	it=https://supercell.com/en/games/clashroyale/it/blog/release-notes/le-modifiche-di-bilanciamento-di-ottobre-2026/	ko=https://supercell.com/en/games/clashroyale/ko/blog/release-notes/10%EC%9B%94-%EB%B0%B8%EB%9F%B0%EC%8A%A4-%EC%A1%B0%EC%A0%95-2026/	pt=https://supercell.com/en/games/clashroyale/pt/blog/release-notes/balanceamento-de-outubro-2026/	ru=https://supercell.com/en/games/clashroyale/ru/blog/release-notes/%D0%BE%D0%BA%D1%82%D1%8F%D0%B1%D1%80%D1%8C%D1%81%D0%BA%D0%B8%D0%B5-%D0%B8%D0%B7%D0%BC%D0%B5%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%B1%D0%B0%D0%BB%D0%B0%D0%BD%D1%81%D0%B0-2026/
 change	Cannon Cart	normal	nerf	damage	212	202	-5
 change	Cannon Cart	normal	nerf	mass	3	6	100
 change	Dart Goblin	normal	nerf	damage	151	143	-5
