@@ -1,10 +1,14 @@
 # バランス調整の内容。公式のリリースノートから写す(数値も変化率も公式の表記のまま。変化率は計算し直さない)。
 # update<TAB>実施日(UTC)<TAB>公式の記事(英語版)のURL(シーズン途中の調整は公式ブログに載らず、公式XのArticleだけのことがある)[<TAB>言語コード=その言語版のURL ...]
-# 公式の各言語版(@ClashRoyaleJPの日本語版など)があれば足す。その言語の画面ではそちらへリンクする
+# 公式の各言語版があれば足す。その言語の画面ではそちらへリンクする。公式ブログの記事は /en/games/clashroyale/<言語>/blog/... に各言語版がある(トルコ語は無い)。
+# シーズン途中の調整は公式XのArticle(英語と@ClashRoyaleJPの日本語)だけのことがある
 # 確定前の暫定版は update の代わりに tentative で始める(日付は予定の実施日。URLは公式クリエイターの記事で、英語はRoyaleAPI、日本語はkabutom氏のnote)。
-# 最終版が出たら、同じ日付のまま tentative を update に変え、URLと中身を公式のものに差し替える(手順は balance-update スキル)
+# 最終版が出たら tentative を update に変え、URLと中身を公式のものに差し替える。実施日が予定の日とずれたら実施日で書き、
+# 最後に planned=<予定の日> を足す(予定の日のURLから実施日のURLへ転送する。手順は balance-update スキル)
 # change<TAB>カード(公式APIの英語名)<TAB>形(normal/evolution/hero)<TAB>種類(buff/nerf/rework/fix)<TAB>項目<TAB>前<TAB>後<TAB>変化率(%)
-# 項目は messages の balance.stat.<項目>。前・後の末尾の s は秒、tiles はマス。前・後が無い行は数値の無い変更(文言だけ出す)。
+# 項目は messages の balance.stat.<項目>。前・後の末尾の s は秒、tiles はマス、% は割合、x2 は2回当たる攻撃。
+# 数でない値(移動速度の「おそい」など)はゲームの文言のID(TID_SPEED_2 など。messages の stat.<ID>で、カード詳細のステータスと同じ語)。
+# 前・後が無い行は数値の無い変更(文言だけ出す)。
 update	2026-10-06	https://supercell.com/en/games/clashroyale/blog/release-notes/october-balance-changes-2026/
 change	Ice Wizard	hero	nerf	freezeDamage	89	46	-49
 change	Ice Wizard	hero	nerf	freezeIgnoresSkeletonsBats
@@ -41,25 +45,34 @@ change	Void	normal	buff	damage2to4Targets	296	307	3
 change	Skeleton Barrel	evolution	rework	deathDamage	192	163	-15
 change	Skeleton Barrel	normal	rework	deathDamage	145	163	12
 change	Skeletons	normal	rework	spawnSpread	0.4tiles	0.5tiles	25
-tentative	2026-12-07	https://royaleapi.com/blog/season-90-balance-wip-december-2026	ja=https://note.com/kabutom/n/nd1f735d46ce1
-change	Ice Wizard	hero	nerf	snowmanDeathSlowDuration	2s	0s	-100
-change	Ice Wizard	hero	nerf	snowmanFreezeDuration	5s	4.5s	-10
+update	2026-12-08	https://supercell.com/en/games/clashroyale/blog/release-notes/december-2026-balance-changes/	ja=https://supercell.com/en/games/clashroyale/ja/blog/release-notes/2026%E5%B9%B4-12%E6%9C%88-%E3%81%AE-%E3%83%90%E3%83%A9%E3%83%B3%E3%82%B9-%E8%AA%BF%E6%95%B4/	de=https://supercell.com/en/games/clashroyale/de/blog/release-notes/balanceaenderungen-im-dezember-2026/	es=https://supercell.com/en/games/clashroyale/es/blog/release-notes/ajustes-de-equilibrio-de-diciembre-de-2026/	fr=https://supercell.com/en/games/clashroyale/fr/blog/release-notes/changements-d-equilibrage-de-decembre-2026/	it=https://supercell.com/en/games/clashroyale/it/blog/release-notes/modifiche-di-bilanciamento-di-dicembre-2026/	ko=https://supercell.com/en/games/clashroyale/ko/blog/release-notes/2026%EB%85%84-12%EC%9B%94-%EB%B0%B8%EB%9F%B0%EC%8A%A4-%EC%A1%B0%EC%A0%95/	pt=https://supercell.com/en/games/clashroyale/pt/blog/release-notes/ajustes-de-balanceamento-de-dezembro-de-2026/	ru=https://supercell.com/en/games/clashroyale/ru/blog/release-notes/%D0%B4%D0%B5%D0%BA%D0%B0%D0%B1%D1%80%D1%8C%D1%81%D0%BA%D0%B8%D0%B5-%D0%B8%D0%B7%D0%BC%D0%B5%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%B1%D0%B0%D0%BB%D0%B0%D0%BD%D1%81%D0%B0-2026/	planned=2026-12-07
 change	Ice Wizard	hero	nerf	snowmanHitpoints	266	81	-69
-change	Valkyrie	hero	nerf	abilityDps	388	324	-16
-change	Valkyrie	hero	nerf	abilityCrownTowerDps	192	160	-16
-change	Valkyrie	hero	nerf	abilityDamageReduction	15%	10%	-33
-change	Furnace	normal	nerf	spawnSpeed	5s	6s	20
-change	Royal Chef	normal	nerf	cookingTimeWhileAttacking	38s	76s	100
-change	Royal Chef	normal	nerf	cookingTimeAtBattleStart	7s	15s	114
-change	Elite Barbarians	evolution	nerf	rangedSpearDamage	220	192	-13
+change	Ice Wizard	hero	nerf	snowmanFreezeDuration	5s	4.5s	-10
+change	Ice Wizard	hero	nerf	snowmanDefeatSlowdown	2s	0s
+change	Valkyrie	hero	nerf	abilityDps	388	348	-10
+change	Valkyrie	hero	nerf	damageReduction	15%	10%	-33
+change	Valkyrie	hero	nerf	dashDistance	5.5tiles	5tiles	-10
 change	Battle Ram	evolution	nerf	chargeDamageAfterFirst	573	286	-50
 change	Cannon	evolution	nerf	barrageDelay	0s	0.75s
-change	Ram Rider	normal	buff	hitpoints	1766	1861	5
-change	Ram Rider	normal	buff	riderSnareHitSpeed	1.1s	1s	-9
-change	Royal Giant	normal	buff	hitpoints	3164	3289	4
+change	Elite Barbarians	evolution	nerf	spearDamage	220	192	-13
+change	Furnace	normal	nerf	fireSpiritSpawnSpeed	5s	6s	20
+change	Goblin Hut	normal	nerf	spearGoblinSpawnSpeed	2.2s	2.4s	9
+change	Royal Chef	normal	nerf	cookingTimeWhileAttacking	38s	76s	100
+change	Royal Chef	normal	nerf	firstLevelUpDelay	7s	13s	86
+change	Fisherman	normal	buff	hitSpeed	1.3s	1.1s	-15
+change	Executioner	normal	buff	damage	179	186	4
 change	P.E.K.K.A	normal	buff	damage	842	867	3
 change	P.E.K.K.A	normal	buff	hitpoints	3760	3891	3
-change	Executioner	normal	buff	damage	179x2	186x2	4
+change	P.E.K.K.A	normal	buff	sightRange	5tiles	5.5tiles	10
+change	Ram Rider	normal	buff	hitpoints	1766	1861	5
+change	Ram Rider	normal	buff	riderHitSpeed	1.1s	1s	-9
 change	Void	normal	buff	damage2to4Targets	307	335	9
 change	Void	normal	buff	damage5PlusTargets	153	168	10
+change	Void	normal	buff	firstHitDelay	1s	0.8s	-20
+change	Golden Knight	normal	buff	damage	168	184	9
+change	Golden Knight	normal	buff	abilityDamage	335	368	10
+change	Little Prince	normal	buff	damage	104	110	5
+change	Skeleton King	normal	buff	damage	204	222	9
 change	Giant Skeleton	normal	rework	sightRange	5tiles	5.5tiles	10
+change	Bowler	hero	rework	abilityDamage	384	366	-5
+change	Bowler	normal	rework	speed	TID_SPEED_2	TID_SPEED_3
