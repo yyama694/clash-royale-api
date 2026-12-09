@@ -441,12 +441,15 @@ class ViewMapperTest {
     }
 
     @Test
-    void バランス調整の値は言語ごとの書き方にし_60秒以上は分と秒に分ける() {
+    void バランス調整の値は言語ごとの書き方にし_分と秒は公式の記事が分けたときだけ分ける() {
         assertEquals("1,210", ViewMapper.balanceValue("1210", labels, Locale.ENGLISH));
         assertEquals("5,5", ViewMapper.balanceValue("5.5", labels, Locale.GERMAN));
         assertEquals("1.5秒", ViewMapper.balanceValue("1.5s", labels, Locale.JAPANESE));
-        assertEquals("1分33秒", ViewMapper.balanceValue("93s", labels, Locale.JAPANESE));
         assertEquals("0.93s", ViewMapper.balanceValue("0.93s", labels, Locale.ENGLISH));
+        assertEquals("1分33秒", ViewMapper.balanceValue("1m33s", labels, Locale.JAPANESE));
+        assertEquals("1m 33s", ViewMapper.balanceValue("1m33s", labels, Locale.ENGLISH));
+        assertEquals("76秒", ViewMapper.balanceValue("76s", labels, Locale.JAPANESE));
+        assertEquals("76s", ViewMapper.balanceValue("76s", labels, Locale.ENGLISH));
     }
 
     @Test

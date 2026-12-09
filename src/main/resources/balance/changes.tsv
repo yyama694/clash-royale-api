@@ -6,7 +6,8 @@
 # 最終版が出たら tentative を update に変え、URLと中身を公式のものに差し替える。実施日が予定の日とずれたら実施日で書き、
 # 最後に planned=<予定の日> を足す(予定の日のURLから実施日のURLへ転送する。手順は balance-update スキル)
 # change<TAB>カード(公式APIの英語名)<TAB>形(normal/evolution/hero)<TAB>種類(buff/nerf/rework/fix)<TAB>項目<TAB>前<TAB>後<TAB>変化率(%)
-# 項目は messages の balance.stat.<項目>。前・後の末尾の s は秒、tiles はマス、% は割合、x2 は2回当たる攻撃。
+# 項目は messages の balance.stat.<項目>。前・後の末尾の s は秒(公式の記事が「1m 33s」と書いたときだけ 1m33s。「76s」なら 76s のまま)、
+# tiles はマス、% は割合、x2 は2回当たる攻撃。
 # 数でない値(移動速度の「おそい」など)はゲームの文言のID(TID_SPEED_2 など。messages の stat.<ID>で、カード詳細のステータスと同じ語)。
 # 前・後が無い行は数値の無い変更(文言だけ出す)。
 update	2026-10-06	https://supercell.com/en/games/clashroyale/blog/release-notes/october-balance-changes-2026/
@@ -14,7 +15,7 @@ change	Ice Wizard	hero	nerf	freezeDamage	89	46	-49
 change	Ice Wizard	hero	nerf	freezeIgnoresSkeletonsBats
 change	Cannon	evolution	nerf	barrageDamage	281	261	-7
 change	Barbarian Barrel	normal	nerf	damage	232	215	-8
-change	Elixir Collector	normal	nerf	lifetime	93s	110s	18
+change	Elixir Collector	normal	nerf	lifetime	1m33s	1m50s	18
 change	Elixir Collector	normal	nerf	productionSpeed	13s	15s	15
 change	Minion Giant	normal	nerf	hitSpeed	1.5s	1.7s	13
 change	Royal Ghost	normal	nerf	hitpoints	1210	1152	-5

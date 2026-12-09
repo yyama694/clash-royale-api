@@ -153,6 +153,7 @@ public class ViewMapper {
     private static final String BOAT_BATTLE_TYPE = "boatBattle";
     private static final String TILES = "tiles";
     private static final Pattern TIMES = Pattern.compile("(.+)x(\\d+)");
+    private static final Pattern MINUTES_SECONDS = Pattern.compile("(\\d+)m(\\d+(?:\\.\\d+)?)s");
     private static final Pattern GAME_TEXT_ID = Pattern.compile("TID_[A-Z0-9_]+");
     private static final Pattern STAT_TOKEN = Pattern.compile("\\{([st]):([^}]+)}");
     private static final Pattern DECIMAL = Pattern.compile("\\d+\\.\\d+");
@@ -335,7 +336,8 @@ public class ViewMapper {
     /**
      * 末尾の s は秒、tiles はマス、% は割合、x2 は回数(「179×2」。2回当たる攻撃)。
      * TID_ で始まる値は数ではなくゲームの言葉(移動速度の「おそい」など。カード詳細のステータスと同じ語)。
-     * 60秒以上は「1分33秒」のように分と秒に分ける(公式の記事も "1m 33s")。
+     * 分と秒は、公式の記事が "1m 33s" と書いたときだけ 1m33s と写して「1分33秒」にする。"76s" と書いた回(2026年12月)もあるので、
+     * 秒だけの値は60秒以上でもそのまま出す。
      */
     static String balanceValue(String raw, LabelResolver labels, Locale locale) {
         Optional<String> word = balanceWordKey(raw);
@@ -360,19 +362,15 @@ public class ViewMapper {
         if (!raw.endsWith("s")) {
             return com.ibm.icu.text.NumberFormat.getInstance(uLocale).format(new BigDecimal(raw));
         }
-        BigDecimal seconds = new BigDecimal(raw.substring(0, raw.length() - 1));
         // 日本語は一番短い書式だと「1.5s」になるので、ゲーム内と同じ「1.5秒」になる書式にして、ICUが入れる空白を詰める。
         boolean japanese = locale.getLanguage().equals(Locale.JAPANESE.getLanguage());
         MeasureFormat format = MeasureFormat.getInstance(uLocale,
                 japanese ? MeasureFormat.FormatWidth.SHORT : MeasureFormat.FormatWidth.NARROW);
-        String formatted;
-        if (seconds.compareTo(BigDecimal.valueOf(60)) < 0) {
-            formatted = format.format(new Measure(seconds, MeasureUnit.SECOND));
-        } else {
-            BigDecimal[] minutes = seconds.divideAndRemainder(BigDecimal.valueOf(60));
-            formatted = format.formatMeasures(new Measure(minutes[0], MeasureUnit.MINUTE),
-                    new Measure(minutes[1], MeasureUnit.SECOND));
-        }
+        Matcher minutes = MINUTES_SECONDS.matcher(raw);
+        String formatted = minutes.matches()
+                ? format.formatMeasures(new Measure(new BigDecimal(minutes.group(1)), MeasureUnit.MINUTE),
+                        new Measure(new BigDecimal(minutes.group(2)), MeasureUnit.SECOND))
+                : format.format(new Measure(new BigDecimal(raw.substring(0, raw.length() - 1)), MeasureUnit.SECOND));
         return japanese ? formatted.replaceAll("\\s", "") : formatted;
     }
 
