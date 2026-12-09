@@ -5,16 +5,16 @@ description: クラロワの新しいバランス調整を、サイトのバラ�
 
 # バランス調整を画面に載せる(princess-tower)
 
-2026-10-20に、10/19のシーズン途中の調整を載せたときの手順をまとめたもの(進捗ログ1.186)。画面の仕様は`画面一覧.md`の「バランス調整画面」、訳語の裏付けは`ハマりどころ.md`の「訳語・用語の裏付け」。
+2026-10-20に、10/19のシーズン途中の調整を載せたときの手順をまとめたもの(進捗ログ1.186。暫定版は1.278、最終版への差し替えと各言語版は1.283)。画面の仕様は`画面一覧.md`の「バランス調整画面」、訳語の裏付けは`ハマりどころ.md`の「訳語・用語の裏付け」。
 
 ## 1. 公式の発表を探す
 
 いちばん時間がかかるところ。**写すのは必ず公式から**(RoyaleAPIなどのまとめは、変化率や分類が公式と違うことがあった。10/19はホバリング砲を+5%(公式+4%)、スケルトンを「不具合の修正」(公式はリワーク)としていた)。
 
-1. 公式ブログの一覧 `https://supercell.com/en/games/clashroyale/blog/` を見る(WebFetchで読める)。月初めの調整は`release-notes/<月>-balance-changes-<年>/`に載る。
-2. **ブログに無ければ公式XのArticle**。シーズン途中の調整(10/19)はブログに載らず、Xの記事機能(Article)だけだった。Chromeで自分のタブを作り、`https://x.com/ClashRoyale`(英語)と`https://x.com/ClashRoyaleJP`(日本語)の投稿を読む。記事本文は`[data-testid=twitterArticleRichTextView]`の`innerText`で取れる。
-3. 各国語の公式アカウント(@ClashRoyaleES・@ClashRoyaleKRなど)は2022〜23年から止まっている。公式の訳があるのは英語と日本語だけ。
-4. 実施日(UTC)を決める。記事の公開時刻と「すでに適用済み」などの文言から。調整前の使用率は「実施日の0時(UTC)より前の最後の集計」になる。
+1. 公式ブログの一覧 `https://supercell.com/en/games/clashroyale/blog/` を見る(WebFetchで読める)。月初めの調整は`release-notes/`の下に載る(題は回によって違う。`october-balance-changes-2026`・`december-2026-balance-changes`)。
+2. **各言語版も取る**。記事には独・西・仏・伊・日・韓・葡・露(と中・インドネシア語)の版があり、URLは`https://supercell.com/en/games/clashroyale/<言語>/blog/release-notes/<その言語の題>/`(先頭の`/en/`は変えない。トルコ語は無い)。英語版のHTMLから`clashroyale/<言語>/blog/release-notes/<題>`を正規表現で拾い、Pythonの`urllib`(UAは`Mozilla/5.0`)で各言語版を保存して、項目の行を読む(12/9。scratchpadにWriteで書いたスクリプトを`python -I -X utf8`で動かす)。
+3. **ブログに無ければ公式XのArticle**。シーズン途中の調整(10/19)は、出た時点ではXの記事機能(Article)だけで、後から同じ月のブログの記事に足された(足されたら`changes.tsv`のリンクをブログに替える)。Chromeで自分のタブを作り、`https://x.com/ClashRoyale`(英語)と`https://x.com/ClashRoyaleJP`(日本語)の投稿を読む。記事本文は`[data-testid=twitterArticleRichTextView]`の`innerText`で取れる。各国語の公式Xアカウント(@ClashRoyaleES・@ClashRoyaleKRなど)は2022〜23年から止まっている。
+4. 実施日(UTC)を決める。記事の副題(「Balance Update – December 8th」)・公開時刻・「すでに適用済み」などの文言から。予定(シーズン開始日)とずれることがある(12月は12/7の予定が12/8)。調整前の使用率は「実施日の0時(UTC)より前の最後の集計」になる。
 
 ## 1.5 暫定版を載せるとき・最終版に差し替えるとき(2026-12-03〜)
 
@@ -23,33 +23,33 @@ description: クラロワの新しいバランス調整を、サイトのバラ�
 - **探す**: kabutom氏のnote(`note.com/kabutom`。題名「バランス調整の暫定版(Season 〇〇)」。WebFetchで全文読める)と、RoyaleAPIのブログ(`royaleapi.com/blog/tags/balance`。WebFetchは403なのでChromeの自分のタブで。開くと人間確認の画面が数秒出て、待つと自動で通る。押す操作はしない)。
 - **写す元はnote**(数値の形が公式のリリースノートと同じ。秒・%・変化率)。RoyaleAPIで数値を突き合わせる。12月分では、RoyaleAPIは小数1桁に丸め(0.75秒→0.8秒)、オーブンの見出しが抜けてヒーローバルキリーの欄に混ざり、タワーへのダメージの行が無かった。
 - **書き方**: `update`の代わりに`tentative<TAB>予定の実施日<TAB>RoyaleAPIのURL<TAB>ja=noteのURL`。予定の実施日はシーズンの開始日(毎月第1月曜)。項目名の日本語はnoteの表記(開発ビルドの画面の語)で、他の言語は下の3と同じく裏付ける。
-- **最終版が出たら**: 公式の発表(下の1)を写し直し、`tentative`を`update`に、URLを公式に変える。暫定版から変わった項目・カードを確かめ、項目名の日本語も公式の日本語版に合わせる。**実施日が予定とずれたら**、古い日付のURL(`/balance/<予定の日>`)が404にならないよう新しい日付へ転送する仕組みを足す(まだ無い)。シーズン最終日(第1月曜)の日本時間15:00〜19:00はデプロイしない(CLAUDE.md)。
+- **最終版が出たら**: 公式の発表(上の1)を写し直し、`tentative`を`update`に、URLを公式(各言語版も)に変える。暫定版から変わった項目・カードを確かめ(結果は`アップデート情報.md`にも残す)、項目名も公式の各言語版に合わせる(下の3)。**実施日が予定とずれたら**、日付を実施日にし、`update`の行の最後に`planned=<予定の日>`を足す(予定の日のURLから実施日のURLへ`?lang=`などを付けたまま301で転送する。12/9〜)。シーズン最終日(第1月曜)の日本時間15:00〜19:00はデプロイしない(CLAUDE.md)。
 
 ## 2. `changes.tsv`に写す
 
 `src/main/resources/balance/changes.tsv`(書式はファイルの先頭)。**コードの変更なのでworktreeで作業する**(CLAUDE.md)。
 
-- `update<TAB>実施日<TAB>英語版のURL`。日本語版があれば`<TAB>ja=<URL>`を足す(日本語の画面からはそちらへ「公式の発表」としてリンクする)。
+- `update<TAB>実施日<TAB>英語版のURL`。各言語版を`<TAB>ja=<URL><TAB>de=<URL>…`で足す(その言語の画面からはそちらへ「公式の発表」としてリンクする。無い言語は英語版)。
 - `change`は記事の順(弱体化→強化→リワーク→不具合の修正の中で、記事に出てくる順)。カード名は公式APIの英語名(`messages_ja.properties`の`card.<英語名>`で確かめる)。形は`normal`/`evolution`/`hero`。
-- 数値と変化率は**公式の表記のまま**(計算し直さない)。秒は`5s`、マスは`0.5tiles`、割合は`15%`、2回当たる攻撃は`179x2`(画面では「179×2」)。数値の無い変更は項目名だけの5列。
+- 数値と変化率と単位は**公式の表記のまま**(計算し直さない。「5.5 → 5 tiles」は両方に`tiles`を付ける)。秒は`5s`で、記事が「1m 33s」と分けたときだけ`1m33s`(「76s」なら`76s`のまま。画面もそのとおりに出る)。マスは`0.5tiles`、割合は`15%`、2回当たる攻撃は`179x2`(画面では「179×2」)。数でない値(移動速度の「Slow → Medium」など)はゲームの文言のID(`TID_SPEED_2`など。`messages`に`stat.<ID>`があるもの。カード詳細のステータスと同じ語で出る)。数値の無い変更は項目名だけの5列。
 - タワーユニット(ロイヤルシェフなど)も公式APIの英語名で書けば、画像・リンク・使用率が出る。
 
 ## 3. 新しい項目名を10言語で足す
 
 `messages*.properties`の`balance.stat.<項目>`。英語に無いと`MessagesConsistencyTest`が落ちる。
 
-1. 日本語は、公式の日本語版(XのArticle)があればその表記をそのまま使う。
-2. 他の言語は、ゲームデータの`texts.csv`(過去のセッションのscratchpadの`gamedata/texts.csv`、2025年10月版。無ければ`HastyarSeamand/csv_logic-for-CR`)で探す。`TID_SPELL_ATTRIBUTE_*`・`TID_ABILITY_STAT_*`・`TID_BUFF_*`に項目名がある。英語と日本語の両方が一致する行なら、その行の各言語の値を使える。
-3. 無ければ公式の語(ダメージ・効果時間・スキルなど)を組み合わせて訳す。英語のままにはしない(10/17にユーザー指示)。カードの説明文(`TID_SPELL_INFO_*`)の各言語と語が合うかも見る。
+1. 各言語とも、公式の記事のその言語版の表記を使う(12/9〜。10月・12月の回もそろえた)。スペイン語・イタリア語は「〇〇が5%減る」の文の形なので名詞の部分を取る(`su`などは外す)。訳の誤りは写さない(12月のスペイン語は「最初のレベルアップまで」を「después de」(後)と訳していた)。ダメージ・ヒットポイント・攻撃速度など共通の項目は、今の`balance.stat.*`(ゲームの表記)のまま。フランス語・イタリア語のアポストロフィは`’`(ICUでは`'`が特別な意味を持つ)。
+2. 記事の無いトルコ語と、記事から取れない項目は、ゲームデータの`texts.csv`(過去のセッションのscratchpadの`gamedata/texts.csv`、2025年10月版。無ければ`HastyarSeamand/csv_logic-for-CR`)で探す。`TID_SPELL_ATTRIBUTE_*`・`TID_ABILITY_STAT_*`・`TID_BUFF_*`に項目名がある。英語と日本語の両方が一致する行なら、その行の各言語の値を使える。
+3. それでも無ければ公式の語(ダメージ・効果時間・スキルなど)を組み合わせて訳す。英語のままにはしない(10/17にユーザー指示)。カードの説明文(`TID_SPELL_INFO_*`)の各言語と語が合うかも見る。
 4. `texts.csv`の検索は、Pythonのスクリプトをscratchpadに**Writeで**書き、`python -I`で実行する(ヒアドキュメントで渡すと`\b`などが壊れる)。出力は`sys.stdout.reconfigure(encoding="utf-8")`にする(cp932で落ちる)。
 5. 新しい単位が要るときは`ViewMapper.balanceValue`に足す(マスは`balance.unit.tiles`)。
 
 ## 4. 確かめてデプロイ
 
 1. `mvn test`(全件)。
-2. ローカルで起動して実描画を確かめる。集計データが無いと使用率は出ないが、項目名・単位・画像・リンクは確かめられる。使用率の表示も見たいときは、手元の毎週のバックアップ(`C:\dev\backup\clash-royale-api\player-index-*.tar.gz`の`card-usage/`)をscratchpadに取り出して`PLAYER_INDEX_DIR`に渡す。起動は`CARD_USAGE_ENABLED=false RANKING_HISTORY_ENABLED=false SERVER_PORT=18080 mvn -q spring-boot:run`(集計で公式APIを1000回呼ばないように止める)。止めるときはmvnだけでなく子のjavaも止める。
+2. ローカルで起動して実描画を確かめる。集計データが無いと使用率は出ないが、項目名・単位・画像・リンクは確かめられる。使用率の表示も見たいときは、手元の毎週のバックアップ(`C:\dev\backup\clash-royale-api\player-index-*.tar.gz`の`card-usage/`)をscratchpadに取り出して`PLAYER_INDEX_DIR`に渡す。起動は`CARD_USAGE_ENABLED=false RANKING_HISTORY_ENABLED=false SERVER_PORT=18080 mvn -q spring-boot:run`(集計で公式APIを1000回呼ばないように止める)。止めるときはmvnだけでなく子のjavaも止める。ローカルにAPIキーの設定が無いときは`CLASHROYALE_API_TOKEN`にダミーの値を入れれば起動でき、転送・404など公式APIを呼ばない部分だけ確かめられる(描画は本番で確かめる。`PLAYER_INDEX_DIR`はscratchpadに)。
 3. masterにマージ → masterで`mvn clean package` → push → デプロイ(CLAUDE.mdの手順。デッキ集計が動いていないことをログで確かめる)。
-4. 本番の`/balance/<実施日>`を開き、使用率(調整前と今)が出ているかを確かめる。調整の当日は「今」の集計がまだ調整前のことがあり、その場合は使用率の行が出ない(次の集計で出る)。
+4. 本番の`/balance/<実施日>`を数言語(日・英・独・土など)で開き、項目名・単位・秒の書き方が公式の記事と同じか、「公式の発表」がその言語版へのリンクか、使用率(調整前と今)が出ているかを確かめる。調整の当日は「今」の集計がまだ調整前のことがあり、その場合は使用率の行が出ない(次の集計で出る)。実施日がずれたときは予定の日のURLが301で転送されるかも見る。カード詳細画面の「バランス調整」にも出る。
 
 ## 4.5 カード詳細画面のステータスを撮り直す
 
