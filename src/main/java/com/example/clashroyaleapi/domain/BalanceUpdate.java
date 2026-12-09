@@ -40,7 +40,7 @@ public record BalanceUpdate(LocalDate date, boolean tentative, LocalDate planned
     /**
      * @param card    公式APIの英語のカード名
      * @param stat    項目(messages の balance.stat.&lt;項目&gt;)
-     * @param before  変更前の値。数値の無い変更(「出現時の広がりを狭める」など)は null。末尾の s は秒、tiles はマス。
+     * @param before  変更前の値。数値の無い変更(「出現時の広がりを狭める」など)は null。末尾の s は秒(1m33s は分と秒)、tiles はマス。
      *                TID_ で始まる値(移動速度の TID_SPEED_2 など)は数ではなくゲームの言葉
      * @param percent 公式の記事の変化率。記事に無ければ null
      */
