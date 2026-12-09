@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -89,5 +90,19 @@ class BalanceServiceTest {
 
         assertEquals(List.of(LocalDate.of(2026, 10, 6)),
                 service.updatesOf("Knight").stream().map(BalanceUpdate::date).toList());
+    }
+
+    @Test
+    void 実施日が予定の日からずれた調整は予定の日から引ける() {
+        List<BalanceUpdate> updates = BalanceUpdate.parse(List.of(
+                "update\t2026-10-06\thttps://example.com/1",
+                "update\t2026-12-08\thttps://example.com/2\tplanned=2026-12-07"));
+        BalanceService service = new BalanceService(updates, Map.of(), mock(CardUsageService.class),
+                mock(CardService.class));
+
+        assertTrue(service.update(LocalDate.of(2026, 12, 7)).isEmpty());
+        assertEquals(LocalDate.of(2026, 12, 8), service.movedFrom(LocalDate.of(2026, 12, 7)).orElseThrow().date());
+        assertTrue(service.movedFrom(LocalDate.of(2026, 12, 8)).isEmpty());
+        assertTrue(service.movedFrom(LocalDate.of(2026, 10, 6)).isEmpty());
     }
 }

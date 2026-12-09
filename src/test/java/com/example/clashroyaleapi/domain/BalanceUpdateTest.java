@@ -54,6 +54,21 @@ class BalanceUpdateTest {
     }
 
     @Test
+    void 実施日が暫定版の予定の日からずれた最終版はplannedに予定の日を書く() {
+        List<BalanceUpdate> updates = BalanceUpdate.parse(List.of(
+                "update\t2026-10-06\thttps://example.com/oct",
+                "update\t2026-12-08\thttps://example.com/en\tja=https://example.com/ja\tplanned=2026-12-07"));
+
+        assertEquals(LocalDate.of(2026, 12, 7), updates.get(0).plannedDate());
+        assertEquals("https://example.com/ja", updates.get(0).localizedSourceUrl(Locale.JAPANESE).orElseThrow());
+        assertNull(updates.get(1).plannedDate());
+        assertThrows(IllegalArgumentException.class, () -> BalanceUpdate.parse(List.of(
+                "tentative\t2026-12-07\thttps://example.com/wip\tplanned=2026-12-01")));
+        assertThrows(IllegalArgumentException.class, () -> BalanceUpdate.parse(List.of(
+                "update\t2026-12-07\thttps://example.com/en\tplanned=2026-12-07")));
+    }
+
+    @Test
     void 書式の崩れた行があれば失敗する() {
         assertThrows(IllegalArgumentException.class, () -> BalanceUpdate.parse(List.of(
                 "change\tKnight\tnormal\tbuff\thitpoints\t100\t110\t10")));

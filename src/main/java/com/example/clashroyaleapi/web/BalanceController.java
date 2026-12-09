@@ -6,16 +6,21 @@ import com.example.clashroyaleapi.service.BalanceService;
 import com.example.clashroyaleapi.service.CardService;
 import com.example.clashroyaleapi.web.view.BalanceUpdateView;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.view.RedirectView;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * バランス調整の一覧と、調整ごとの画面。内容は公式のリリースノートを写したもので、対象カードの使用率の推移を添える。
@@ -46,14 +51,26 @@ public class BalanceController {
     }
 
     @GetMapping("/balance/{date}")
-    public String update(@PathVariable String date, Model model, Locale locale) {
-        BalanceUpdate update = balanceService.update(DatedPages.day(date))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    public ModelAndView update(@PathVariable String date, Model model, Locale locale, HttpServletRequest request) {
+        LocalDate day = DatedPages.day(date);
+        Optional<BalanceUpdate> found = balanceService.update(day);
+        if (found.isEmpty()) {
+            // 暫定版を予定の日で載せ、実施日がずれた調整。予定の日のURLはXや検索結果に出ているので、?lang= などを付けたまま移す。
+            BalanceUpdate moved = balanceService.movedFrom(day)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+            String query = request.getQueryString();
+            RedirectView redirect = new RedirectView("/balance/" + moved.date() + (query == null ? "" : "?" + query));
+            redirect.setStatusCode(HttpStatus.MOVED_PERMANENTLY);
+            redirect.setExpandUriTemplateVariables(false);
+            redirect.setExposeModelAttributes(false);
+            return new ModelAndView(redirect);
+        }
+        BalanceUpdate update = found.get();
         model.addAttribute("updates", views(List.of(update), locale));
         model.addAttribute("single", true);
         model.addAttribute("pageTitle", pageSummaries.balanceUpdateTitle(update, locale));
         model.addAttribute("pageDescription", pageSummaries.balanceSummary(List.of(update), locale));
-        return "balance";
+        return new ModelAndView("balance");
     }
 
     private List<BalanceUpdateView> views(List<BalanceUpdate> updates, Locale locale) {

@@ -54,6 +54,11 @@ public class BalanceService {
         return updates.stream().filter(update -> update.date().equals(date)).findFirst();
     }
 
+    /** 暫定版をその日の予定で載せていて、実施日がずれた調整。 */
+    public Optional<BalanceUpdate> movedFrom(LocalDate plannedDate) {
+        return updates.stream().filter(update -> plannedDate.equals(update.plannedDate())).findFirst();
+    }
+
     /** そのカードに触れた調整(新しい順)。カード詳細画面には確定したものだけを出すので、暫定版は除く(2026-12-03にユーザーが決定)。 */
     public List<BalanceUpdate> updatesOf(String card) {
         return updates.stream().filter(update -> !update.tentative() && update.touches(card)).toList();

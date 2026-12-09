@@ -18,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
@@ -133,13 +134,15 @@ class MessagesConsistencyTest {
 
     // 他の言語は上のテストで英語とそろうので、英語にあるかだけを見る。
     @Test
-    void バランス調整のすべての項目に名前がある() throws IOException {
+    void バランス調整のすべての項目と数でない値に名前がある() throws IOException {
         Properties english = load("messages.properties");
         try (InputStream in = MessagesConsistencyTest.class.getResourceAsStream("/balance/changes.tsv")) {
             List<String> lines = new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
             Set<String> missing = BalanceUpdate.parse(lines).stream()
                     .flatMap(update -> update.changes().stream())
-                    .map(change -> "balance.stat." + change.stat())
+                    .flatMap(change -> Stream.concat(Stream.of("balance.stat." + change.stat()),
+                            Stream.of(change.before(), change.after()).filter(Objects::nonNull)
+                                    .flatMap(value -> ViewMapper.balanceWordKey(value).stream())))
                     .filter(key -> !english.containsKey(key))
                     .collect(Collectors.toCollection(TreeSet::new));
 

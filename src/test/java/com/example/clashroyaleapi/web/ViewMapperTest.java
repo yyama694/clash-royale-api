@@ -7,6 +7,7 @@ import com.example.clashroyaleapi.client.dto.ClanResponse;
 import com.example.clashroyaleapi.client.dto.PlayerRankingResponse;
 import com.example.clashroyaleapi.client.dto.PlayerResponse;
 import com.example.clashroyaleapi.config.IcuMessageSource;
+import com.example.clashroyaleapi.domain.BalanceUpdate;
 import com.example.clashroyaleapi.domain.BattleResult;
 import com.example.clashroyaleapi.domain.CardAbility;
 import com.example.clashroyaleapi.domain.CardCollection;
@@ -25,6 +26,7 @@ import com.example.clashroyaleapi.domain.TopDecks;
 import com.example.clashroyaleapi.service.CardImageService;
 import com.example.clashroyaleapi.service.CardService;
 import com.example.clashroyaleapi.service.PlayerRanking;
+import com.example.clashroyaleapi.store.ClasspathFiles;
 import com.example.clashroyaleapi.web.view.RankedLeagueView;
 import com.example.clashroyaleapi.web.view.BattleDetailView;
 import com.example.clashroyaleapi.web.view.CardCatalogGroupView;
@@ -465,6 +467,30 @@ class ViewMapperTest {
         assertEquals("1 tile", ViewMapper.balanceValue("1tiles", icu, Locale.ENGLISH));
         assertEquals("0,5 Felder", ViewMapper.balanceValue("0.5tiles", icu, Locale.GERMAN));
         assertEquals("0,5 клетки", ViewMapper.balanceValue("0.5tiles", icu, Locale.forLanguageTag("ru")));
+    }
+
+    @Test
+    void バランス調整の数でない値はカードのステータスと同じゲームの言葉で出す() {
+        LabelResolver icu = new LabelResolver(IcuMessageSource.forBasename("messages"));
+        assertEquals("おそい", ViewMapper.balanceValue("TID_SPEED_2", icu, Locale.JAPANESE));
+        assertEquals("Medium", ViewMapper.balanceValue("TID_SPEED_3", icu, Locale.ENGLISH));
+    }
+
+    // 値の書き間違い(数でも TID_ でもない値)は、画面を開くまで気付けず、開くと500になるため。
+    @Test
+    void 公開しているバランス調整の値はすべての言語で出せる() {
+        LabelResolver icu = new LabelResolver(IcuMessageSource.forBasename("messages"));
+        for (BalanceUpdate update : BalanceUpdate.parse(ClasspathFiles.lines("balance/changes.tsv"))) {
+            for (BalanceUpdate.Change change : update.changes()) {
+                if (!change.hasValues()) {
+                    continue;
+                }
+                for (Locale locale : SupportedLanguages.SUPPORTED) {
+                    assertFalse(ViewMapper.balanceValue(change.before(), icu, locale).isBlank(), change.toString());
+                    assertFalse(ViewMapper.balanceValue(change.after(), icu, locale).isBlank(), change.toString());
+                }
+            }
+        }
     }
 
     @Test

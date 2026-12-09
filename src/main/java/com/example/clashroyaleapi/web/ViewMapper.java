@@ -153,6 +153,7 @@ public class ViewMapper {
     private static final String BOAT_BATTLE_TYPE = "boatBattle";
     private static final String TILES = "tiles";
     private static final Pattern TIMES = Pattern.compile("(.+)x(\\d+)");
+    private static final Pattern GAME_TEXT_ID = Pattern.compile("TID_[A-Z0-9_]+");
     private static final Pattern STAT_TOKEN = Pattern.compile("\\{([st]):([^}]+)}");
     private static final Pattern DECIMAL = Pattern.compile("\\d+\\.\\d+");
 
@@ -333,9 +334,14 @@ public class ViewMapper {
 
     /**
      * 末尾の s は秒、tiles はマス、% は割合、x2 は回数(「179×2」。2回当たる攻撃)。
+     * TID_ で始まる値は数ではなくゲームの言葉(移動速度の「おそい」など。カード詳細のステータスと同じ語)。
      * 60秒以上は「1分33秒」のように分と秒に分ける(公式の記事も "1m 33s")。
      */
     static String balanceValue(String raw, LabelResolver labels, Locale locale) {
+        Optional<String> word = balanceWordKey(raw);
+        if (word.isPresent()) {
+            return labels.message(word.get(), locale);
+        }
         // "0.5tiles" も s で終わるので、秒より先に見る。
         if (raw.endsWith(TILES)) {
             return labels.message("balance.unit.tiles", locale,
@@ -368,6 +374,11 @@ public class ViewMapper {
                     new Measure(minutes[1], MeasureUnit.SECOND));
         }
         return japanese ? formatted.replaceAll("\\s", "") : formatted;
+    }
+
+    /** 数でない値(TID_SPEED_2 など)の文言のキー。カードのステータスの値の言葉と同じ stat.&lt;TID&gt; を使う。数の値なら空。 */
+    static Optional<String> balanceWordKey(String raw) {
+        return GAME_TEXT_ID.matcher(raw).matches() ? Optional.of("stat." + raw) : Optional.empty();
     }
 
     /**
