@@ -77,3 +77,8 @@ change	Skeleton King	normal	buff	damage	204	222	9
 change	Giant Skeleton	normal	rework	sightRange	5tiles	5.5tiles	10
 change	Bowler	hero	rework	abilityDamage	384	366	-5
 change	Bowler	normal	rework	speed	TID_SPEED_2	TID_SPEED_3
+update	2026-12-16	https://supercell.com/en/games/clashroyale/blog/release-notes/december-2026-balance-changes/	ja=https://x.com/ClashRoyaleJP/status/2133184432311873543
+change	Archer Queen	evolution	nerf	sneakyArchersDpsBoostRemoved
+change	Barbarian King	normal	buff	damage	384	419
+change	Barbarian King	normal	buff	hitSpeed	1.5s	1.4s
+change	Barbarian King	normal	buff	abilityCrownTowerDamage	563	419

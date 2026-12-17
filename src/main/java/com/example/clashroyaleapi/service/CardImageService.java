@@ -23,7 +23,7 @@ import java.util.stream.Stream;
 /**
  * 進化・ヒーローと新カードの画像を、公式の画像が使えるときだけ公式のURLで、使えないときは手元の代わりの画像で出す。
  * 新しい進化・ヒーローは、公式の画像が遅れて来ることがある。URLだけ先に公式APIに載って置き場所では404のもの
- * (2026-10のエレクトロジャイアントの進化とエレクトロウィザードのヒーロー、2026-11の鏡の進化)と、対戦では使われているのに公式APIに
+ * (2026-10のエレクトロジャイアントの進化とエレクトロウィザードのヒーロー、2026-11の鏡の進化、2026-12のアーチャークイーンの限界突破)と、対戦では使われているのに公式APIに
  * URLすら無いもの(2026-11のジャイアントの進化)があった。新カードの通常の画像も404のことがある(2026-12のバーバリアンキング)。
  * 404のURLは裏で定期的に確かめて覚えておき、画面の表示を待たせない。後から公式に置かれれば、次の確認で公式の画像に戻る。
  *
@@ -37,7 +37,9 @@ public class CardImageService {
 
     private static final Logger log = LoggerFactory.getLogger(CardImageService.class);
 
-    static final Map<FormIcon, String> SUBSTITUTES = Map.of();
+    // 限界突破アーチャークイーンは公式ブログ(2026-12のシーズンのお知らせ)の画像から、周りの紫の光を除いて作った
+    static final Map<FormIcon, String> SUBSTITUTES = Map.of(
+            new FormIcon("Archer Queen", CardForm.EVOLUTION), "/images/cards/archer-queen-evolution.png");
 
     private static final Map<String, String> GROUND_ICONS = Map.of(
             "Spirit Empress", "/images/cards/spirit-empress-ground.png");
