@@ -27,6 +27,13 @@ class SiteSectionTest {
     }
 
     @Test
+    void フィードは通行証を求めずsitemapにも載せない() {
+        for (SiteSection.Treatment treatment : SiteSection.Treatment.values()) {
+            assertFalse(SiteSection.has(FeedController.PATH, treatment), treatment.name());
+        }
+    }
+
+    @Test
     void sitemapの画面はどれも1回だけ載せる() {
         assertEquals(SiteSection.sitemapPaths().count(), SiteSection.sitemapPaths().distinct().count());
     }

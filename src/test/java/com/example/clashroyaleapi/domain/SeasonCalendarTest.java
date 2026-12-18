@@ -54,4 +54,10 @@ class SeasonCalendarTest {
         assertFalse(SeasonCalendar.awaitingLastFinishedSeason(List.of("2026-08", "2026-09"),
                 Instant.parse("2026-11-05T09:00:00Z")));
     }
+
+    @Test
+    void シーズンの終わりは翌月の第1月曜9時UTC() {
+        assertEquals(Instant.parse("2026-12-07T09:00:00Z"), SeasonCalendar.seasonEnd(YearMonth.of(2026, 11)));
+        assertEquals(Instant.parse("2027-01-04T09:00:00Z"), SeasonCalendar.seasonEnd(YearMonth.of(2026, 12)));
+    }
 }
