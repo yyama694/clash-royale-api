@@ -226,6 +226,8 @@ public class SitemapController {
                   cost, order four cards by hitpoints, pick the cards one spell can take out, guess the elixir cost
                   of hero and champion abilities, and guess how many hits one card needs to take out another;
                   scores and streaks stay in the player's browser): {base}/quiz
+                - Atom feed of new balance changes, daily ranking reports and final season standings
+                  (add ?lang= for another language, e.g. {base}/feed.xml?lang=ja): {base}/feed.xml
 
                 ## Notes
 

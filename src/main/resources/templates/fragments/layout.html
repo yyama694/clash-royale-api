@@ -33,6 +33,9 @@
               th:href="@{${pageUrl}(lang=${code})}">
         <link rel="alternate" hreflang="x-default" th:href="@{${pageUrl}}">
     </th:block>
+    <!--/* 更新のフィード(FeedController)。RSSのボットやリーダーが、サイトのURLからフィードを見つけられるように。 */-->
+    <link rel="alternate" type="application/atom+xml" th:title="#{footer.feed}"
+          th:href="@{/feed.xml(lang=${#locale.language})}">
     <!--/* 正規URL(GlobalModelAttributes#canonicalUrl)。検索結果に出さない(noindexの)画面には付けない。 */-->
     <link rel="canonical" th:if="${canonicalUrl != null and noindex != true}" th:href="${canonicalUrl}">
     <!--/*
@@ -678,7 +681,7 @@
         <span th:text="#{footer.unofficial}"></span>
         <a th:href="#{footer.policyUrl}" th:text="#{footer.policyLink}" rel="noopener"></a>
     </p>
-    <p><a th:href="@{/about}" th:text="#{footer.about}"></a> · <a th:href="@{/privacy}" th:text="#{footer.privacy}"></a></p>
+    <p><a th:href="@{/about}" th:text="#{footer.about}"></a> · <a th:href="@{/privacy}" th:text="#{footer.privacy}"></a> · <a th:href="@{/feed.xml(lang=${#locale.language})}" th:text="#{footer.feed}"></a></p>
     <!--/* 宣伝用のXアカウントへのリンク。埋め込み(タイムライン)は使わない。Xのスクリプトで画面が重くなり、XのCookieも入るため。 */-->
     <p><a href="https://x.com/princess_tower8" rel="noopener" th:text="#{footer.x('@princess_tower8')}"></a></p>
 </footer>

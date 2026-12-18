@@ -55,6 +55,11 @@ public final class SeasonCalendar {
         return inNewSeasonPeriod(now) && !finishedSeasonIds.contains(lastFinishedSeason(now).toString());
     }
 
+    /** そのシーズン(公式APIのIDと同じ月)が終わった時刻。次のシーズンの始まり。 */
+    public static Instant seasonEnd(YearMonth season) {
+        return startIn(season.plusMonths(1));
+    }
+
     private static Instant startIn(YearMonth month) {
         return month.atDay(1).with(TemporalAdjusters.firstInMonth(DayOfWeek.MONDAY))
                 .atTime(SWITCH_TIME).toInstant(ZoneOffset.UTC);

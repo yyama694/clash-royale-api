@@ -28,7 +28,9 @@ public enum SiteSection {
     CLAN("clan", Set.of(Treatment.HUMAN_CHECK)),
     FAVORITES("favorites", Set.of(Treatment.CROSS_SITE_GUARD)),
     ME("me", Set.of(Treatment.CROSS_SITE_GUARD)),
-    HUMAN_CHECK("human-check", Set.of(Treatment.CROSS_SITE_GUARD));
+    HUMAN_CHECK("human-check", Set.of(Treatment.CROSS_SITE_GUARD)),
+    // 更新のフィード(FeedController)。画面ではないのでsitemapに載せず、RSSのボットが読めるよう通行証も求めない。
+    FEED("feed.xml", Set.of());
 
     public enum Treatment {
         /**
