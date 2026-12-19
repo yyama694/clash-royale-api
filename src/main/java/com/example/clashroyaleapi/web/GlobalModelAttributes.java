@@ -1,6 +1,7 @@
 package com.example.clashroyaleapi.web;
 
 import com.example.clashroyaleapi.config.PlayerIndexProperties;
+import com.example.clashroyaleapi.web.view.NavItemView;
 
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
@@ -108,6 +109,12 @@ public class GlobalModelAttributes {
         return SupportedLanguages.languageCodes();
     }
 
+    /** 上部メニューの項目と、今いる画面の項目の印(aria-current)。 */
+    @ModelAttribute("navItems")
+    public List<NavItemView> navItems(HttpServletRequest request) {
+        return NavMenu.items(requestPath(request));
+    }
+
     /**
      * hreflang は検索エンジン向けの指定で、絶対URLでないと解釈されない。
      * 独自ドメインを取るまではアクセスされたホストをそのまま使う。
@@ -129,14 +136,19 @@ public class GlobalModelAttributes {
         model.addAttribute("ogLocale", ogLocale(locale));
         model.addAttribute("ogLocaleAlternates", ogLocaleAlternates(locale));
         model.addAttribute("languageCodes", languageCodes());
+        model.addAttribute("navItems", navItems(request));
         model.addAttribute("siteBaseUrl", siteBaseUrl(request));
     }
 
     static final Set<String> NOT_ON_ERROR_PAGE = Set.of("canonicalUrl", "ogUrl");
 
-    private String uriWithout(HttpServletRequest request, Set<String> excluded) {
+    private String requestPath(HttpServletRequest request) {
         String errorUri = forwardedFromError(request);
-        String uri = errorUri != null ? errorUri : request.getRequestURI();
+        return errorUri != null ? errorUri : request.getRequestURI();
+    }
+
+    private String uriWithout(HttpServletRequest request, Set<String> excluded) {
+        String uri = requestPath(request);
         // クエリはエラー転送でも元のリクエストのものが残るため、パスだけ差し替えれば足りる。
         String query = request.getQueryString();
         if (query == null || query.isBlank()) {

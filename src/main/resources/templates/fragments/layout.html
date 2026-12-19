@@ -79,24 +79,38 @@
       }
     }
     </script>
+    <!--/* sessionStorageは、使えない環境(一部のプライベートモードなど)では触るだけで例外になる。失敗したら null を返す。 */-->
+    <script>
+        function withSessionStorage(action) {
+            try {
+                return action(window.sessionStorage);
+            } catch (e) {
+                return null;
+            }
+        }
+    </script>
     <!--/*
       実ブラウザで表示された回数を数えるビーコン(BeaconController)。アクセスログのUA・IPからでは
       Chrome偽装のスキャナーと本物の閲覧者を見分けきれないため、JSが動いたときだけ叩く一発の
       リクエストで「本当にブラウザで表示された」ことを記録する。
-      識別子は送らない(Cookieも使わない)ので、送るのはパスと流入元タグだけ。
+      識別子は送らない(Cookieも使わない)ので、送るのはパスと流入元タグと、再訪かどうかとメニューの項目だけ。
       loadではなくDOMContentLoadedで送る。loadは画面内のカード画像(公式CDN)を読み終えるまで起きず、
       XアプリからすぐXに戻った人の分が漏れていたとみられるため(9/22〜9/30、iPhoneのXアプリで27人中6人)。
       sendBeaconは非同期に送るだけなので、ここで送っても表示は遅れない。
       再訪(前日以前にも来た人)の数を見るため、初めて来た時刻と最後に表示した時刻をlocalStorageに残し、
       再訪のときだけ r=1 を付ける。時刻そのものは送らない(再訪した人は全員同じ値なので識別には使えない)。
       IPは携帯回線やVPNで日ごとに変わり、IPの一致だけでは再訪を取りこぼすため(2026-10-15に決定)。
+      上部のメニュー(ロゴを含む)のどの項目から移ってきた表示かも nav= で送る(2026-12-19)。URLに目印を付けると
+      正規URL・巡回・共有されたURLに混ざるので、押したときに行き先と項目をsessionStorageに残し、行き先の画面で1回だけ読む。
     */-->
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             // ?from= はX等に出したURLに付けている。どの宣伝から来た表示かをここでも拾う。
             var from = new URLSearchParams(location.search).get('from');
+            var nav = takeNavClick();
             var url = '/beacon?p=' + encodeURIComponent(location.pathname)
                 + (from ? '&from=' + encodeURIComponent(from.slice(0, 20)) : '')
+                + (nav ? '&nav=' + encodeURIComponent(nav.slice(0, 20)) : '')
                 + (isReturningVisit() ? '&r=1' : '');
             try {
                 // sendBeaconはページを離れても送信が保証され、描画も妨げない。
@@ -107,6 +121,30 @@
                 // 計測は付随的な処理なので、失敗しても画面には影響させない。
             }
         });
+
+        // 修飾キー付きのクリック(新しいタブで開く)は数えない。行き先のタブには残らず、元のタブに残った分が
+        // 後で同じ画面を別の経路で開いたときに付いてしまうため。
+        document.addEventListener('click', function (event) {
+            var link = event.target.closest('a[data-nav]');
+            if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                return;
+            }
+            withSessionStorage(function (s) {
+                s.setItem('navClick', JSON.stringify(
+                    {path: new URL(link.href).pathname, item: link.dataset.nav, at: Date.now()}));
+            });
+        });
+
+        // 通行証の確かめのページを挟むと行き先が出るまで時間がかかるので、10分までは待つ。
+        function takeNavClick() {
+            return withSessionStorage(function (s) {
+                var saved = s.getItem('navClick');
+                s.removeItem('navClick');
+                var click = JSON.parse(saved);
+                return click && click.path === location.pathname && Date.now() - click.at < 10 * 60 * 1000
+                    ? String(click.item) : null;
+            });
+        }
 
         // 30分以上あいだが空いたら別の訪問とみなし(GA等と同じ区切り)、その訪問の始まりが初めて来た日より後の日なら再訪。
         // 訪問の途中で日付が変わっても、その訪問は再訪にしない。
@@ -214,6 +252,16 @@
             }, {passive: false});
             nav.addEventListener('scroll', update, {passive: true});
             window.addEventListener('resize', update);
+            // 今いる画面の項目が横スクロールの外(右端のぼかし2.5remの下を含む)にあれば、真ん中まで送る。scrollIntoViewは
+            // ページも縦に動かし、戻るで開き直した画面を先頭へ戻してしまうので、メニューの横の位置だけを変える。
+            var current = nav.querySelector('[aria-current]');
+            if (current && nav.scrollWidth > nav.clientWidth) {
+                var navBox = nav.getBoundingClientRect();
+                var box = current.getBoundingClientRect();
+                if (box.left < navBox.left || box.right > navBox.right - 40) {
+                    nav.scrollLeft += box.left + box.width / 2 - (navBox.left + navBox.width / 2);
+                }
+            }
             update();
         });
     </script>
@@ -232,16 +280,6 @@
                 }
             });
         });
-    </script>
-    <!--/* sessionStorageは、使えない環境(一部のプライベートモードなど)では触るだけで例外になる。失敗したら null を返す。 */-->
-    <script>
-        function withSessionStorage(action) {
-            try {
-                return action(window.sessionStorage);
-            } catch (e) {
-                return null;
-            }
-        }
     </script>
     <!--/*
       戻るリンク(.back-link)を「ひとつ前の画面」に戻す。行き先はブラウザの履歴に任せ(history.back)、
@@ -584,21 +622,17 @@
 <!--/* ランキング画面へはトップページを経由しないと行けなかったため、どの画面からも移動できるようヘッダーにメニューを置く。 */-->
 <header class="site-header" th:fragment="header">
     <!--/* ロゴはfavicon・OG画像と同じイラスト。名前が隣にあるので代替テキストは空にする。 */-->
-    <a class="brand" th:href="@{/}">
+    <a class="brand" th:href="@{/}" data-nav="brand">
         <img class="brand-logo" th:src="@{/favicon.png}" alt="" width="32" height="32">
         <span th:text="#{app.name}"></span>
     </a>
+    <!--/*
+      項目の並びとリンク先は NavMenu。今いる画面の項目に aria-current を付ける。data-nav は、押されたときに次の画面の
+      表示回数の計測で送る項目の名前(headのスクリプト)。
+    */-->
     <nav class="site-nav" th:aria-label="#{nav.main}">
-        <a th:href="@{/}" th:text="#{nav.search}"></a>
-        <a th:href="@{/ranking/players}" th:text="#{nav.playerRanking}"></a>
-        <a th:href="@{/ranking/players/movements}" th:text="#{nav.movements}"></a>
-        <a th:href="@{/decks}" th:text="#{nav.decks}"></a>
-        <a th:href="@{/pros}" th:text="#{nav.pros}"></a>
-        <a th:href="@{/ranking}" th:text="#{nav.clanRanking}"></a>
-        <a th:href="@{/cards}" th:text="#{nav.cards}"></a>
-        <a th:href="@{/balance}" th:text="#{nav.balance}"></a>
-        <a th:href="@{/quiz}" th:text="#{nav.quiz}"></a>
-        <a th:href="@{/favorites}" th:text="#{nav.favorites}"></a>
+        <a th:each="item : ${navItems}" th:href="@{${item.path}}" th:text="#{${item.labelKey}}"
+           th:data-nav="${item.key}" th:aria-current="${item.ariaCurrent}"></a>
     </nav>
     <!--/*
       言語が増えてもヘッダーの幅が変わらないよう、現在の言語だけを出して一覧は開いたときに見せる。
