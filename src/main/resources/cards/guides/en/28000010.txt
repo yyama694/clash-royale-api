@@ -1,0 +1,17 @@
+# Graveyard. Written 2026-12-19 from cards/stats.tsv (level 16) and that day's production data (top 1,000 players).
+title: Graveyard counters, tips and usage rate in Clash Royale
+heading: About the Graveyard
+note: Written on December 19, 2026. Hitpoints and other stats come from the in-game card info (level 16); how the card is used and its matchups come from this site's data on ranked battles of the top 1,000 players.
+
+## What it does
+The Graveyard is a 5-Elixir spell that can be cast anywhere in the Arena. Over 9 seconds, 12 Skeletons come out of the ground one by one within a radius of 4.
+Each Skeleton has 130 hitpoints at level 16 and deals 130 damage per hit.
+
+## How to use it
+Cast it on the opponent's tower and the Skeletons attack the tower as they come out. To keep them from being cleared first, the usual plan is to send it with a tank such as the Giant, or make the opponent use their area spell first.
+Among the top 1,000 players, about 6 in 10 who use the Graveyard also run Bowler, and Arrows, Giant Snowball, Barbarian Barrel and Giant are common partners. Decks of top players include a version with Giant, Bowler and Mini P.E.K.K.A, and a version with Knight, Ice Wizard, Goblin Hut and Poison.
+
+## How to counter it
+- Clear it with an area spell: at the same level, one hit of Arrows, The Log or Zap kills a Skeleton. Poison deals 147 damage per second, so it keeps killing Skeletons as they come out during its 8 seconds.
+- Place an area-damage troop: a ground troop with area damage, such as Valkyrie or Bowler, kills them as soon as they appear.
+- In battles between top players, decks with the Graveyard win less often against decks with Mother Witch, Fisherman, Earthquake, Royal Delivery or Ram Rider (see "weak against" below).
