@@ -29,6 +29,9 @@ description: 本番VM(princess-tower.duckdns.org、旧clashroyale-api.duckdns.or
      - 結果は`history/screens.csv`(列は`date,screen,pv,visitors,partial_until`。1行=1日×1画面で、0件の画面は行なし)にスクリプトが自動で書く。同じ日を集計し直すとその日の行を置き換える。`*`以外をすべて含むので、日別ドキュメントで「不明」と分けた送信元の分も入る
      - 画面を足したら、スクリプトの`screen()`と、表示0の画面を出すための一覧(`BEGIN`の`split`)にも同じ名前で足す
    - **クイズの操作**(2026-11-07追加)。クイズは`/quiz`の1画面の中で進むので、始めた(`start`=公式の回を新しく始めた)・終えた(`finish`)・練習(`practice`・`practice-finish`)・共有ボタン(`share`)をビーコンに`e=`と問題数`n=`を付けて送っている。`e=`付きはページ表示ではないので、ビーコンの件数・PVからは外し、この節で件数と人数を出す。日別ドキュメントの列は増やさず、遊ばれていたらメモに書く
+   - **メニューから移った表示**(2026-12-19追加)。上部のメニュー(ロゴを含む)のリンクを押すと、行き先と項目をブラウザ(sessionStorage)に残し、行き先の画面のビーコンに`nav=<項目>`を付けて送っている(`layout.html`。URLに`?from=`のような目印を付けると、正規URL・巡回・共有されたURLに混ざるので、URLは変えない)。項目ごとの件数・人数と、うちスマホ(ビーコンのUAがiPhone・Android)の件数を、メニューの順に出す。名前は`NavMenu`のkey(`search`・`playerRanking`・`movements`・`decks`・`pros`・`clanRanking`・`cards`・`balance`・`quiz`・`favorites`)とロゴの`brand`。ページ表示の内訳なので、件数はPVに含まれる(`e=`と違って外さない)。修飾キー付きのクリック(新しいタブで開く)は数えない
+     - 結果は`history/nav.csv`(列は`date,item,views,visitors,mobile_views,partial_until`。1件も無かった日は`item=none`の行)にスクリプトが自動で書く。同じ日を集計し直すとその日の行を置き換える
+     - メニューの項目を足したら、スクリプトの`BEGIN`の一覧(名前と表示名)にも同じ順で足す。足し忘れると「知らない名前」として出る
    - **検索エンジン経由の訪問**(2026-10-04追加、フェーズ1.118)。リファラがGoogle・Bing・DuckDuckGo等のページ表示を1件ずつ出し、同じIPからビーコンが来ていれば「ビーコンあり」と付ける。最後に「実訪問(データセンター以外で、ビーコンあり)」の人数と開いたページ数を出す。検索対策(カード画面のタイトル・説明文、canonicalなど)の効果はこの数字で測る。データセンターかどうかは送信元の一覧の`*`と同じ判定(逆引きか事業者)で、**逆引きが引けないだけでは外さない**(2026-11-25まで外しており、検索から来た人の約半分を落としていた)。Googleの先読み(逆引きが`googlezip`・`google-proxy`)はHTMLだけ取りに来るので、そのIP自体は「ビーコンなし」になる。先読みから10分以内に同じページ(プレイヤー情報・クラン情報・カード詳細)のビーコンが別のIPから届いたら、その人を検索から来た人に数え、「Googleの先読みから開いた人」に出す(2026-11-25追加。11/18〜11/24で5人、どれもAndroidのChrome)
    - **再訪(前日以前にも来た人)**(2026-10-15追加)。ビーコンの送信元ごとに、2つの目印を出す。どちらか一方でも当たれば再訪の候補。
      - 「目印」: ビーコンに`r=1`が付いた件数。ブラウザが初めて来た日時をlocalStorage(`visitHistory`)に覚えていて、30分以上あいて始まった訪問が初めて来た日より後の日なら付ける。IPが変わっても分かるが、Xアプリ内のブラウザとSafariのように保存領域が別になると分からない。10/15より前のビーコンには付いていない
@@ -106,7 +109,7 @@ description: 本番VM(princess-tower.duckdns.org、旧clashroyale-api.duckdns.or
    - 元データは`history/daily.csv`(このスキルのフォルダ。列は`date,visitors,visitors_unknown,revisits,pv,pv_unknown,x,x_post,x_reply,search,partial_until`)。日別ドキュメントの表と同じ値を、1行=日本時間の1日で古い順に書く。`x_post`・`x_reply`は「X(from=x・xreply)の人数」の行の括弧の中の投稿経由・リプライ経由の人数(10/22〜11/8の分は11/10にVMのログから数えて埋めた。それより前は空欄)。「22+1(不明)」は`visitors`=22・`visitors_unknown`=1のように分け、日の途中の集計は`partial_until`に「16:34」のように時刻を入れる(グラフで薄く出し、平均には入れない)。1日分で置き換えたら空にする。
    - 差し替え方: ①CSVを直す ②Artifactツールで`url`=上のURL・`file_path`=CSV・`asset: true`でアップロードする(`.tsv`は受け付けない) ③ArtifactDataで`datasets/daily`を読み、返ってきた`version`を`if_version`に付けて`update`し、`source.url`をアップロード結果の`/_blob/<id>`に、`updated.at`を今のUTCの時刻にする ④古いファイルはArtifactツールの`action: "delete"`(`url`と`path`=古いid)で消す(12/3から、使えるツールが違うときは次の形でもできる: `upload_asset`(slug `77ea8cac-5053-49a7-b4f5-6df841460636`)で2つのCSVを上げ、`db_get`で`datasets/daily`・`datasets/screens`の`version`を読み、`db_write`の`merge`(`ifVersion`付き)で`source.url`・`updated.at`・`edit.at`を差し替え、古いCSVは`delete_asset`で消す)
    - 両方をユーザーの画面に開く: `Start-Process chrome "https://claude.ai/code/artifact/07ff8c83-6635-4dcf-a087-058d5554133c"; Start-Process chrome "https://claude.ai/artifact/ForKbCRDkW7A6SoWZNwyL9"`
-   - CSVは記録として、masterに直接コミットしてよい(`ranking-live`の`history/players.tsv`と同じ扱い)。スクリプトが書いた`history/screens.csv`も一緒にコミットする
+   - CSVは記録として、masterに直接コミットしてよい(`ranking-live`の`history/players.tsv`と同じ扱い)。スクリプトが書いた`history/screens.csv`・`history/nav.csv`も一緒にコミットする
 
 ## 報告フォーマット
 
@@ -134,6 +137,7 @@ description: 本番VM(princess-tower.duckdns.org、旧clashroyale-api.duckdns.or
 - 機能の内訳: <使用率順・国別・カードでの絞り込みの件数と人数(国別は国コードも)>
 - 表示0の画面: <出力のとおり。「その他」があればそのパスも>
 - <前回と比べて目立って増えた・減った画面があれば一言(`history/screens.csv`の前の日の行と比べる)>
+- メニューから移った表示: <合計N件 / N人(うちスマホN件)。項目ごとの件数。0件なら「なし」>
 
 ### 害悪ボット対策(止めた数・通した数。毎回載せる)
 | 項目 | 件数 / IP | 前の日 |

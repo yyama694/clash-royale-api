@@ -572,6 +572,39 @@ else
 fi
 echo
 
+# 上部のメニュー(ヘッダー)のどの項目から移ってきた表示か(ビーコンの nav=。2026-12-19追加)。押したときに行き先と項目を
+# ブラウザに残し、行き先の画面のビーコンに付けている(layout.html)。ページの表示ごとに1件で、PVの中の内訳になる。
+# 名前は NavMenu の key と、ロゴの brand。スマホの横スクロールで後ろの項目まで押されているかを見るため、ビーコンのUAが
+# iPhone・Androidのものを「スマホ」として分ける(iPadはMacを名乗るのでPCに入る)。
+# 行頭が @nav の行は、ローカル側でhistory/nav.csvに書き、画面には出さない。
+echo "== メニューから移った表示(ビーコンの nav=。* の送信元を除く。件数 / 人=ユニークIP。並びはメニューの順) =="
+awk -F'"' '
+BEGIN {
+    n = split("brand|search|playerRanking|movements|decks|pros|clanRanking|cards|balance|quiz|favorites", order, "|");
+    split("ロゴ|検索|個人ランキング|ランキングの動き|デッキ|プロ・クリエイター|クランランキング|カード|バランス調整|クイズ|お気に入り", names, "|");
+    for (i = 1; i <= n; i++) label[order[i]] = names[i];
+}
+FILENAME == ARGV[1] {real[$1]; next}
+{
+    split($1, a, " "); ip = a[1];
+    if (!(ip in real)) next;
+    split($2, r, " ");
+    if (!match(r[2], /[?&]nav=[A-Za-z]+/)) next;
+    item = substr(r[2], RSTART + 5, RLENGTH - 5);
+    total++; c[item]++;
+    if ($6 ~ /iPhone|Android/) {m[item]++; mobile++};
+    if (!((item, ip) in seen)) {seen[item, ip]; u[item]++};
+    if (!(ip in people)) {people[ip]; npeople++};
+}
+END {
+    if (total == 0) {print "  (なし)"; print "@nav\tnone\t0\t0\t0"; exit};
+    for (i = 1; i <= n; i++) if (order[i] in c) printf "  %s(%s): %d件 / %d人(うちスマホ %d件)\n", label[order[i]], order[i], c[order[i]], u[order[i]], m[order[i]];
+    for (k in c) if (!(k in label)) printf "  知らない名前 %s: %d件 / %d人\n", k, c[k], u[k];
+    printf "  合計: %d件 / %d人(うちスマホ %d件)\n", total, npeople, mobile;
+    for (k in c) printf "@nav\t%s\t%d\t%d\t%d\n", k, c[k], u[k], m[k];
+}' /tmp/access-check-beacon-real-ips.txt /tmp/access-check-beacon.log
+echo
+
 # 再訪(前日以前にも来た人。2026-10-15追加)。目印は2つあり、どちらか一方でも当たれば再訪の候補とする。
 # - 目印: ビーコンの r=1。ブラウザが初めて来た日時を覚えていて、別の日の訪問なら付ける。IPが変わっても分かるが、
 #   Xアプリ内のブラウザとSafariのように保存領域が別になると分からない(iPhoneのSafariは7日使わないと消す)。
@@ -698,7 +731,7 @@ else
 fi
 REMOTE
 
-grep -v $'^@screen\t' "$REMOTE_OUT" || true
+grep -vE $'^@(screen|nav)\t' "$REMOTE_OUT" || true
 if [ "$SSH_STATUS" -ne 0 ]; then
     echo "(VM側の集計が途中で失敗した: 終了コード $SSH_STATUS。screens.csvは書き換えていない)" >&2
     exit "$SSH_STATUS"
@@ -720,3 +753,16 @@ fi
     } | sort -t, -k1,1 -s
 } > "$SCREENS_CSV.tmp"
 mv "$SCREENS_CSV.tmp" "$SCREENS_CSV"
+
+# メニューから移った表示も同じように1日ずつ残す(2026-12-19から)。1件も無かった日は item=none の行を書き、
+# 集計していない日と見分けられるようにする。
+NAV_CSV="$SCRIPT_DIR/../history/nav.csv"
+[ -f "$NAV_CSV" ] || echo "date,item,views,visitors,mobile_views,partial_until" > "$NAV_CSV"
+{
+    head -1 "$NAV_CSV"
+    { tail -n +2 "$NAV_CSV" | awk -F, -v d="$JST_DATE" '$1 != d'
+      { grep $'^@nav\t' "$REMOTE_OUT" || true; } | sort -t$'\t' -k3,3nr \
+        | awk -F'\t' -v d="$JST_DATE" -v until="$PARTIAL_UNTIL" '{printf "%s,%s,%d,%d,%d,%s\n", d, $2, $3, $4, $5, until}'
+    } | sort -t, -k1,1 -s
+} > "$NAV_CSV.tmp"
+mv "$NAV_CSV.tmp" "$NAV_CSV"

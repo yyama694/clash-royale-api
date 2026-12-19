@@ -1,6 +1,7 @@
 package com.example.clashroyaleapi.web;
 
 import com.example.clashroyaleapi.config.PlayerIndexProperties;
+import com.example.clashroyaleapi.web.view.NavItemView;
 
 import jakarta.servlet.RequestDispatcher;
 import org.junit.jupiter.api.Test;
@@ -114,6 +115,17 @@ class GlobalModelAttributesTest {
         assertEquals(SupportedLanguages.SUPPORTED.size() - 1, alternates.size());
         assertTrue(alternates.contains("en_US"));
         assertFalse(alternates.contains("ja_JP"));
+    }
+
+    @Test
+    void エラー画面のメニューでは転送前のURLの項目を今いる画面にする() {
+        MockHttpServletRequest request = request("/error", "card=x");
+        request.setAttribute(RequestDispatcher.ERROR_REQUEST_URI, "/decks/popular");
+
+        assertEquals(List.of("decks"), attributes.navItems(request).stream()
+                .filter(item -> item.ariaCurrent() != null)
+                .map(NavItemView::key)
+                .toList());
     }
 
     @Test
