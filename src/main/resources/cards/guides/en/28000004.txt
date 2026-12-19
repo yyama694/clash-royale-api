@@ -1,0 +1,17 @@
+# Goblin Barrel. Written 2026-12-19 from cards/stats.tsv (level 16) and that day's production data (top 1,000 players).
+title: Goblin Barrel counters, tips and usage rate in Clash Royale
+heading: About the Goblin Barrel
+note: Written on December 19, 2026. Hitpoints and other stats come from the in-game card info (level 16); how the card is used and its matchups come from this site's data on ranked battles of the top 1,000 players.
+
+## What it does
+The Goblin Barrel is a 3-Elixir spell that can be thrown anywhere in the Arena, and three Goblins come out where it lands. Each Goblin has 323 hitpoints at level 16 and deals 200 damage per hit.
+The October 6, 2026 balance change cut the time before their first hit from 0.4 to 0.3 seconds.
+
+## How to use it
+It is thrown straight onto the opponent's tower. The small Goblins are easy to clear all at once with an area spell, so the usual plan is to run other cards that the same spell answers, and throw the barrel after the opponent has used that spell.
+Among the top 1,000 players, about 8 in 10 who use the Goblin Barrel also run Princess, and Ice Spirit, Dart Goblin, Skeleton Army and The Log are common partners. Decks of top players include a version with Bomb Tower and Rocket, and 2.6 to 2.8-average-Elixir versions with Dart Goblin, Cannon and Valkyrie.
+
+## How to counter it
+- Clear them with an area spell: at the same level, The Log and Arrows kill all three Goblins.
+- Defend near your tower: Valkyrie's area attack kills them all in one hit.
+- In battles between top players, decks with the Goblin Barrel win less often against decks with Royal Delivery, Earthquake, Ice Spirit, Royal Hogs or Cannon (see "weak against" below).

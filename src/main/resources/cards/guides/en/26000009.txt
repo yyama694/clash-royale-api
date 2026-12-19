@@ -1,0 +1,18 @@
+# Golem. Written 2026-12-19 from cards/stats.tsv (level 16; P.E.K.K.A scaled by the December 8 balance change) and that day's production data (top 1,000 players).
+title: Golem counters, tips and usage rate in Clash Royale
+heading: About the Golem
+note: Written on December 19, 2026. Hitpoints and other stats come from the in-game card info (level 16); how the card is used and its matchups come from this site's data on ranked battles of the top 1,000 players.
+
+## What it does
+The Golem is an 8-Elixir troop that only targets buildings. It has a huge 8,180 hitpoints at level 16, its speed is Slow, and it takes 3 seconds to start moving after it is placed.
+When it dies it deals 359 area damage and splits into two Golemites (1,660 hitpoints each).
+
+## How to use it
+It is heavy and slow, so the usual plan is to place it at the back of your side, build up Elixir while it walks, and stack support troops behind it.
+Among the top 1,000 players, about 6 in 10 who use the Golem also run Night Witch, and Zap, Mini P.E.K.K.A, Barbarian Barrel and Void are common partners. Decks of top players include a version with Baby Dragon, Dark Prince and Lightning, and a version with Elixir Golem, Skeleton King and Rage.
+
+## How to counter it
+- Hit it hard: at the same level, P.E.K.K.A needs 6 hits and Mini P.E.K.K.A 7 (Knight would need 26).
+- Don't spend spells on it: even Rocket leaves 5,808, so use your spells on the support troops behind it.
+- Attack the other lane: right after the opponent spends 8 Elixir, they have little left.
+- In battles between top players, decks with the Golem win less often against decks with Mighty Miner, Firecracker, Ronin, Freeze or Electro Wizard (see "weak against" below).
