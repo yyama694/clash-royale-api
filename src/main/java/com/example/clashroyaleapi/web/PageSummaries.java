@@ -312,14 +312,22 @@ public class PageSummaries {
     }
 
     /**
-     * @param page まだ集計していなければ null
-     * @return 絞り込んだ画面と、載せる中身が無いときは null(サイト共通の説明文になる)
+     * 絞り込んだ画面は検索結果に出さないが、Xなどのリンクのカードに出るので、カードごとの数字を入れる
+     * (2026-12-21にXに貼ったボムタワーの画面のカードが、サイト共通の説明文になっていた)。
+     *
+     * @param cardNames 絞り込んだカードの名前。絞り込んでいなければ空
+     * @param page      まだ集計していなければ null
+     * @return 載せる中身が無いときは null(サイト共通の説明文になる)
      */
     public String popularDecksSummary(List<String> cardNames, TopPlayerDeckService.PopularPage page, Locale locale) {
-        if (!cardNames.isEmpty() || page == null || page.total() == 0) {
+        if (page == null || page.total() == 0) {
             return null;
         }
-        return labels.message("decks.popular.summary.all", locale, page.sampleSize(), page.total());
+        if (cardNames.isEmpty()) {
+            return labels.message("decks.popular.summary.all", locale, page.sampleSize(), page.total());
+        }
+        return labels.message("decks.popular.summary.card", locale, page.sampleSize(), cardList(cardNames, locale),
+                page.players(), page.total());
     }
 
     public String winRateDecksTitle(Locale locale) {

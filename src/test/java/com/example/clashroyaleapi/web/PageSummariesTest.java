@@ -324,7 +324,7 @@ class PageSummariesTest {
     }
 
     @Test
-    void 人気のデッキ画面は集計した人数とデッキの種類の数を説明文に入れ_絞り込んだ画面は見出しだけにする() {
+    void 人気のデッキ画面は集計した人数とデッキの種類の数を説明文に入れる() {
         TopPlayerDeckService.PopularPage page = new TopPlayerDeckService.PopularPage(
                 Instant.parse("2026-10-02T13:20:00Z"), List.of(), 97, 1, 1, true, 988, 988, null);
 
@@ -334,11 +334,33 @@ class PageSummariesTest {
         assertEquals("クラロワのランク戦の世界ランキング上位988人のデッキのうち、8枚とも同じデッキを2人以上が使っている"
                         + "97種類を、使っている人数の多い順に紹介。そのままゲームにコピーできます。毎日更新。",
                 summaries.popularDecksSummary(List.of(), page, Locale.JAPANESE));
-
-        assertEquals(FSI + "ホグライダー" + PDI + "入りの人気のデッキ",
-                summaries.popularDecksTitle(List.of("ホグライダー"), Locale.JAPANESE));
-        assertNull(summaries.popularDecksSummary(List.of("ホグライダー"), page, Locale.JAPANESE));
         assertNull(summaries.popularDecksSummary(List.of(), null, Locale.JAPANESE));
+    }
+
+    @Test
+    void カードで絞り込んだ人気のデッキ画面はそのカードを使う人数とデッキの種類の数を説明文に入れる() {
+        TopPlayerDeckService.PopularPage page = new TopPlayerDeckService.PopularPage(
+                Instant.parse("2026-12-20T06:53:00Z"), List.of(), 4, 1, 1, false, 79, 962, null);
+
+        assertEquals(FSI + "ボムタワー" + PDI + "入りの人気のデッキ",
+                summaries.popularDecksTitle(List.of("ボムタワー"), Locale.JAPANESE));
+        assertEquals("クラロワのランク戦の世界ランキング上位962人のうち、" + FSI + "ボムタワー" + PDI
+                        + "を入れている79人のデッキから、8枚とも同じデッキを2人以上が使っている4種類を、"
+                        + "使っている人数の多い順に紹介。そのままゲームにコピーできます。毎日更新。",
+                summaries.popularDecksSummary(List.of("ボムタワー"), page, Locale.JAPANESE));
+        assertEquals("79 players out of 962 top players in the global Clash Royale Rank Battle ranking use "
+                        + FSI + "Bomb Tower and Archer Queen" + PDI + ". Here are the 4 decks among them with exactly "
+                        + "the same 8 cards used by two or more players, most-used first. "
+                        + "Copy any deck straight into the game. Updated daily.",
+                summaries.popularDecksSummary(List.of("Bomb Tower", "Archer Queen"), page, Locale.ENGLISH));
+    }
+
+    @Test
+    void 絞り込んだカードの人気のデッキが無ければサイト共通の説明文にする() {
+        TopPlayerDeckService.PopularPage page = new TopPlayerDeckService.PopularPage(
+                Instant.parse("2026-12-20T06:53:00Z"), List.of(), 0, 1, 0, false, 3, 962, null);
+
+        assertNull(summaries.popularDecksSummary(List.of("ボムタワー"), page, Locale.JAPANESE));
     }
 
     @Test
