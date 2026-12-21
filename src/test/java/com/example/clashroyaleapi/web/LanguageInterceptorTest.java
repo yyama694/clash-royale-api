@@ -29,7 +29,7 @@ class LanguageInterceptorTest {
     private final LanguageInterceptor interceptor = new LanguageInterceptor(localeResolver, modelAttributes);
 
     @Test
-    void 言語メニューで選んだ言語はCookieに保存してlang付きのURLへ転送する() {
+    void 自サイトの画面の古い言語メニューで選んだ言語はCookieに保存してlang付きのURLへ転送する() {
         MockHttpServletRequest request = request("/clan/ABC", "sortBy=name&setlang=ja");
         request.addHeader("Sec-Fetch-Site", "same-origin");
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -42,7 +42,7 @@ class LanguageInterceptorTest {
     }
 
     @Test
-    void 検索結果など外から来たsetlangは保存せずlang付きのURLへ転送する() {
+    void 検索結果など外から来たsetlangは保存せずlang付きのURLへ恒久的に転送する() {
         MockHttpServletRequest fromSearch = request("/player/ABC", "setlang=ja");
         fromSearch.addHeader("Sec-Fetch-Site", "cross-site");
         fromSearch.addHeader(HttpHeaders.REFERER, "https://www.google.com/");
@@ -50,12 +50,15 @@ class LanguageInterceptorTest {
 
         assertFalse(interceptor.preHandle(fromSearch, response, new Object()));
 
+        assertEquals(301, response.getStatus());
         assertEquals("/player/ABC?lang=ja", response.getHeader(HttpHeaders.LOCATION));
+        assertEquals("no-store", response.getHeader(HttpHeaders.CACHE_CONTROL));
         assertNull(response.getCookie(WebConstants.LANGUAGE_PARAM));
 
         // クローラーはどちらのヘッダーも送らない。
         MockHttpServletResponse crawled = new MockHttpServletResponse();
         assertFalse(interceptor.preHandle(request("/player/ABC", "setlang=ja"), crawled, new Object()));
+        assertEquals(301, crawled.getStatus());
         assertNull(crawled.getCookie(WebConstants.LANGUAGE_PARAM));
     }
 

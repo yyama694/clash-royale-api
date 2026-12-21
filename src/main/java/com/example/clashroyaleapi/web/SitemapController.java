@@ -36,15 +36,26 @@ public class SitemapController {
 
     /**
      * robots.txtのグループ(User-agentと、あれば巡回の間隔の秒)。名指しのグループがあると「*」のグループは読まれないため、
-     * 共通の禁止(DISALLOWED)はどのグループにも書く。
+     * 共通の禁止(DISALLOWED)はどのグループにも書く。巡回の無駄を減らすための禁止(NOT_FOR_CRAWLING)は、巡回するボット
+     * (crawls)にだけ書く。リンクのプレビューを作るボットは共有されたURLを1件ずつ取りに来るだけで、Twitterbotは
+     * robots.txtの禁止に従うため、書くとXに貼ったデッキの絞り込みの画面にカードが出なくなる。
      */
-    private record RobotsGroup(String userAgent, Integer crawlDelaySeconds) {
+    private record RobotsGroup(List<String> userAgents, Integer crawlDelaySeconds, boolean crawls) {
     }
 
-    private static final List<RobotsGroup> ROBOTS_GROUPS = List.of(new RobotsGroup("*", null),
-            new RobotsGroup("ShapBot", 5), new RobotsGroup("ClaudeBot", 1));
+    private static final List<RobotsGroup> ROBOTS_GROUPS = List.of(new RobotsGroup(List.of("*"), null, true),
+            new RobotsGroup(List.of("ShapBot"), 5, true), new RobotsGroup(List.of("ClaudeBot"), 1, true),
+            new RobotsGroup(List.of("Twitterbot", "facebookexternalhit", "Discordbot", "Slackbot"), null, false));
 
     private static final List<String> DISALLOWED = List.of("/favorites", "/beacon", "/player/*/battles/");
+
+    /**
+     * noindexの画面のうち、リンクで数が限りなく増えるもの。デッキ画面のカード2枚以上の組み合わせ(人気のデッキは1枚でも)は、
+     * 1つのデッキから247通り×言語をたどれ、クランのメンバーの並べ替え(sortBy)は正規URLが並べ替えの無いURL。
+     * noindexは取りに来てから捨てるので巡回の節約にならず、Googleの取得がここに使われてカード詳細などの取り直しが
+     * 進まなかった(2026-11-29のSEOのレビュー)。sitemapに載せているカード1枚の /decks?card= は止めない。
+     */
+    private static final List<String> NOT_FOR_CRAWLING = List.of("/*card=*card=", "/decks/popular?*card=", "/*sortBy=");
 
     /**
      * 国別ランキングをsitemapに載せる国。「クラロワ 日本 ランキング」のような国名つきの検索の入口にする(2026-10)。
@@ -153,18 +164,21 @@ public class SitemapController {
      * ShapBotは1日200万件を超えて取りに来るので、間隔も空けさせる。
      * ClaudeBotも1日約61万件(全体の4割)でCPU1つのVMを使い切っていたので、間隔を空けさせる。
      * Claudeに読まれるのはサイトへの流入につながるので、止めずに1秒に1件にする(2026-11-10にユーザーが2秒から変更)。
-     * グループと禁止の一覧は ROBOTS_GROUPS・DISALLOWED。
+     * グループと禁止の一覧は ROBOTS_GROUPS・DISALLOWED・NOT_FOR_CRAWLING。
      */
     @GetMapping(value = "/robots.txt", produces = MediaType.TEXT_PLAIN_VALUE)
     public String robots(HttpServletRequest request) {
         String base = modelAttributes.siteBaseUrl(request);
         StringBuilder text = new StringBuilder();
         for (RobotsGroup group : ROBOTS_GROUPS) {
-            text.append("User-agent: ").append(group.userAgent()).append('\n');
+            group.userAgents().forEach(userAgent -> text.append("User-agent: ").append(userAgent).append('\n'));
             if (group.crawlDelaySeconds() != null) {
                 text.append("Crawl-delay: ").append(group.crawlDelaySeconds()).append('\n');
             }
             DISALLOWED.forEach(path -> text.append("Disallow: ").append(path).append('\n'));
+            if (group.crawls()) {
+                NOT_FOR_CRAWLING.forEach(path -> text.append("Disallow: ").append(path).append('\n'));
+            }
             text.append('\n');
         }
         SITEMAPS.forEach(sitemap -> text.append("Sitemap: ").append(base).append(sitemap).append('\n'));

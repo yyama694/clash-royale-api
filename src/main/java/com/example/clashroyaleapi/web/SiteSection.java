@@ -29,6 +29,8 @@ public enum SiteSection {
     FAVORITES("favorites", Set.of(Treatment.CROSS_SITE_GUARD)),
     ME("me", Set.of(Treatment.CROSS_SITE_GUARD)),
     HUMAN_CHECK("human-check", Set.of(Treatment.CROSS_SITE_GUARD)),
+    // 言語メニューで選んだ言語の保存(LanguageController)。画面ではない。
+    LANGUAGE("language", Set.of(Treatment.CROSS_SITE_GUARD)),
     // 更新のフィード(FeedController)。画面ではないのでsitemapに載せず、RSSのボットが読めるよう通行証も求めない。
     FEED("feed.xml", Set.of());
 
