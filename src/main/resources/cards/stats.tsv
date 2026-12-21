@@ -6,7 +6,25 @@
 # @asof は全カードを読み取った日。カード名を添えた @asof は、そのカードだけ後から読み取った日と、画面で読んだレベル(11か16)。
 # 持っていないカード(出たばかりの新カード)はゲームにレベル11の値しか出ないので、レベル16の値を倍率から計算する
 @asof	2026-10-25
-@asof	2026-12-16	Barbarian King	11
+@asof	2026-12-21	Barbarian King	11
+@asof	2026-12-21	Ice Wizard	16
+@asof	2026-12-21	Valkyrie	16
+@asof	2026-12-21	Battle Ram	16
+@asof	2026-12-21	Cannon	16
+@asof	2026-12-21	Elite Barbarians	16
+@asof	2026-12-21	Furnace	16
+@asof	2026-12-21	Goblin Hut	16
+@asof	2026-12-21	Fisherman	16
+@asof	2026-12-21	Executioner	16
+@asof	2026-12-21	P.E.K.K.A	16
+@asof	2026-12-21	Ram Rider	16
+@asof	2026-12-21	Void	16
+@asof	2026-12-21	Golden Knight	16
+@asof	2026-12-21	Little Prince	16
+@asof	2026-12-21	Skeleton King	16
+@asof	2026-12-21	Giant Skeleton	16
+@asof	2026-12-21	Bowler	16
+@asof	2026-12-21	Archer Queen	16
 Goblinstein	champion	stat.TID_SPELL_ATTRIBUTE_DAMAGE_PER_SECOND	302		
 Goblinstein	champion	stat.TID_SPELL_ATTRIBUTE_TOWER_DPS	72		
 Goblinstein	champion	stat.TID_SPELL_ATTRIBUTE_DURATION	{s:3.5}	{s:3.5}	
@@ -64,7 +82,7 @@ Little Prince	champion	stat.TID_SPELL_ATTRIBUTE_HEALTH	2556	1600
 Little Prince	champion	stat.TID_SPELL_ATTRIBUTE_DAMAGE	372	232	
 Little Prince	champion	stat.TID_SPELL_ATTRIBUTE_HIT_SPEED	{s:1.2}	{s:1.2}	
 Little Prince	normal	stat.TID_SPELL_ATTRIBUTE_HEALTH	1116	698	
-Little Prince	normal	stat.TID_SPELL_ATTRIBUTE_RANGED_DAMAGE	167	104	
+Little Prince	normal	stat.TID_SPELL_ATTRIBUTE_RANGED_DAMAGE	175	110	
 Little Prince	normal	stat.TID_SPELL_ATTRIBUTE_HIT_SPEED	{s:1.2}-{s:0.4}	{s:1.2}-{s:0.4}	
 Little Prince	normal	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_AIR_AND_GROUND}	{t:stat.TID_TARGETS_AIR_AND_GROUND}	
 Little Prince	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_3}	{t:stat.TID_SPEED_3}	
@@ -72,8 +90,8 @@ Little Prince	normal	stat.TID_SPELL_ATTRIBUTE_RANGE	5.5	5.5
 Skeleton King	champion	stat.TID_ABILITY_STAT_MINIMUM_SOULS	6	6	
 Skeleton King	champion	stat.TID_ABILITY_STAT_MAXIMUM_SOULS	16	16	
 Skeleton King	champion	stat.TID_ABILITY_STAT_SKELETON_LEVEL	16	11	
-Skeleton King	normal	stat.TID_SPELL_ATTRIBUTE_AREA_DAMAGE	327	204	
-Skeleton King	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE_PER_SECOND	204	127	
+Skeleton King	normal	stat.TID_SPELL_ATTRIBUTE_AREA_DAMAGE	355	222	
+Skeleton King	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE_PER_SECOND	221	138	
 Skeleton King	normal	stat.TID_SPELL_ATTRIBUTE_HEALTH	3672	2298	
 Skeleton King	normal	stat.TID_SPELL_ATTRIBUTE_HIT_SPEED	{s:1.6}	{s:1.6}	
 Skeleton King	normal	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_GROUND}	{t:stat.TID_TARGETS_GROUND}	
@@ -88,10 +106,10 @@ Goblin Machine	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_3}	{t:sta
 Goblin Machine	normal	stat.TID_SPELL_ATTRIBUTE_RANGE	{t:stat.TID_MELEE_MEDIUM}	{t:stat.TID_MELEE_MEDIUM}	
 Goblin Machine	normal	stat.TID_ROCKET_ATTACK_LEVEL	16	11	
 Golden Knight	champion	stat.TID_ABILITY_STAT_DASH_RANGE	5	5	
-Golden Knight	champion	stat.TID_ABILITY_STAT_DASH_DAMAGE	535	335	
+Golden Knight	champion	stat.TID_ABILITY_STAT_DASH_DAMAGE	588	368	
 Golden Knight	champion	stat.TID_ABILITY_STAT_DASH_COUNT	10	10	
-Golden Knight	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE	269	168	
-Golden Knight	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE_PER_SECOND	298	186	
+Golden Knight	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE	294	184	
+Golden Knight	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE_PER_SECOND	326	204	
 Golden Knight	normal	stat.TID_SPELL_ATTRIBUTE_HEALTH	2875	1799	
 Golden Knight	normal	stat.TID_SPELL_ATTRIBUTE_HIT_SPEED	{s:0.9}	{s:0.9}	
 Golden Knight	normal	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_GROUND}	{t:stat.TID_TARGETS_GROUND}	
@@ -226,7 +244,7 @@ X-Bow	normal	stat.TID_SPELL_ATTRIBUTE_LIFETIME	{s:30}	{s:30}
 Ram Rider	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE	433	271	
 Ram Rider	normal	stat.TID_SPELL_ATTRIBUTE_CHARGE_DAMAGE	867	542	
 Ram Rider	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE_PER_SECOND	254	159	
-Ram Rider	normal	stat.TID_SPELL_ATTRIBUTE_HEALTH	2822	1766	
+Ram Rider	normal	stat.TID_SPELL_ATTRIBUTE_HEALTH	2973	1861	
 Ram Rider	normal	=ライダーの数	1	1	ja
 Ram Rider	normal	stat.TID_CHARACTER_RAMRIDER.level	16	11	
 Ram Rider	normal	stat.TID_SPELL_ATTRIBUTE_HIT_SPEED	{s:1.7}	{s:1.7}	
@@ -251,14 +269,11 @@ Miner	normal	stat.TID_SPELL_ATTRIBUTE_HIT_SPEED	{s:1.3}	{s:1.3}
 Miner	normal	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_GROUND}	{t:stat.TID_TARGETS_GROUND}	
 Miner	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_4}	{t:stat.TID_SPEED_4}	
 Miner	normal	stat.TID_SPELL_ATTRIBUTE_RANGE	{t:stat.TID_MELEE_MEDIUM}	{t:stat.TID_MELEE_MEDIUM}	
-Valkyrie	evolution	stat.TID_VALKEVO_TORNADO_RADIUS	5	5	
-Valkyrie	evolution	stat.TID_VALKEVO_TORNADO_DAMAGE	68		
-Valkyrie	evolution	stat.TID_VALKEVO_TORNADO_DURATION	{s:0.5}	{s:0.5}	
-Valkyrie	hero	stat.TID_ABILITY_STAT_DASH_RANGE	5.5	5.5	
-Valkyrie	hero	stat.TID_SPELL_ATTRIBUTE_DAMAGE_PER_SECOND	620		
-Valkyrie	hero	stat.TID_SPELL_ATTRIBUTE_TOWER_DPS	308		
+Valkyrie	hero	stat.TID_ABILITY_STAT_DASH_RANGE	5	5	
+Valkyrie	hero	stat.TID_SPELL_ATTRIBUTE_DAMAGE_PER_SECOND	556	348	
+Valkyrie	hero	stat.TID_SPELL_ATTRIBUTE_TOWER_DPS	260		
 Valkyrie	hero	stat.TID_SPELL_ATTRIBUTE_RADIUS	2.5	2.5	
-Valkyrie	hero	stat.TID_ABILITY_DAMAGE_RESISTANCE	15%	15%	
+Valkyrie	hero	stat.TID_ABILITY_DAMAGE_RESISTANCE	10%	10%	
 Valkyrie	hero	stat.TID_SPELL_ATTRIBUTE_DURATION	{s:3.5}	{s:3.5}	
 Valkyrie	normal	stat.TID_SPELL_ATTRIBUTE_AREA_DAMAGE	425	266	
 Valkyrie	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE_PER_SECOND	283	177	
@@ -492,12 +507,14 @@ Mini P.E.K.K.A	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_4}	{t:sta
 Mini P.E.K.K.A	normal	stat.TID_SPELL_ATTRIBUTE_RANGE	{t:stat.TID_MELEE_CLOSE}	{t:stat.TID_MELEE_CLOSE}	
 Goblin Hut	normal	stat.TID_SPELL_ATTRIBUTE_HEALTH	1885	1180	
 Goblin Hut	normal	stat.TID_CHARACTER_SPEAR_GOBLIN.level	16	11	
-Goblin Hut	normal	stat.TID_SPELL_ATTRIBUTE_SPAWN_TIME	{s:2.2}	{s:2.2}	
+Goblin Hut	normal	stat.TID_SPELL_ATTRIBUTE_SPAWN_TIME	{s:2.4}	{s:2.4}	
 Goblin Hut	normal	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_AIR_AND_GROUND}	{t:stat.TID_TARGETS_AIR_AND_GROUND}	
 Goblin Hut	normal	stat.TID_SPELL_ATTRIBUTE_RANGE	6	6	
 Goblin Hut	normal	stat.TID_SPELL_ATTRIBUTE_DEATH_SPAWN	{t:stat.TID_CHARACTER_SPEAR_GOBLIN} x1	{t:stat.TID_CHARACTER_SPEAR_GOBLIN} x1	
 Goblin Hut	normal	stat.TID_SPELL_ATTRIBUTE_LIFETIME	{s:30}	{s:30}	
 Battle Ram	evolution	=ノックバックダメージ	339	212	ja
+Battle Ram	evolution	=2回目以降の突撃ダメージ	458	286	ja
+Battle Ram	evolution	=限界突破バーバリアンレベル	16	11	ja
 Battle Ram	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE	458	286	
 Battle Ram	normal	stat.TID_SPELL_ATTRIBUTE_CHARGE_DAMAGE	916	573	
 Battle Ram	normal	stat.TID_SPELL_ATTRIBUTE_HEALTH	1546	967	
@@ -524,7 +541,7 @@ Furnace	evolution	stat.TID_SPELL_ATTRIBUTE_QUICK_SPAWN_SPEED	{s:2.4}	{s:2.4}
 Furnace	normal	stat.TID_SPELL_ATTRIBUTE_HEALTH	1161	727	
 Furnace	normal	stat.TID_SPELL_ATTRIBUTE_RANGED_DAMAGE	286	179	
 Furnace	normal	stat.TID_CHARACTER_FIRE_SPIRITS.level	16	11	
-Furnace	normal	stat.TID_SPELL_ATTRIBUTE_SPAWN_TIME	{s:5}	{s:5}	
+Furnace	normal	stat.TID_SPELL_ATTRIBUTE_SPAWN_TIME	{s:6}	{s:6}	
 Furnace	normal	stat.TID_SPELL_ATTRIBUTE_HIT_SPEED	{s:1.7}	{s:1.7}	
 Furnace	normal	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_AIR_AND_GROUND}	{t:stat.TID_TARGETS_AIR_AND_GROUND}	
 Furnace	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_3}	{t:stat.TID_SPEED_3}	
@@ -622,8 +639,8 @@ Prince	normal	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_GROUND}	{t:sta
 Prince	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_3}	{t:stat.TID_SPEED_3}	
 Prince	normal	stat.TID_SPELL_ATTRIBUTE_RANGE	{t:stat.TID_MELEE_LONG}	{t:stat.TID_MELEE_LONG}	
 Bowler	hero	stat.TID_SPELL_ATTRIBUTE_RANGE	11.5	11.5	
-Bowler	hero	stat.TID_SPELL_ATTRIBUTE_AREA_DAMAGE	613	384	
-Bowler	hero	stat.TID_SPELL_ATTRIBUTE_TOWER_DAMAGE	307	192	
+Bowler	hero	stat.TID_SPELL_ATTRIBUTE_AREA_DAMAGE	584	366	
+Bowler	hero	stat.TID_SPELL_ATTRIBUTE_TOWER_DAMAGE	292	183	
 Bowler	hero	stat.TID_SPELL_ATTRIBUTE_HIT_SPEED	{s:1.9}	{s:1.9}	
 Bowler	hero	stat.TID_SPELL_ATTRIBUTE_DURATION	{s:7.3}	{s:7.3}	
 Bowler	hero	=発動までの時間	2.5秒	2.5秒	ja
@@ -631,14 +648,14 @@ Bowler	normal	stat.TID_SPELL_ATTRIBUTE_AREA_DAMAGE	462	289
 Bowler	normal	stat.TID_SPELL_ATTRIBUTE_HEALTH	3325	2081	
 Bowler	normal	stat.TID_SPELL_ATTRIBUTE_HIT_SPEED	{s:2.5}	{s:2.5}	
 Bowler	normal	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_GROUND}	{t:stat.TID_TARGETS_GROUND}	
-Bowler	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_2}	{t:stat.TID_SPEED_2}	
+Bowler	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_3}	{t:stat.TID_SPEED_3}	
 Bowler	normal	stat.TID_SPELL_ATTRIBUTE_RANGE	4	4	
 Bowler	normal	stat.TID_SPELL_ATTRIBUTE_BULLET_RANGE	7	7	
 Void	normal	stat.TID_DAMAGE_WITH_SINGLE_TARGET	1112	696	
 Void	normal	=クラウンタワー:ターゲット1体	155	155	ja
-Void	normal	=ダメージ:ターゲット2体~4体	490	307	ja
+Void	normal	=ダメージ:ターゲット2体~4体	535	335	ja
 Void	normal	=クラウンタワー:ターゲット2体~4体	81	81	ja
-Void	normal	=ダメージ:ターゲット5体以上	245	153	ja
+Void	normal	=ダメージ:ターゲット5体以上	269	168	ja
 Void	normal	=クラウンタワー:ターゲット5体以上	57	57	ja
 Void	normal	stat.TID_SPELL_ATTRIBUTE_DURATION	{s:4}	{s:4}	
 Void	normal	stat.TID_SPELL_ATTRIBUTE_RADIUS	2.5	2.5	
@@ -655,10 +672,10 @@ Goblin Giant	normal	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_BUILDING
 Goblin Giant	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_3}	{t:stat.TID_SPEED_3}	
 Goblin Giant	normal	stat.TID_SPELL_ATTRIBUTE_RANGE	{t:stat.TID_MELEE_MEDIUM}	{t:stat.TID_MELEE_MEDIUM}	
 P.E.K.K.A	evolution	=死亡時回復	269-969	168-606	ja
-P.E.K.K.A	evolution	stat.TID_SPELL_ATTRIBUTE_MAX_OVERHEAL	9012		
-P.E.K.K.A	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE	1345	842	
-P.E.K.K.A	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE_PER_SECOND	747	467	
-P.E.K.K.A	normal	stat.TID_SPELL_ATTRIBUTE_HEALTH	6008	3760	
+P.E.K.K.A	evolution	stat.TID_SPELL_ATTRIBUTE_MAX_OVERHEAL	9324		
+P.E.K.K.A	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE	1386	867	
+P.E.K.K.A	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE_PER_SECOND	770	481	
+P.E.K.K.A	normal	stat.TID_SPELL_ATTRIBUTE_HEALTH	6216	3891	
 P.E.K.K.A	normal	stat.TID_SPELL_ATTRIBUTE_HIT_SPEED	{s:1.8}	{s:1.8}	
 P.E.K.K.A	normal	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_GROUND}	{t:stat.TID_TARGETS_GROUND}	
 P.E.K.K.A	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_2}	{t:stat.TID_SPEED_2}	
@@ -673,9 +690,9 @@ Golem	normal	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_BUILDINGS}	{t:s
 Golem	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_2}	{t:stat.TID_SPEED_2}	
 Golem	normal	stat.TID_SPELL_ATTRIBUTE_RANGE	{t:stat.TID_MELEE_CLOSE}	{t:stat.TID_MELEE_CLOSE}	
 Golem	normal	stat.TID_SPELL_ATTRIBUTE_DEPLOY_TIME	{s:3}	{s:3}	
-Ice Wizard	hero	=雪だるまのヒットポイント	425	266	ja
+Ice Wizard	hero	=雪だるまのヒットポイント	130	81	ja
 Ice Wizard	hero	stat.TID_SPELL_ATTRIBUTE_RADIUS	2.5	2.5	
-Ice Wizard	hero	=フリーズ効果時間	5秒	5秒	ja
+Ice Wizard	hero	=フリーズ効果時間	4.5秒	4.5秒	ja
 Ice Wizard	hero	stat.TID_SPELL_ATTRIBUTE_AREA_DAMAGE	73	46	
 Ice Wizard	normal	stat.TID_SPELL_ATTRIBUTE_AREA_DAMAGE	143	89	
 Ice Wizard	normal	stat.TID_SPELL_ATTRIBUTE_SPAWN_DAMAGE	134	84	
@@ -729,7 +746,9 @@ Lava Hound	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_2}	{t:stat.TI
 Lava Hound	normal	stat.TID_SPELL_ATTRIBUTE_RANGE	3.5	3.5	
 Archer Queen	champion	stat.TID_AUTOCHESS_SKILL_ATTR_INVISIBLE_TITLE	{s:3.5}	{s:3.5}	
 Archer Queen	champion	stat.TID_ABILITY_STAT_FIRE_RATE_BOOST	+180%	+180%	
-Archer Queen	champion	stat.TID_SPELL_ATTRIBUTE_DAMAGE_PER_SECOND	558		
+Archer Queen	champion	=速度スローダウン	-25%	-25%	ja
+Archer Queen	evolution	=スニークアーチャーレベル	16	11	ja
+Archer Queen	evolution	=スニークアーチャーの数	2	2	ja
 Archer Queen	normal	stat.TID_SPELL_ATTRIBUTE_HEALTH	1599	1000	
 Archer Queen	normal	stat.TID_SPELL_ATTRIBUTE_RANGED_DAMAGE	372	232	
 Archer Queen	normal	stat.TID_SPELL_ATTRIBUTE_HIT_SPEED	{s:1.2}	{s:1.2}	
@@ -900,7 +919,7 @@ Baby Dragon	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_4}	{t:stat.T
 Baby Dragon	normal	stat.TID_SPELL_ATTRIBUTE_RANGE	3.5	3.5	
 Executioner	evolution	stat.TID_SPELL_ATTRIBUTE_STRONG_DAMAGE	384 x2	240 x2	
 Executioner	evolution	stat.TID_SPELL_ATTRIBUTE_STRONG_RANGE	2.5	2.5	
-Executioner	normal	stat.TID_SPELL_ATTRIBUTE_AREA_DAMAGE	286 x2	179 x2	
+Executioner	normal	stat.TID_SPELL_ATTRIBUTE_AREA_DAMAGE	298 x2	186 x2	
 Executioner	normal	stat.TID_SPELL_ATTRIBUTE_HEALTH	2045	1280	
 Executioner	normal	stat.TID_SPELL_ATTRIBUTE_HIT_SPEED	{s:2.4}	{s:2.4}	
 Executioner	normal	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_AIR_AND_GROUND}	{t:stat.TID_TARGETS_AIR_AND_GROUND}	
@@ -1003,10 +1022,10 @@ Hunter	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_3}	{t:stat.TID_SP
 Hunter	normal	stat.TID_SPELL_ATTRIBUTE_RANGE	4	4	
 Hunter	normal	stat.TID_SPELL_ATTRIBUTE_BULLET_RANGE	6.5	6.5	
 Fisherman	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE	310	194	
-Fisherman	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE_PER_SECOND	238	149	
+Fisherman	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE_PER_SECOND	281	176	
 Fisherman	normal	stat.TID_SPELL_ATTRIBUTE_HEALTH	1390	870	
 Fisherman	normal	stat.TID_SPELL_ATTRIBUTE_RANGED_ATTACK_RANGE	3.5-7	3.5-7	
-Fisherman	normal	stat.TID_SPELL_ATTRIBUTE_HIT_SPEED	{s:1.3}	{s:1.3}	
+Fisherman	normal	stat.TID_SPELL_ATTRIBUTE_HIT_SPEED	{s:1.1}	{s:1.1}	
 Fisherman	normal	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_GROUND}	{t:stat.TID_TARGETS_GROUND}	
 Fisherman	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_3}	{t:stat.TID_SPEED_3}	
 Fisherman	normal	stat.TID_SPELL_ATTRIBUTE_RANGE	{t:stat.TID_MELEE_MEDIUM}	{t:stat.TID_MELEE_MEDIUM}	
