@@ -13,16 +13,15 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * 言語メニューで選んだ言語(?setlang=xx)をCookieに保存する。
+ * 古い言語メニューのリンク(?setlang=xx)を受けて、?lang=xx のURLへ転送する。
  *
  * ?lang=xx は「その画面を何語で出すか」だけを決め(WebConfig の LocaleResolver が読む)、Cookieには保存しない。
  * 共有したURL・Xに貼ったURL・検索結果のURLに lang を付けても、踏んだ人の言語の設定を上書きしないため。
- * 保存するのは言語メニューで選んだときだけで、保存したら ?lang=xx のURLへ転送する
- * (アドレスバーや、そこからコピーしたURLに setlang を残さないため)。
+ * 保存するのは言語メニューで選んだときだけ。今の言語メニューは ?lang=xx のリンクで、保存は LanguageController。
  *
- * 言語メニューは普通のリンクなので、検索エンジンがたどって setlang 付きのURLのまま検索結果に載せることがある
- * (2026-10に実際に載っていた)。そのURLを踏んだ人の設定を上書きしないよう、このサイトの画面から来たときだけ保存し、
- * 外から来たときは保存せずに ?lang=xx へ転送する。
+ * 2026-12-21までは言語メニューが ?setlang=xx で、ここで保存して転送していた。検索エンジンがリンクをたどって
+ * setlang 付きのURLのまま検索結果に載せていた(2026-10)ので、外から来たときは保存せず、?lang=xx へ移ったと伝える(301)。
+ * このサイトの画面から来たとき(それより前に開いた画面の言語メニュー)は、今までどおり保存する。
  */
 public class LanguageInterceptor implements HandlerInterceptor {
 
@@ -42,8 +41,9 @@ public class LanguageInterceptor implements HandlerInterceptor {
             return true;
         }
         Optional<Locale> language = SupportedLanguages.fromParameter(requested);
-        if (isFromOwnPage(request.getHeader(CrossSiteRequestGuard.SEC_FETCH_SITE),
-                request.getHeader(HttpHeaders.REFERER), Urls.origin(request))) {
+        boolean fromOwnPage = isFromOwnPage(request.getHeader(CrossSiteRequestGuard.SEC_FETCH_SITE),
+                request.getHeader(HttpHeaders.REFERER), Urls.origin(request));
+        if (fromOwnPage) {
             language.ifPresent(locale -> localeResolver.setLocale(request, response, locale));
         }
         // 存在しないURLのエラー画面は、転送しても同じエラーになるだけなので、転送せずにそのまま描く。
@@ -54,13 +54,16 @@ public class LanguageInterceptor implements HandlerInterceptor {
         String target = language
                 .map(locale -> Urls.withParam(uri, WebConstants.LANGUAGE_PARAM, locale.getLanguage()))
                 .orElse(uri);
-        response.setStatus(HttpServletResponse.SC_SEE_OTHER);
+        // 外から来たものは検索結果などに残った古いURLなので、評価を ?lang= のURLにまとめさせる(301)。
+        // ブラウザが301を覚えると、後で自サイトの画面から押したときに保存を飛ばすので、覚えさせない。
+        response.setStatus(fromOwnPage ? HttpServletResponse.SC_SEE_OTHER : HttpServletResponse.SC_MOVED_PERMANENTLY);
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         response.setHeader(HttpHeaders.LOCATION, target);
         return false;
     }
 
     /**
-     * このサイトの画面からのリンク(言語メニュー)で来たか。ブラウザが付ける Sec-Fetch-Site を優先し、
+     * このサイトの画面からのリンク(古い言語メニュー)で来たか。ブラウザが付ける Sec-Fetch-Site を優先し、
      * それを送らない古いブラウザでは Referer のオリジンで見る(Referrer-Policy は同じオリジンへは全体を送る設定)。
      * 検索エンジンのクローラーはどちらも送らないので、保存しない側になる。
      */

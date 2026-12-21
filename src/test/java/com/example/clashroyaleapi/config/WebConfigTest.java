@@ -26,7 +26,7 @@ class WebConfigTest {
     void 他サイトからの送信を拒否するのはCookieと通行証を変える画面() {
         for (String path : new String[] {
                 "/favorites", "/favorites/players/2VG8GV9UV", "/favorites/clans/QP2LQJUP/remove", "/me/2VG8GV9UV",
-                "/me/2VG8GV9UV/remove", "/human-check", "/human-check/press"}) {
+                "/me/2VG8GV9UV/remove", "/human-check", "/human-check/press", "/language"}) {
             assertTrue(applies(WebConfig.CROSS_SITE_GUARD_PATHS, path), path);
         }
         for (String path : new String[] {"/", "/player/2VG8GV9UV", "/decks", "/beacon", "/favoritesx"}) {

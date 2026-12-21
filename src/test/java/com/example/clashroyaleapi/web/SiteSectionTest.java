@@ -42,7 +42,7 @@ class SiteSectionTest {
     void 確かめと送信の拒否の対象は区切りごとのパターンにする() {
         assertArrayEquals(new String[] {"/decks/**", "/player/**", "/clan/**"},
                 SiteSection.pathPatterns(SiteSection.Treatment.HUMAN_CHECK));
-        assertArrayEquals(new String[] {"/favorites/**", "/me/**", "/human-check/**"},
+        assertArrayEquals(new String[] {"/favorites/**", "/me/**", "/human-check/**", "/language/**"},
                 SiteSection.pathPatterns(SiteSection.Treatment.CROSS_SITE_GUARD));
     }
 

@@ -16,7 +16,8 @@ import java.util.Locale;
  * ?lang= で着地した人に、その人の言語で開き直すリンクを出す(SupportedLanguages#suggestion)。
  * 自動では転送しない。Googleは言語による自動転送を勧めておらず、検索エンジンが各言語のページを見られなくなるため。
  * 文言は今の表示言語ではなく勧める言語で書く(今の言語が読めない人に向けたものなので)。
- * リンクは言語メニューと同じ ?setlang= にする(テンプレート側)。選んだ言語を保存し、以後の画面もその言語で出すため。
+ * リンクは言語メニューと同じく ?lang= で、押したときに言語を保存する(テンプレートの data-save-lang)。
+ * 以後の画面もその言語で出すため。
  */
 @ControllerAdvice
 public class LanguageSuggestionAdvice {

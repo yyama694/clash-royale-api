@@ -20,21 +20,38 @@ class SitemapControllerTest {
             new IndexNowProperties(false, "abcdefgh12", "https://example.com", "0 30 0 * * *"));
 
     @Test
-    void robots_txtは名指しのグループにも共通の禁止を書く() {
+    void robots_txtは名指しのグループにも共通の禁止を書き_プレビューのボットには組み合わせを止めない() {
         assertEquals("""
                 User-agent: *
                 Disallow: /favorites
                 Disallow: /beacon
                 Disallow: /player/*/battles/
+                Disallow: /*card=*card=
+                Disallow: /decks/popular?*card=
+                Disallow: /*sortBy=
 
                 User-agent: ShapBot
                 Crawl-delay: 5
                 Disallow: /favorites
                 Disallow: /beacon
                 Disallow: /player/*/battles/
+                Disallow: /*card=*card=
+                Disallow: /decks/popular?*card=
+                Disallow: /*sortBy=
 
                 User-agent: ClaudeBot
                 Crawl-delay: 1
+                Disallow: /favorites
+                Disallow: /beacon
+                Disallow: /player/*/battles/
+                Disallow: /*card=*card=
+                Disallow: /decks/popular?*card=
+                Disallow: /*sortBy=
+
+                User-agent: Twitterbot
+                User-agent: facebookexternalhit
+                User-agent: Discordbot
+                User-agent: Slackbot
                 Disallow: /favorites
                 Disallow: /beacon
                 Disallow: /player/*/battles/

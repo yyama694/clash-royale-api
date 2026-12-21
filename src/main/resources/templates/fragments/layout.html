@@ -384,12 +384,36 @@
                     reloadWithoutLangParam();
                 }
             });
+            // 言語メニューと言語の提案は ?lang= のリンクで、選んだ言語の保存はサーバーに頼む(言語のCookieは HttpOnly で、
+            // ここからは書けないため)。保存の前に開くと、開いた画面に「〇〇語で表示」の提案が出てしまうので、
+            // 保存を待ってから開く(待つのは2秒まで。保存に失敗しても、その画面は選んだ言語で開く)。
             // 下の遷移の置き換えより先に登録する(置き換えは既定の動作を止めるため)。
             document.addEventListener('click', function (event) {
-                if (event.target.closest('.lang-menu a[href]')) {
-                    withSessionStorage(function (s) { s.setItem('languageChangedAt', String(Date.now())); });
+                var link = event.target.closest('a[data-save-lang]');
+                if (!link) {
+                    return;
                 }
+                withSessionStorage(function (s) { s.setItem('languageChangedAt', String(Date.now())); });
+                var saved = saveLanguage(link.getAttribute('data-save-lang'));
+                if (!isPlainClick(event)) {
+                    return;
+                }
+                event.preventDefault();
+                var open = function () { location.replace(link.href); };
+                saved.then(open, open);
             });
+
+            function saveLanguage(code) {
+                var timeout = new Promise(function (resolve) { setTimeout(resolve, 2000); });
+                // keepalive: 新しいタブで開いたときや、待たずに画面を離れたときも送信を途中で止めさせない。
+                var request = fetch('/language', {
+                    method: 'POST',
+                    keepalive: true,
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                    body: 'lang=' + encodeURIComponent(code)
+                });
+                return Promise.race([request, timeout]);
+            }
 
             function isPlainClick(event) {
                 return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
@@ -638,8 +662,8 @@
       言語が増えてもヘッダーの幅が変わらないよう、現在の言語だけを出して一覧は開いたときに見せる。
       今の言語が読めない人でも言語の切替だと分かるよう、地球儀のアイコンを付ける。
       details/summary なのでスクリプトが無くても開閉できる(閉じる操作の補助はheadのスクリプト)。
-      ここで選んだ言語だけをCookieに保存する(?setlang=。サーバーが保存して ?lang= のURLへ転送する)。
-      検索エンジンには各言語のURLをhreflangで伝えているので、setlang のリンクはたどらせない(nofollow)。
+      リンクはhreflangと同じ ?lang= のURLで、ここで選んだ言語だけを押したときにCookieに保存する(data-save-lang。
+      保存はheadのスクリプトが LanguageController に頼む。スクリプトが動かなければ、その画面の言語が変わるだけ)。
     */-->
     <nav class="lang-menu" th:aria-label="#{nav.language}">
         <details>
@@ -650,8 +674,8 @@
             <ul>
                 <!--/* リンク文字列は常にその言語自身の表記なので、読み上げが正しい言語になるようlangを付ける。 */-->
                 <li th:each="code : ${languageCodes}">
-                    <a th:href="@{${currentUri}(setlang=${code})}" th:text="#{'lang.' + ${code}}"
-                       th:lang="${code}" th:hreflang="${code}" rel="nofollow"
+                    <a th:href="@{${currentUri}(lang=${code})}" th:text="#{'lang.' + ${code}}"
+                       th:lang="${code}" th:hreflang="${code}" th:data-save-lang="${code}"
                        th:attr="aria-current=${#locale.language == code} ? 'true' : null"></a>
                 </li>
             </ul>
@@ -660,8 +684,9 @@
     <!--/* 検索結果などから、ブラウザの言語と違う ?lang= のページに着地した人向け(LanguageSuggestionAdvice)。 */-->
     <p class="lang-suggestion" th:if="${languageSuggestion}">
         <span class="lang-menu-icon" aria-hidden="true"></span>
-        <a th:href="@{${currentUri}(setlang=${languageSuggestion.code()})}" th:text="${languageSuggestion.text()}"
-           th:lang="${languageSuggestion.code()}" th:hreflang="${languageSuggestion.code()}" rel="nofollow"></a>
+        <a th:href="@{${currentUri}(lang=${languageSuggestion.code()})}" th:text="${languageSuggestion.text()}"
+           th:lang="${languageSuggestion.code()}" th:hreflang="${languageSuggestion.code()}"
+           th:data-save-lang="${languageSuggestion.code()}"></a>
     </p>
 </header>
 

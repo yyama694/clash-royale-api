@@ -34,8 +34,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * 表示言語は ?lang=ja / ?lang=es でその画面だけ切り替え、言語メニューで選んだ言語(?setlang=)はCookieに保持する
- * (LanguageInterceptor)。どちらも無い訪問者にはAccept-Languageから対応言語を選ぶ。
+ * 表示言語は ?lang=ja / ?lang=es でその画面だけ切り替え、言語メニューで選んだ言語はCookieに保持する
+ * (LanguageController)。どちらも無い訪問者にはAccept-Languageから対応言語を選ぶ。
  * 対応言語の一覧は SupportedLanguages に集約している。
  */
 @Configuration
@@ -80,7 +80,7 @@ public class WebConfig implements WebMvcConfigurer {
                 return SupportedLanguages.match(super.parseLocaleValue(value)).orElse(null);
             }
 
-            // ?lang= はその画面の表示にだけ使い、Cookieには書かない(保存は LanguageInterceptor の ?setlang=)。
+            // ?lang= はその画面の表示にだけ使い、Cookieには書かない(保存は LanguageController)。
             @Override
             public Locale resolveLocale(HttpServletRequest request) {
                 return requestedLanguage(request).orElseGet(() -> super.resolveLocale(request));
@@ -92,7 +92,7 @@ public class WebConfig implements WebMvcConfigurer {
                         .orElseGet(() -> super.resolveLocaleContext(request));
             }
 
-            // 保存(LanguageInterceptor の ?setlang=)も他のCookieと同じ属性で書く(SiteCookies)。
+            // 保存(LanguageController と、古い ?setlang= の LanguageInterceptor)も他のCookieと同じ属性で書く(SiteCookies)。
             // Spring の書き方では Secure をリクエストごとに決められず、HTTPSでも Secure が付かなかったため。
             @Override
             public void setLocaleContext(HttpServletRequest request, HttpServletResponse response,
