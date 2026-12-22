@@ -2,6 +2,7 @@ package com.example.clashroyaleapi.config;
 
 import com.example.clashroyaleapi.domain.HumanPass;
 import com.example.clashroyaleapi.store.ClasspathFiles;
+import com.example.clashroyaleapi.store.HumanPassKeyFile;
 import com.example.clashroyaleapi.web.CrossSiteRequestGuard;
 import com.example.clashroyaleapi.web.GlobalModelAttributes;
 import com.example.clashroyaleapi.web.HumanCheckInterceptor;
@@ -26,7 +27,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.i18n.CookieLocaleResolver;
 import org.springframework.web.servlet.resource.VersionResourceResolver;
 
-import java.security.SecureRandom;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Locale;
@@ -52,21 +53,23 @@ public class WebConfig implements WebMvcConfigurer {
 
     private final GlobalModelAttributes modelAttributes;
     private final HumanCheckProperties humanCheckProperties;
+    private final PlayerIndexProperties playerIndexProperties;
 
     private final MessageSource messageSource;
 
     public WebConfig(GlobalModelAttributes modelAttributes, HumanCheckProperties humanCheckProperties,
-            MessageSource messageSource) {
+            PlayerIndexProperties playerIndexProperties, MessageSource messageSource) {
         this.modelAttributes = modelAttributes;
         this.humanCheckProperties = humanCheckProperties;
+        this.playerIndexProperties = playerIndexProperties;
         this.messageSource = messageSource;
     }
 
-    /** 署名の鍵は起動ごとに作る。保存しないので、再起動すると全員が1回だけ確かめ直しになる。 */
+    /** 署名の鍵はデータの置き場所のファイルに残し、再起動しても通行証を使い続けられるようにする。 */
     @Bean
     public HumanPass humanPass() {
-        byte[] key = new byte[32];
-        new SecureRandom().nextBytes(key);
+        byte[] key = HumanPassKeyFile.loadOrCreate(
+                Path.of(playerIndexProperties.dir()).resolve("human-check").resolve("signing.key"));
         return new HumanPass(key, humanCheckProperties.difficulty(), Clock.systemUTC());
     }
 

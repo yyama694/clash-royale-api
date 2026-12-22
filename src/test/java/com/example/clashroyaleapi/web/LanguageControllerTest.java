@@ -17,9 +17,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LanguageControllerTest {
 
-    private final LocaleResolver localeResolver = new WebConfig(
-            new GlobalModelAttributes(new PlayerIndexProperties("data", false)),
-            new HumanCheckProperties(true, true, 10, true), new StaticMessageSource()).localeResolver();
+    private static final PlayerIndexProperties PLAYER_INDEX = new PlayerIndexProperties("data", false);
+
+    private final LocaleResolver localeResolver = new WebConfig(new GlobalModelAttributes(PLAYER_INDEX),
+            new HumanCheckProperties(true, true, 10, true), PLAYER_INDEX, new StaticMessageSource()).localeResolver();
     private final LanguageController controller = new LanguageController(localeResolver);
 
     @Test

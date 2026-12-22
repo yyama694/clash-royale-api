@@ -23,9 +23,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LanguageInterceptorTest {
 
-    private final GlobalModelAttributes modelAttributes =
-            new GlobalModelAttributes(new PlayerIndexProperties("data", false));
-    private final LocaleResolver localeResolver = new WebConfig(modelAttributes, new HumanCheckProperties(true, true, 10, true), new StaticMessageSource()).localeResolver();
+    private static final PlayerIndexProperties PLAYER_INDEX = new PlayerIndexProperties("data", false);
+
+    private final GlobalModelAttributes modelAttributes = new GlobalModelAttributes(PLAYER_INDEX);
+    private final LocaleResolver localeResolver = new WebConfig(modelAttributes,
+            new HumanCheckProperties(true, true, 10, true), PLAYER_INDEX, new StaticMessageSource()).localeResolver();
     private final LanguageInterceptor interceptor = new LanguageInterceptor(localeResolver, modelAttributes);
 
     @Test
