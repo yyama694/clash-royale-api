@@ -418,9 +418,6 @@ Mortar	normal	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_GROUND}	{t:sta
 Mortar	normal	stat.TID_SPELL_ATTRIBUTE_RANGE	11.5	11.5	
 Mortar	normal	stat.TID_SPELL_ATTRIBUTE_DEPLOY_TIME	{s:3.5}	{s:3.5}	
 Mortar	normal	stat.TID_SPELL_ATTRIBUTE_LIFETIME	{s:30}	{s:30}	
-Tesla	evolution	stat.TID_TESLAPULSE_RADIUS	6	6	
-Tesla	evolution	stat.TID_TESLAPULSE_DAMAGE	237	148	
-Tesla	evolution	=パルス効果時間	0.5秒	0.5秒	ja
 Tesla	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE	351	220	
 Tesla	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE_PER_SECOND	319	199	
 Tesla	normal	stat.TID_SPELL_ATTRIBUTE_HEALTH	1889	1182	
@@ -463,7 +460,6 @@ Elite Barbarians	normal	stat.TID_SPELL_ATTRIBUTE_RANGE	{t:stat.TID_MELEE_MEDIUM}
 Elite Barbarians	normal	stat.TID_SPELL_ATTRIBUTE_COUNT	2	2	
 Heal Spirit	normal	stat.TID_SPELL_ATTRIBUTE_AREA_DAMAGE	175	110	
 Heal Spirit	normal	stat.TID_SPELL_ATTRIBUTE_HEALTH	343	215	
-Heal Spirit	normal	stat.TID_SPELL_ATTRIBUTE_DURATION	{s:1}	{s:1}	
 Heal Spirit	normal	=回復量	636		ja
 Heal Spirit	normal	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_AIR_AND_GROUND}	{t:stat.TID_TARGETS_AIR_AND_GROUND}	
 Heal Spirit	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_5}	{t:stat.TID_SPEED_5}	
@@ -854,8 +850,6 @@ Bomber	normal	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_GROUND}	{t:sta
 Bomber	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_3}	{t:stat.TID_SPEED_3}	
 Bomber	normal	stat.TID_SPELL_ATTRIBUTE_RANGE	4.5	4.5	
 Bats	evolution	stat.TID_SPELL_ATTRIBUTE_HEALTH	196	122	
-Bats	evolution	=回復量	122	76	ja
-Bats	evolution	stat.TID_SPELL_ATTRIBUTE_MAX_OVERHEAL	392	245	
 Bats	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE	130	81	
 Bats	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE_PER_SECOND	108	67	
 Bats	normal	stat.TID_SPELL_ATTRIBUTE_HEALTH	130	81	
@@ -883,7 +877,6 @@ Musketeer	hero	=砲台のダメージ	237	148	ja
 Musketeer	hero	stat.TID_SPELL_ATTRIBUTE_HIT_SPEED	{s:0.5}	{s:0.5}	
 Musketeer	hero	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_AIR_AND_GROUND}	{t:stat.TID_TARGETS_AIR_AND_GROUND}	
 Musketeer	hero	stat.TID_SPELL_ATTRIBUTE_RANGE	4	4	
-Musketeer	hero	stat.TID_SPELL_ATTRIBUTE_LIFETIME	{s:10}	{s:10}	
 Musketeer	normal	stat.TID_SPELL_ATTRIBUTE_HEALTH	1153	721	
 Musketeer	normal	stat.TID_SPELL_ATTRIBUTE_RANGED_DAMAGE	347	217	
 Musketeer	normal	stat.TID_SPELL_ATTRIBUTE_HIT_SPEED	{s:1}	{s:1}	
