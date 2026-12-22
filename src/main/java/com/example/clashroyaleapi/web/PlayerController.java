@@ -19,6 +19,7 @@ import com.example.clashroyaleapi.service.ProPlayerService;
 import com.example.clashroyaleapi.service.RankingHistoryService;
 import com.example.clashroyaleapi.service.TopBattleService;
 import com.example.clashroyaleapi.service.TopPlayerDeckService;
+import com.example.clashroyaleapi.service.WorldRankMarkService;
 import com.example.clashroyaleapi.web.view.BattleDetailView;
 import com.example.clashroyaleapi.web.view.CurrentDeckView;
 import com.example.clashroyaleapi.web.view.ProBadgeView;
@@ -54,11 +55,12 @@ public class PlayerController {
     private final RankingHistoryService rankingHistoryService;
     private final TopBattleService topBattleService;
     private final ProPlayerService proPlayerService;
+    private final WorldRankMarkService worldRankMarkService;
 
     public PlayerController(PlayerService playerService, ViewMapper viewMapper, FavoriteCookies favoriteCookies,
             MeCookie meCookie, PageSummaries pageSummaries, TopPlayerDeckService topPlayerDeckService,
             CardService cardService, RankingHistoryService rankingHistoryService, TopBattleService topBattleService,
-            ProPlayerService proPlayerService) {
+            ProPlayerService proPlayerService, WorldRankMarkService worldRankMarkService) {
         this.playerService = playerService;
         this.viewMapper = viewMapper;
         this.favoriteCookies = favoriteCookies;
@@ -69,6 +71,7 @@ public class PlayerController {
         this.rankingHistoryService = rankingHistoryService;
         this.topBattleService = topBattleService;
         this.proPlayerService = proPlayerService;
+        this.worldRankMarkService = worldRankMarkService;
     }
 
     /** 検索フォームの受け口。タグで特定できたら正規化したタグのURLへ転送し、以降はブックマーク可能なパスで扱う。 */
@@ -138,7 +141,8 @@ public class PlayerController {
         PlayerBattleStats stats = null;
         try {
             battleLog = playerService.findBattleLog(tag);
-            model.addAttribute("battles", viewMapper.toBattleSummaries(battleLog, player.tag(), locale));
+            model.addAttribute("battles", viewMapper.toBattleSummaries(battleLog, player.tag(),
+                    worldRankMarkService.marksOfOpponents(battleLog), locale));
             if (!battleLog.isEmpty()) {
                 stats = playerService.statsOf(battleLog);
                 model.addAttribute("battleStats",
@@ -183,7 +187,8 @@ public class PlayerController {
         model.addAttribute("playerPathTag", Tags.toPathSegment(tag));
         model.addAttribute("olderBattleTime", found.olderBattleTime());
         model.addAttribute("newerBattleTime", found.newerBattleTime());
-        BattleDetailView view = viewMapper.toBattleDetail(found.battle(), tag, locale);
+        BattleDetailView view = viewMapper.toBattleDetail(found.battle(), tag,
+                worldRankMarkService.marksOf(found.battle()), locale);
         model.addAttribute("battle", view);
         model.addAttribute("pageTitle", pageSummaries.battleTitle(view, locale));
         // 公式APIは直近の対戦しか返さないので、日がたつと404になる。検索結果に出しても行き止まりになるだけなので載せない。

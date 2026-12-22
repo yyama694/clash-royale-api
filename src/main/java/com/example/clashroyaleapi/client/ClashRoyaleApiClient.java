@@ -194,6 +194,19 @@ public class ClashRoyaleApiClient {
      */
     @Cacheable(value = "finishedSeasonPlayerRankings", unless = "#result.isEmpty()")
     public List<PlayerRankingResponse.RankedPlayer> getFinishedSeasonPathOfLegendRankings(String seasonId, int limit) {
+        return fetchFinishedSeasonPathOfLegendRankings(seasonId, limit);
+    }
+
+    /**
+     * 過去の全シーズンの最終順位の索引(WorldRankMarkService)用。約50シーズンを順に読むので、
+     * 最終順位の画面のキャッシュ(12件)を押し出さないよう、キャッシュを通さない。
+     */
+    public List<PlayerRankingResponse.RankedPlayer> getFinishedSeasonPathOfLegendRankingsUncached(String seasonId,
+            int limit) {
+        return fetchFinishedSeasonPathOfLegendRankings(seasonId, limit);
+    }
+
+    private List<PlayerRankingResponse.RankedPlayer> fetchFinishedSeasonPathOfLegendRankings(String seasonId, int limit) {
         PlayerRankingResponse response = call(() -> restClient.get()
                 .uri(uriBuilder -> uriBuilder.path("/locations/global/pathoflegend/{seasonId}/rankings/players")
                         .queryParam("limit", limit)

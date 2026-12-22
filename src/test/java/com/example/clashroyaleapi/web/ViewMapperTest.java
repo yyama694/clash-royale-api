@@ -23,6 +23,7 @@ import com.example.clashroyaleapi.domain.RankingSnapshot;
 import com.example.clashroyaleapi.domain.SeasonRankLog;
 import com.example.clashroyaleapi.domain.SimilarDecks;
 import com.example.clashroyaleapi.domain.TopDecks;
+import com.example.clashroyaleapi.domain.WorldRankMark;
 import com.example.clashroyaleapi.service.CardImageService;
 import com.example.clashroyaleapi.service.CardService;
 import com.example.clashroyaleapi.service.PlayerRanking;
@@ -53,6 +54,7 @@ import com.example.clashroyaleapi.web.view.RankChangeView;
 import com.example.clashroyaleapi.web.view.TopPlayerDeckView;
 import com.example.clashroyaleapi.web.view.TrophyChangeView;
 import com.example.clashroyaleapi.web.view.WinRateDeckView;
+import com.example.clashroyaleapi.web.view.WorldRankMarkView;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -119,7 +121,7 @@ class ViewMapperTest {
         // 公式APIのteamは、見ているプレイヤーが先頭とは限らない(実データで味方が先頭の2v2があった)。
         BattleLogEntry duel = duel(List.of(participant("#MATE", "Mate"), participant("#VIEWER", "Viewer")));
 
-        BattleDetailView detail = viewMapper.toBattleDetail(duel, "viewer", Locale.JAPANESE);
+        BattleDetailView detail = viewMapper.toBattleDetail(duel, "viewer", Map.of(), Locale.JAPANESE);
 
         List<ParticipantView> team = detail.team();
         assertEquals("Viewer", team.get(0).name());
@@ -133,7 +135,7 @@ class ViewMapperTest {
     void 対戦履歴では相手を全員出し見ているプレイヤー以外を味方にする() {
         BattleLogEntry duel = duel(List.of(participant("#MATE", "Mate"), participant("#VIEWER", "Viewer")));
 
-        BattleSummaryView summary = viewMapper.toBattleSummaries(List.of(duel), "#VIEWER", Locale.JAPANESE).get(0);
+        BattleSummaryView summary = viewMapper.toBattleSummaries(List.of(duel), "#VIEWER", Map.of(), Locale.JAPANESE).get(0);
 
         assertEquals(List.of("Opp1", "Opp2"), summary.opponents().stream().map(OpponentView::name).toList());
         assertEquals(List.of("Mate"), summary.teammates().stream().map(PlayerLinkView::name).toList());
@@ -145,7 +147,7 @@ class ViewMapperTest {
                 new BattleLogEntry.GameMode("Ladder"),
                 List.of(participant("#VIEWER", "Viewer")), List.of(participant("#OPP1", "<c6>Ale :D")), null);
 
-        BattleSummaryView summary = viewMapper.toBattleSummaries(List.of(battle), "#VIEWER", Locale.JAPANESE).get(0);
+        BattleSummaryView summary = viewMapper.toBattleSummaries(List.of(battle), "#VIEWER", Map.of(), Locale.JAPANESE).get(0);
 
         assertEquals("Ale :D", summary.opponents().get(0).name());
         assertTrue(summary.teammates().isEmpty());
@@ -169,7 +171,7 @@ class ViewMapperTest {
         BattleLogEntry attack = boatBattle("attacker");
 
         List<BattleSummaryView> summaries =
-                viewMapper.toBattleSummaries(List.of(defense, attack), "#VIEWER", Locale.JAPANESE);
+                viewMapper.toBattleSummaries(List.of(defense, attack), "#VIEWER", Map.of(), Locale.JAPANESE);
 
         assertEquals("クラン対戦(船の防衛)", summaries.get(0).gameMode());
         assertEquals("ClanWar_BoatBattle", summaries.get(1).gameMode());
@@ -185,7 +187,7 @@ class ViewMapperTest {
                 new BattleLogEntry.GameMode("Ladder"), List.of(participant("#VIEWER", "Viewer")),
                 List.of(new BattleLogEntry.Participant("#OPP1", "Opp1", 0, deck, List.of(), null)), null);
 
-        BattleSummaryView summary = viewMapper.toBattleSummaries(List.of(battle), "#VIEWER", Locale.JAPANESE).get(0);
+        BattleSummaryView summary = viewMapper.toBattleSummaries(List.of(battle), "#VIEWER", Map.of(), Locale.JAPANESE).get(0);
 
         // ゲーム内表記ではコモン14・レア14・エピック14・レジェンダリー13。生値の平均(11.75)にならないこと。
         assertEquals(13.875, summary.opponents().get(0).averageLevel());
@@ -203,7 +205,7 @@ class ViewMapperTest {
                 duelist("#OPP1", List.of(new BattleLogEntry.Round(0, level16, 4.0),
                         new BattleLogEntry.Round(2, level14, 5.0), new BattleLogEntry.Round(2, level14, 6.0))));
 
-        BattleSummaryView summary = viewMapper.toBattleSummaries(List.of(battle), "#VIEWER", Locale.JAPANESE).get(0);
+        BattleSummaryView summary = viewMapper.toBattleSummaries(List.of(battle), "#VIEWER", Map.of(), Locale.JAPANESE).get(0);
 
         // クラウンの合計は5-4だが、ラウンドは1勝2敗で負け。
         assertEquals(BattleResult.LOSE, summary.result());
@@ -222,7 +224,7 @@ class ViewMapperTest {
                 duelist("#VIEWER", List.of(new BattleLogEntry.Round(1, deck, 1.5), new BattleLogEntry.Round(0, deck, 2.5))),
                 duelist("#OPP1", List.of(new BattleLogEntry.Round(3, deck, 4.0), new BattleLogEntry.Round(1, deck, 5.0))));
 
-        BattleDetailView detail = viewMapper.toBattleDetail(battle, "#VIEWER", Locale.JAPANESE);
+        BattleDetailView detail = viewMapper.toBattleDetail(battle, "#VIEWER", Map.of(), Locale.JAPANESE);
 
         ParticipantView viewer = detail.team().get(0);
         assertEquals(0, viewer.score());
@@ -249,7 +251,7 @@ class ViewMapperTest {
                 new BattleLogEntry.GameMode("Ladder"), List.of(participant("#VIEWER", "Viewer")),
                 List.of(new BattleLogEntry.Participant("#OPP1", "Opp1", 2, List.of(), List.of(), null, 3.0)), null);
 
-        BattleDetailView detail = viewMapper.toBattleDetail(battle, "#VIEWER", Locale.JAPANESE);
+        BattleDetailView detail = viewMapper.toBattleDetail(battle, "#VIEWER", Map.of(), Locale.JAPANESE);
 
         assertEquals(1, detail.team().get(0).score());
         assertFalse(detail.team().get(0).roundScore());
@@ -265,7 +267,7 @@ class ViewMapperTest {
                 new BattleLogEntry.Participant("#MATE", "Mate", 1, List.of(card(14, 16)), List.of(), null),
                 new BattleLogEntry.Participant("#VIEWER", "Viewer", 1, viewerDeck, List.of(), null)));
 
-        BattleSummaryView summary = viewMapper.toBattleSummaries(List.of(battle), "#VIEWER", Locale.JAPANESE).get(0);
+        BattleSummaryView summary = viewMapper.toBattleSummaries(List.of(battle), "#VIEWER", Map.of(), Locale.JAPANESE).get(0);
 
         assertEquals(8, summary.selfCards().size());
     }
@@ -281,12 +283,12 @@ class ViewMapperTest {
                 List.of(participant("#OPP", "Opp")), null);
 
         List<BattleSummaryView> summaries = viewMapper.toBattleSummaries(List.of(ladder, friendly), "#VIEWER",
-                Locale.JAPANESE);
+                Map.of(), Locale.JAPANESE);
 
         assertEquals(new TrophyChangeView("battlelog.change.trophies", "-1,030", false), summaries.get(0).trophyChange());
         assertNull(summaries.get(1).trophyChange());
         assertEquals(new TrophyChangeView("battlelog.change.trophies", "+1,030", true),
-                viewMapper.toBattleDetail(ladder, "#VIEWER", Locale.JAPANESE).opponents().get(0).trophyChange());
+                viewMapper.toBattleDetail(ladder, "#VIEWER", Map.of(), Locale.JAPANESE).opponents().get(0).trophyChange());
     }
 
     @Test
@@ -295,7 +297,7 @@ class ViewMapperTest {
                 new BattleLogEntry.GameMode("Ladder"),
                 List.of(participant("#VIEWER", "Viewer")), List.of(participant("#OPP1", "Opp1")), null);
 
-        BattleSummaryView summary = viewMapper.toBattleSummaries(List.of(battle), "#VIEWER", Locale.JAPANESE).get(0);
+        BattleSummaryView summary = viewMapper.toBattleSummaries(List.of(battle), "#VIEWER", Map.of(), Locale.JAPANESE).get(0);
 
         assertNull(summary.opponents().get(0).averageLevel());
     }
@@ -311,7 +313,7 @@ class ViewMapperTest {
                 List.of(new BattleLogEntry.Participant("#OPP1", "Opp1", 0, deck, List.of(), null),
                         new BattleLogEntry.Participant("#OPP2", "Opp2", 0, deck, List.of(), null)), null);
 
-        BattleSummaryView summary = viewMapper.toBattleSummaries(List.of(battle), "#VIEWER", Locale.JAPANESE).get(0);
+        BattleSummaryView summary = viewMapper.toBattleSummaries(List.of(battle), "#VIEWER", Map.of(), Locale.JAPANESE).get(0);
 
         assertTrue(summary.opponents().stream().allMatch(o -> o.averageLevel() == null));
     }
@@ -602,7 +604,7 @@ class ViewMapperTest {
                 new BattleLogEntry.Card(3, "Knight", 16, 16, 3, null, icons));
         BattleLogEntry battle = duel(List.of(new BattleLogEntry.Participant("#VIEWER", "Viewer", 1, cards, List.of(), null)));
 
-        List<CardView> views = viewMapper.toBattleDetail(battle, "viewer", Locale.JAPANESE).team().get(0).cards();
+        List<CardView> views = viewMapper.toBattleDetail(battle, "viewer", Map.of(), Locale.JAPANESE).team().get(0).cards();
 
         assertEquals("evolution.png", views.get(0).iconUrl());
         assertEquals("限界突破", views.get(0).formLabel());
@@ -620,7 +622,7 @@ class ViewMapperTest {
         BattleLogEntry battle = duel(List.of(new BattleLogEntry.Participant("#VIEWER", "Viewer", 1,
                 List.of(new BattleLogEntry.Card(1, "Zap", 16, 16, 2, 1, icons)), List.of(), null)));
 
-        CardView view = viewMapper.toBattleDetail(battle, "viewer", Locale.JAPANESE).team().get(0).cards().get(0);
+        CardView view = viewMapper.toBattleDetail(battle, "viewer", Map.of(), Locale.JAPANESE).team().get(0).cards().get(0);
 
         assertEquals("normal.png", view.iconUrl());
         assertEquals(CardForm.EVOLUTION, view.form());
@@ -635,7 +637,7 @@ class ViewMapperTest {
         CardsResponse.Card card = new CardsResponse.Card(1, "Electro Giant", 16, 3, 7, "epic",
                 new CardsResponse.Card.IconUrls("normal.png", "evolution.png", "hero.png"));
 
-        CardView inDeck = viewMapper.toBattleDetail(battle, "viewer", Locale.JAPANESE).team().get(0).cards().get(0);
+        CardView inDeck = viewMapper.toBattleDetail(battle, "viewer", Map.of(), Locale.JAPANESE).team().get(0).cards().get(0);
         CardDetailView detail = viewMapper.toCardDetail(card, stats(), Locale.JAPANESE);
 
         assertEquals("normal.png", inDeck.iconUrl());
@@ -653,7 +655,7 @@ class ViewMapperTest {
         CardsResponse.Card card = new CardsResponse.Card(1, "Giant", 14, 2, 5, "rare",
                 new CardsResponse.Card.IconUrls("normal.png", null, "hero.png"));
 
-        CardView inDeck = viewMapper.toBattleDetail(battle, "viewer", Locale.JAPANESE).team().get(0).cards().get(0);
+        CardView inDeck = viewMapper.toBattleDetail(battle, "viewer", Map.of(), Locale.JAPANESE).team().get(0).cards().get(0);
         CardDetailView detail = viewMapper.toCardDetail(card, stats(), Locale.JAPANESE);
 
         assertEquals("/images/cards/giant-evolution.png", inDeck.iconUrl());
@@ -670,7 +672,7 @@ class ViewMapperTest {
         CardsResponse.Card card = new CardsResponse.Card(1, "Barbarian King", 6, null, 7, "champion",
                 new CardsResponse.Card.IconUrls("king.png", null, null));
 
-        CardView inDeck = viewMapper.toBattleDetail(battle, "viewer", Locale.JAPANESE).team().get(0).cards().get(0);
+        CardView inDeck = viewMapper.toBattleDetail(battle, "viewer", Map.of(), Locale.JAPANESE).team().get(0).cards().get(0);
         CardDetailView detail = viewMapper.toCardDetail(card, stats(), Locale.JAPANESE);
 
         assertEquals("/images/cards/barbarian-king.png", inDeck.iconUrl());
@@ -684,7 +686,7 @@ class ViewMapperTest {
                         new BattleLogEntry.Card(2, "Mirror", 14, 14, null, null, null)),
                 List.of(new BattleLogEntry.Card(159000000, "Tower Princess", 16, 16, null, null, null)), null)));
 
-        ParticipantView viewer = viewMapper.toBattleDetail(battle, "viewer", Locale.JAPANESE).team().get(0);
+        ParticipantView viewer = viewMapper.toBattleDetail(battle, "viewer", Map.of(), Locale.JAPANESE).team().get(0);
 
         assertEquals("3", viewer.cards().get(0).elixir().text());
         // 鏡のようにコストが固定でないカードは "?"。
@@ -708,6 +710,28 @@ class ViewMapperTest {
     }
 
     @Test
+    void 世界の上位に入ったことがある相手には印を付け_過去の最終順位ならシーズンを説明に出す() {
+        ViewMapper mapper = new ViewMapper(new LabelResolver(IcuMessageSource.forBasename("messages")),
+                mock(CountryNames.class), mock(TimeFormatter.class), mock(CardImageService.class));
+        BattleLogEntry battle = new BattleLogEntry("pathOfLegend", "20261014T000000.000Z",
+                new BattleLogEntry.GameMode("Ranked1v1_NewArena"), List.of(participant("#VIEWER", "Viewer")),
+                List.of(participant("#riv1", "Riv1")), null, 2);
+        Map<String, WorldRankMark> marks = Map.of("#RIV1", new WorldRankMark(45, YearMonth.of(2024, 3)),
+                "#VIEWER", new WorldRankMark(123, null));
+
+        WorldRankMarkView opponent = mapper.toBattleSummaries(List.of(battle), "#VIEWER", marks, Locale.JAPANESE)
+                .getFirst().opponents().getFirst().worldRank();
+        assertEquals("元世界45位", opponent.label());
+        assertEquals("2024年3月シーズンの世界の最終順位", opponent.title());
+
+        BattleDetailView detail = mapper.toBattleDetail(battle, "#VIEWER", marks, Locale.JAPANESE);
+        assertEquals("世界123位", detail.team().getFirst().worldRank().label());
+        assertEquals("今シーズンの世界の最高順位", detail.team().getFirst().worldRank().title());
+        assertNull(mapper.toBattleSummaries(List.of(battle), "#VIEWER", Map.of(), Locale.JAPANESE)
+                .getFirst().opponents().getFirst().worldRank());
+    }
+
+    @Test
     void ランク戦の対戦はモード名にその対戦のリーグを添える() {
         ViewMapper mapper = new ViewMapper(new LabelResolver(IcuMessageSource.forBasename("messages")),
                 mock(CountryNames.class), mock(TimeFormatter.class), mock(CardImageService.class));
@@ -718,18 +742,18 @@ class ViewMapperTest {
                 new BattleLogEntry.GameMode("Ranked1v1_NewArena"), List.of(participant("#VIEWER", "Viewer")),
                 List.of(participant("#OPP1", "Opp1")), null, 9);
 
-        List<BattleSummaryView> rows = mapper.toBattleSummaries(List.of(ranked, unknownLeague), "#VIEWER", Locale.JAPANESE);
+        List<BattleSummaryView> rows = mapper.toBattleSummaries(List.of(ranked, unknownLeague), "#VIEWER", Map.of(), Locale.JAPANESE);
 
         assertEquals("ランク戦(マスターII)", rows.get(0).gameMode());
         assertEquals("ランク戦", rows.get(1).gameMode());
         assertTrue(mapper.toBattleSummaries(List.of(new BattleLogEntry("pathOfLegend", "20261014T000000.000Z",
                 new BattleLogEntry.GameMode("Ranked1v1_NewArena"), List.of(participant("#VIEWER", "Viewer")),
-                List.of(participant("#OPP1", "Opp1")), null, 7)), "#VIEWER", Locale.ENGLISH)
+                List.of(participant("#OPP1", "Opp1")), null, 7)), "#VIEWER", Map.of(), Locale.ENGLISH)
                 .getFirst().gameMode().endsWith(" (Ultimate Champion)"));
         assertEquals("フレンドバトル", mapper.toBattleSummaries(List.of(new BattleLogEntry("friendly",
                 "20261014T000000.000Z", new BattleLogEntry.GameMode("Friendly"),
                 List.of(participant("#VIEWER", "Viewer")), List.of(participant("#OPP1", "Opp1")), null, 1)),
-                "#VIEWER", Locale.JAPANESE).getFirst().gameMode());
+                "#VIEWER", Map.of(), Locale.JAPANESE).getFirst().gameMode());
     }
 
     @Test

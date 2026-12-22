@@ -47,6 +47,7 @@ import com.example.clashroyaleapi.domain.SimilarDecks;
 import com.example.clashroyaleapi.domain.TopDecks;
 import com.example.clashroyaleapi.domain.TrophyChange;
 import com.example.clashroyaleapi.domain.WinLoseStreak;
+import com.example.clashroyaleapi.domain.WorldRankMark;
 import com.example.clashroyaleapi.service.CardImageService;
 import com.example.clashroyaleapi.service.CardService;
 import com.example.clashroyaleapi.service.PlayerRanking;
@@ -106,6 +107,7 @@ import com.example.clashroyaleapi.web.view.TopPlayerDeckView;
 import com.example.clashroyaleapi.web.view.Trend;
 import com.example.clashroyaleapi.web.view.TrophyChangeView;
 import com.example.clashroyaleapi.web.view.WinRateDeckView;
+import com.example.clashroyaleapi.web.view.WorldRankMarkView;
 
 import com.ibm.icu.text.Collator;
 import com.ibm.icu.text.DateFormat;
@@ -171,17 +173,24 @@ public class ViewMapper {
         this.cardImages = cardImages;
     }
 
-    /** viewerTag は対戦履歴を見ているプレイヤーのタグ。2v2で味方と区別するために使う。 */
+    /**
+     * viewerTag は対戦履歴を見ているプレイヤーのタグ。2v2で味方と区別するために使う。
+     * worldRanks は対戦相手の世界順位の印(キーは正規化したタグ。WorldRankMarkService#marksOf)。
+     */
     public List<BattleSummaryView> toBattleSummaries(List<BattleLogEntry> battleLog, String viewerTag,
-            Locale locale) {
+            Map<String, WorldRankMark> worldRanks, Locale locale) {
         return battleLog.stream()
                 .filter(BattleResult::hasBothSides)
-                .map(battle -> toBattleSummary(battle, viewerTag, locale))
+                .map(battle -> toBattleSummary(battle, viewerTag, worldRanks, locale))
                 .toList();
     }
 
-    /** battle は両側がそろったもの(PlayerService#findBattle が片側の欠けた対戦を返さない)。 */
-    public BattleDetailView toBattleDetail(BattleLogEntry battle, String viewerTag, Locale locale) {
+    /**
+     * battle は両側がそろったもの(PlayerService#findBattle が片側の欠けた対戦を返さない)。
+     * worldRanks は両側の世界順位の印(キーは正規化したタグ)。
+     */
+    public BattleDetailView toBattleDetail(BattleLogEntry battle, String viewerTag,
+            Map<String, WorldRankMark> worldRanks, Locale locale) {
         BattleResult teamResult = BattleResult.of(battle);
         BattleResult.Score score = BattleResult.scoreOf(battle);
         // デュエルは1対1なので、ラウンドの相手はそれぞれ反対側の1人。
@@ -192,9 +201,9 @@ public class ViewMapper {
                 timeFormatter.apiTimestamp(battle.battleTime(), locale),
                 gameModeOf(battle, locale),
                 toParticipants(viewerFirst(battle.team(), viewerTag), teamResult, score.team(), score.rounds(),
-                        opponentRounds, battle, viewerTag, locale),
+                        opponentRounds, battle, viewerTag, worldRanks, locale),
                 toParticipants(battle.opponent(), teamResult.opposite(), score.opponent(), score.rounds(),
-                        teamRounds, battle, viewerTag, locale));
+                        teamRounds, battle, viewerTag, worldRanks, locale));
     }
 
     /** デッキが空(公式APIが返さなかった)の場合は、画面に案内文を出すため空を返す。 */
@@ -1512,7 +1521,8 @@ public class ViewMapper {
                 .toList();
     }
 
-    private BattleSummaryView toBattleSummary(BattleLogEntry battle, String viewerTag, Locale locale) {
+    private BattleSummaryView toBattleSummary(BattleLogEntry battle, String viewerTag,
+            Map<String, WorldRankMark> worldRanks, Locale locale) {
         BattleResult.Score score = BattleResult.scoreOf(battle);
         return new BattleSummaryView(
                 battle.battleTime(),
@@ -1522,7 +1532,7 @@ public class ViewMapper {
                 score.team(),
                 score.opponent(),
                 score.rounds(),
-                toOpponents(battle.opponent(), locale),
+                toBattleOpponents(battle.opponent(), worldRanks, locale),
                 toLinks(battle.team().stream().filter(p -> !isViewer(p, viewerTag)).toList()),
                 battle.team().stream().filter(p -> isViewer(p, viewerTag)).findFirst()
                         .map(viewer -> toTrophyChange(battle, viewer, locale)).orElse(null),
@@ -1547,13 +1557,28 @@ public class ViewMapper {
     }
 
     /** 2v2はカードレベルがほぼ揃えられていて比べる意味が薄いため、平均レベルを出さない。 */
-    private List<OpponentView> toOpponents(List<BattleLogEntry.Participant> participants, Locale locale) {
+    private List<OpponentView> toBattleOpponents(List<BattleLogEntry.Participant> participants,
+            Map<String, WorldRankMark> worldRanks, Locale locale) {
         boolean teamBattle = participants.size() > 1;
         return participants.stream()
                 .map(p -> new OpponentView(GameText.stripFormatting(p.name()), Tags.toPathSegment(p.tag()),
                         teamBattle ? null : averageLevelOf(p),
-                        toCards(p.cards(), false, locale)))
+                        toCards(p.cards(), false, locale),
+                        toWorldRankMark(p.tag(), worldRanks, locale)))
                 .toList();
+    }
+
+    /** 対戦相手の名前の横の印。今シーズンは最高順位、過去はそのシーズンの最終順位(説明にシーズンを出す)。 */
+    private WorldRankMarkView toWorldRankMark(String tag, Map<String, WorldRankMark> worldRanks, Locale locale) {
+        WorldRankMark mark = tag == null ? null : worldRanks.get(Tags.normalize(tag));
+        if (mark == null) {
+            return null;
+        }
+        return mark.currentSeason()
+                ? new WorldRankMarkView(labels.message("worldRankMark.current", locale, mark.rank()),
+                        labels.message("worldRankMark.current.title", locale))
+                : new WorldRankMarkView(labels.message("worldRankMark.past", locale, mark.rank()),
+                        labels.message("worldRankMark.past.title", locale, IcuDates.month(mark.finalSeason())));
     }
 
     /** デュエルは全ラウンドのデッキ(8枚ずつ)を合わせた平均。どれかのラウンドのデッキがそろっていなければ null。 */
@@ -1588,7 +1613,7 @@ public class ViewMapper {
      */
     private List<ParticipantView> toParticipants(List<BattleLogEntry.Participant> side, BattleResult result,
             int score, boolean roundScore, List<BattleLogEntry.Round> opponentRounds, BattleLogEntry battle,
-            String viewerTag, Locale locale) {
+            String viewerTag, Map<String, WorldRankMark> worldRanks, Locale locale) {
         return side.stream()
                 .map(participant -> new ParticipantView(
                         participant.tag(),
@@ -1605,7 +1630,8 @@ public class ViewMapper {
                         // デュエルの elixirLeaked は最後のラウンドの値なので、ラウンドごとに出す。
                         BOAT_BATTLE_TYPE.equals(battle.type()) || opponentRounds != null ? null
                                 : participant.elixirLeaked(),
-                        opponentRounds == null ? List.of() : toRounds(participant, opponentRounds, locale)))
+                        opponentRounds == null ? List.of() : toRounds(participant, opponentRounds, locale),
+                        toWorldRankMark(participant.tag(), worldRanks, locale)))
                 .toList();
     }
 

@@ -259,7 +259,7 @@ class PageSummariesTest {
     private static List<ParticipantView> participants(List<String> names) {
         return names.stream()
                 .map(name -> new ParticipantView("#" + name, name, name, 0, false, null, List.of(), List.of(), null, false,
-                        null, null, List.of()))
+                        null, null, List.of(), null))
                 .toList();
     }
 

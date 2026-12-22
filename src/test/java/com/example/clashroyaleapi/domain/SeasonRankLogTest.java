@@ -79,6 +79,21 @@ class SeasonRankLogTest {
     }
 
     @Test
+    void 最高順位は1000人そろった記録だけから数え_記録を足すと数え直す() {
+        SeasonRankLog log = new SeasonRankLog("2026-09");
+        // シーズン開始直後の2人の中の1位は数えない。
+        log.add(snapshot("2026-10-07T12:00:00Z", "2026-09", entry(1, "#EARLY", 1800), entry(2, "#A", 1700)));
+        log.add(full("2026-10-09T09:00:00Z", 1200, entry(1, "#B", 1990), entry(2, "#A", 1980)));
+        assertEquals(2, log.bestRanks().get("#A"));
+        assertEquals(1, log.bestRanks().get("#B"));
+        assertFalse(log.bestRanks().containsKey("#EARLY"));
+
+        log.add(full("2026-10-09T10:00:00Z", 1201, entry(1, "#A", 2000), entry(2, "#B", 1995)));
+        assertEquals(1, log.bestRanks().get("#A"));
+        assertEquals(1, log.bestRanks().get("#B"));
+    }
+
+    @Test
     void 公式のランキングが作り直されて崩れた記録は_1000位のレーティングが元に戻るまで足さない() {
         // 2026-10-15の実例: 1000位(2,028)より下の人が、上位が消えた間だけ381位に繰り上がった
         SeasonRankLog log = new SeasonRankLog("2026-09");

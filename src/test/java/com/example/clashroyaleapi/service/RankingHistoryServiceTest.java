@@ -12,6 +12,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -32,6 +33,15 @@ class RankingHistoryServiceTest {
         return new RankingSnapshot(Instant.parse(at), season, List.of(
                 new RankingSnapshot.Entry(1, "#" + leader, leader, rating),
                 new RankingSnapshot.Entry(2, "#Z", "Z", 2000)));
+    }
+
+    /** 1000人そろった記録(n位のタグは #Pn)。 */
+    private static RankingSnapshot full(String at, String season) {
+        List<RankingSnapshot.Entry> entries = new ArrayList<>();
+        for (int rank = 1; rank <= 1000; rank++) {
+            entries.add(new RankingSnapshot.Entry(rank, "#P" + rank, "P" + rank, 3000 - rank));
+        }
+        return new RankingSnapshot(Instant.parse(at), season, entries);
     }
 
     private RankingHistoryService serviceWith(RankingSnapshot... snapshots) throws IOException {
@@ -220,6 +230,21 @@ class RankingHistoryServiceTest {
                 snapshot("2026-10-07T10:45:00Z", "2026-09", "A", 2950));
 
         assertEquals(List.of(), stopped.seasonHistory("#A"));
+    }
+
+    @Test
+    void 今シーズンの最高順位をタグで引ける() throws IOException {
+        RankingHistoryService running = serviceWith(full("2026-10-07T11:45:00Z", "2026-09"));
+
+        assertEquals(1, running.seasonBestRanks().get("#P1"));
+        assertEquals(1000, running.seasonBestRanks().get("#P1000"));
+    }
+
+    @Test
+    void 記録が止まっていれば今シーズンの最高順位は空() throws IOException {
+        RankingHistoryService stopped = serviceWith(full("2026-10-07T10:45:00Z", "2026-09"));
+
+        assertEquals(Map.of(), stopped.seasonBestRanks());
     }
 
     @Test

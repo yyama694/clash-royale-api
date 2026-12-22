@@ -203,6 +203,7 @@
                             <span class="visually-hidden" th:text="#{battlelog.col.opponent}"></span>
                             <span class="name-list">
                                 <span th:each="o : ${b.opponents()}"><a th:href="@{/player/{tag}(tag=${o.pathTag()})}"><bdi th:text="${o.name()}"></bdi></a>
+                                    <span th:replace="~{fragments/layout :: worldRankMark(${o.worldRank()})}"></span>
                                     <span th:if="${o.averageLevel() != null}" class="opponent-level"
                                           th:text="#{battlelog.averageLevel(${#numbers.formatDecimal(o.averageLevel(), 1, 1)})}"></span></span>
                             </span>

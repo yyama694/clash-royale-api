@@ -47,6 +47,8 @@ public final class SeasonRankLog {
     private Integer lastFloor;
     private Integer recoveryFloor;
     private Instant distortedSince;
+    /** bestRanks() の結果。記録を足したら作り直す(1シーズンで約72万点あるので、画面を開くたびには数えない)。 */
+    private Map<String, Integer> bestRanks;
 
     /** @param season 記録の finishedSeason(終わったシーズンのうち最新のもの)。これが同じ記録を同じシーズンとみなす */
     public SeasonRankLog(String season) {
@@ -103,12 +105,30 @@ public final class SeasonRankLog {
         }
         lastAddedAt = at;
         lastTags = tags;
+        bestRanks = null;
         return true;
     }
 
     /** そのプレイヤーの推移(古い順)。一度も上位に入っていなければ空。 */
     public synchronized List<Point> of(String tag) {
         return List.copyOf(byTag.getOrDefault(Tags.normalize(tag), List.of()));
+    }
+
+    /**
+     * 各プレイヤーの今シーズンの最高順位(正規化したタグ→順位)。1000人に満たない時点の順位(シーズン開始直後)は、
+     * 少ない人数の中での順位で実際より良く見えるので数えない。
+     */
+    public synchronized Map<String, Integer> bestRanks() {
+        if (bestRanks == null) {
+            Map<String, Integer> best = new HashMap<>();
+            byTag.forEach((tag, points) -> points.stream()
+                    .filter(point -> !point.rankingIncomplete())
+                    .mapToInt(Point::rank)
+                    .min()
+                    .ifPresent(rank -> best.put(tag, rank)));
+            bestRanks = Map.copyOf(best);
+        }
+        return bestRanks;
     }
 
     /** 最後に受け取った記録の日時(作り直しで崩れていて足さなかった記録を含む)。まだ受け取っていなければ null。 */

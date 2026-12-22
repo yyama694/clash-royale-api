@@ -130,6 +130,18 @@ public class RankingHistoryService {
         return points.size() < 2 ? List.of() : points;
     }
 
+    /**
+     * 今シーズンの各プレイヤーの世界の最高順位(正規化したタグ→順位。1000人に満たない時点を除く)。
+     * 記録が止まっているとき(シーズンの切り替え直後を含む)は、今シーズンの順位と言えないので空。
+     */
+    public Map<String, Integer> seasonBestRanks() {
+        SeasonRankLog log = seasonLog;
+        if (log == null || log.lastAt() == null || isStale(log.lastAt())) {
+            return Map.of();
+        }
+        return log.bestRanks();
+    }
+
     /** 記録を足す。呼ぶのは記録のバッチ(スケジューラーのスレッド1本)だけ。 */
     public void record(RankingSnapshot snapshot) throws IOException {
         if (snapshot.entries().isEmpty()) {
