@@ -1,6 +1,8 @@
 package com.example.clashroyaleapi.web;
 
+import com.example.clashroyaleapi.config.IcuMessageSource;
 import com.example.clashroyaleapi.domain.HumanPass;
+import com.example.clashroyaleapi.store.ClasspathFiles;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticMessageSource;
@@ -133,6 +135,20 @@ class HumanCheckInterceptorTest {
         // 文言はHTMLとして解釈されないようにする。
         assertEquals("<html lang=ja><button>&lt;ja&gt; &amp; go</button>", pages.get("ja"));
         assertEquals("<html lang=ko><button>&lt;ko&gt; &amp; go</button>", pages.get("ko"));
+    }
+
+    /** ボタンのページの文言のキーはテンプレートのテストの対象外で、足りないと起動時に落ちるため。 */
+    @Test
+    void 本物のボタンのページは全言語の文言で作れる() {
+        Map<String, String> pages = HumanCheckInterceptor.buttonPages(
+                ClasspathFiles.read("human-check/button.html"), IcuMessageSource.forBasename("messages"));
+        assertEquals(SupportedLanguages.languageCodes().size(), pages.size());
+        pages.forEach((language, page) -> {
+            assertFalse(page.contains("{{"), language);
+            assertTrue(page.contains("lang=\"" + language + "\""), language);
+        });
+        // 行き先の「{0}」はブラウザでタグに置き換えるので、文言のまま残す。
+        assertTrue(pages.get("ja").contains("data-player=\"プレイヤー {0}\""), pages.get("ja"));
     }
 
     @Test

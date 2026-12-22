@@ -1,6 +1,7 @@
 package com.example.clashroyaleapi.web;
 
 import com.example.clashroyaleapi.domain.BalanceUpdate;
+import com.example.clashroyaleapi.domain.HumanPass;
 import com.ibm.icu.lang.UScript;
 import com.ibm.icu.text.DisplayContext;
 import com.ibm.icu.text.LocaleDisplayNames;
@@ -92,6 +93,15 @@ class MessagesConsistencyTest {
         return properties.stringPropertyNames().stream()
                 .filter(key -> key.startsWith(PRIVACY_PREFIX))
                 .collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    /** ボタンのページの「30日間は出ません」は、通行証の期限を文言に直接書いているため。 */
+    @Test
+    void ボタンのページの日数は通行証の期限と同じ() throws IOException {
+        String days = String.valueOf(HumanPass.PASS_TTL.toDays());
+        for (String file : bundleFiles()) {
+            assertTrue(load(file).getProperty("humanCheck.remember").contains(days), file);
+        }
     }
 
     /** 文言に無いキーは、画面にキーの名前(??キー_ja??)が出るだけでテストは通ってしまうため。 */

@@ -2,17 +2,67 @@
 <html lang="__LANG__"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Princess Tower</title>
 <style>
 :root{color-scheme:light dark}
-body{font-family:system-ui,sans-serif;margin:2em;color:#1f2430;background:#eef1f8}
-button{font:inherit;font-weight:600;padding:.7em 1.6em;border:0;border-radius:12px;background:#2b4bd1;color:#fff;cursor:pointer}
+body{font-family:system-ui,sans-serif;margin:0;color:#1f2430;background:#eef1f8;line-height:1.6}
+.brand{display:flex;align-items:center;gap:.5em;padding:.75rem 1rem;font-weight:700;font-size:1.1em}
+.box{max-width:32rem;margin:1.5rem auto;padding:1.75rem 1.25rem;background:#fff;border:1px solid #e2e5ee;border-radius:16px;text-align:center}
+.dest{margin:0 0 1.25rem;font-size:1.3em;font-weight:700;overflow-wrap:anywhere}
+button{font:inherit;font-size:1.15em;font-weight:700;padding:.85em 2.5em;border:0;border-radius:12px;background:#2b4bd1;color:#fff;cursor:pointer}
 button:hover{background:#223a9e}
 button:disabled{opacity:.6;cursor:default}
-@media (prefers-color-scheme:dark){body{color:#e7eaf2;background:#161a23}button{background:#3451c7}}
+.why,.note{margin:1.25rem 0 0;color:#5b6270;font-size:.9em}
+.note{margin-top:.5rem}
+@media (prefers-color-scheme:dark){body{color:#e7eaf2;background:#161a23}.box{background:#1f2430;border-color:#2c3240}button{background:#3451c7}button:hover{background:#2a44b0}.why,.note{color:#9aa3b5}}
 </style></head>
 <body>
-<p><strong>Princess Tower</strong></p>
-<div id="a"><p>{{humanCheck.prompt}}</p><p><button id="b" type="button">{{humanCheck.button}}</button></p></div>
+<div class="brand"><img src="/favicon.png" alt="" width="32" height="32"><span>Princess Tower</span></div>
+<div class="box">
+<div id="a">
+<p class="dest" id="d" hidden data-player="{{humanCheck.dest.player}}" data-clan="{{humanCheck.dest.clan}}" data-battle="{{battle.pageTitle}}" data-player-search="{{playerSearch.heading}}" data-clan-search="{{clanSearch.heading}}" data-decks="{{decks.pageTitle}}" data-popular-decks="{{decks.popular.heading}}" data-win-rates="{{decks.winRate.heading}}"></p>
+<p><button id="b" type="button">{{humanCheck.button}}</button></p>
+<p class="why">{{humanCheck.prompt}}</p>
+<p class="note">{{humanCheck.remember}}</p>
+</div>
 <p id="m" hidden>{{humanCheck.failed}}</p>
+</div>
 <script>
+(function () {
+    // 行き先はURLから作る(公式APIは呼ばない)。このページは解くボットにも返すので、サーバーでは手を掛けない。
+    var dest = document.getElementById("d"), path = location.pathname, label = null, match;
+    function tag(segment) {
+        try {
+            segment = decodeURIComponent(segment);
+        } catch (e) {
+            return null;
+        }
+        segment = segment.replace(/^#/, "").toUpperCase();
+        return /^[0-9A-Z]{3,15}$/.test(segment) ? "#" + segment : null;
+    }
+    function fill(pattern, value) {
+        return pattern.replace("{0}", function () { return value; });
+    }
+    var query = (new URLSearchParams(location.search).get("q") || "").trim().slice(0, 40);
+    if (path === "/player/search" && query) {
+        label = fill(dest.dataset.playerSearch, query);
+    } else if (path === "/clan/search" && query) {
+        label = fill(dest.dataset.clanSearch, query);
+    } else if (/^\/player\/[^\/]+\/battles\//.test(path)) {
+        label = dest.dataset.battle;
+    } else if ((match = path.match(/^\/player\/([^\/]+)\/?$/)) && tag(match[1])) {
+        label = fill(dest.dataset.player, tag(match[1]));
+    } else if ((match = path.match(/^\/clan\/([^\/]+)\/?$/)) && tag(match[1])) {
+        label = fill(dest.dataset.clan, tag(match[1]));
+    } else if (path === "/decks/popular") {
+        label = dest.dataset.popularDecks;
+    } else if (path === "/decks/win-rates") {
+        label = dest.dataset.winRates;
+    } else if (path === "/decks") {
+        label = dest.dataset.decks;
+    }
+    if (label) {
+        dest.textContent = label;
+        dest.hidden = false;
+    }
+})();
 (function () {
     var shown = performance.now(), button = document.getElementById("b");
     button.addEventListener("click", async function (event) {
