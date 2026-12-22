@@ -542,16 +542,25 @@
                 hint.classList.add('is-leaving');
                 setTimeout(function () { hint.hidden = true; }, 250);
             }
-            function fitToViewport() {
+            // 画面の端だけでなく、入っている枠(カード)からもはみ出さないようにずらす。「これは自分」は枠の左端にあり、
+            // ボタンの中央に合わせると吹き出しが枠の外に出るため。
+            function fitInside() {
                 var margin = 8;
-                var width = document.documentElement.clientWidth;
+                var left = margin;
+                var right = document.documentElement.clientWidth - margin;
+                var card = hint.closest('.card');
+                if (card) {
+                    var bounds = card.getBoundingClientRect();
+                    left = Math.max(left, bounds.left + margin);
+                    right = Math.min(right, bounds.right - margin);
+                }
                 var rect = hint.getBoundingClientRect();
                 var shift = 0;
-                if (rect.right > width - margin) {
-                    shift = width - margin - rect.right;
+                if (rect.right > right) {
+                    shift = right - rect.right;
                 }
-                if (rect.left + shift < margin) {
-                    shift = margin - rect.left;
+                if (rect.left + shift < left) {
+                    shift = left - rect.left;
                 }
                 hint.style.setProperty('--hint-shift', shift + 'px');
             }
@@ -562,7 +571,7 @@
                     return;
                 }
                 hint.hidden = false;
-                fitToViewport();
+                fitInside();
                 setTimeout(close, 10000);
             }, 1200);
         }
