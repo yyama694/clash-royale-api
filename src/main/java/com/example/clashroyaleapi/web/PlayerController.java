@@ -38,6 +38,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 @Controller
 @RequestMapping("/player")
@@ -117,7 +118,10 @@ public class PlayerController {
         model.addAttribute("playerPathTag", playerPathTag);
         favoriteCookies.addButtonState(model, request, response, FavoriteKind.PLAYER, playerPathTag, playerName,
                 favoriteLimit != null);
-        model.addAttribute("isMe", meCookie.read(request).filter(playerPathTag::equals).isPresent());
+        Optional<String> me = meCookie.read(request);
+        model.addAttribute("isMe", me.filter(playerPathTag::equals).isPresent());
+        // 「これは自分」を勧める吹き出しは、まだ誰も登録していない人にだけ出す(出すかどうかの残りはブラウザが決める)。
+        model.addAttribute("meSuggest", me.isEmpty());
         ProBadgeView pro = proPlayerService.find(player.tag()).map(found -> viewMapper.toProBadge(found, locale))
                 .orElse(null);
         model.addAttribute("pro", pro);

@@ -523,33 +523,16 @@
         });
     </script>
     <!--/*
-      お気に入りの案内の吹き出し(☆が気付かれにくいため)。今お気に入りが0件の人に、☆のある画面を開いた回数で
-      1回目・6回目・11回目…と5回に1回出す。1回目に出すのは、1〜2ページで離れる人にも一度は見せるため。回数はlocalStorageで数える。
-      登録してから全部外した人にも出す(2026-10-08にユーザーが決定)。
-      ストレージが使えない環境では数えられず毎回出てしまうので、出さない。
-      スマホで☆が画面の右端に寄ったときにはみ出さないよう、画面内に収まるだけ横にずらし、矢印は☆を指したままにする。
+      案内の吹き出し(.hint-bubble)。どちらもlocalStorageで回数を数え、ストレージが使えない環境では毎回出てしまうので出さない。
+      スマホでボタンが画面の右端に寄ったときにはみ出さないよう、画面内に収まるだけ横にずらし、矢印はボタンを指したままにする。
+      - お気に入り(☆が気付かれにくいため): 今お気に入りが0件の人に、☆のある画面を開いた回数で1回目・6回目・11回目…と
+        5回に1回出す。1回目に出すのは、1〜2ページで離れる人にも一度は見せるため。登録してから全部外した人にも出す(2026-10-08にユーザーが決定)。
+      - 「これは自分」(PV向上75): 「これは自分」を誰にも登録していない人が、前の日以前にも開いたプレイヤーを開いたとき、
+        その日の最初の表示で出す(「前回見たときから」の記録 playerSnapshots で判定。30分以上あいた前回の表示が前の日以前)。
+        同じプレイヤーを日をまたいで開くのは本人のことが多いため。合わせて3回まで。両方が出る表示では、こちらだけを出す。
     */-->
     <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            var form = document.querySelector('.favorite-form');
-            if (!form) {
-                return;
-            }
-            var viewsKey = 'favoriteHintViews';
-            var hint = form.querySelector('.favorite-hint');
-            // サーバーは登録が1件以上あると吹き出しを出力しない。
-            if (!hint) {
-                return;
-            }
-            try {
-                var views = (Number(localStorage.getItem(viewsKey)) || 0) + 1;
-                localStorage.setItem(viewsKey, String(views));
-                if ((views - 1) % 5 !== 0) {
-                    return;
-                }
-            } catch (e) {
-                return;
-            }
+        function showHintBubble(hint, container) {
             var closed = false;
             function close() {
                 if (closed) {
@@ -573,7 +556,7 @@
                 hint.style.setProperty('--hint-shift', shift + 'px');
             }
             hint.addEventListener('click', close);
-            form.addEventListener('submit', close);
+            container.addEventListener('submit', close);
             setTimeout(function () {
                 if (closed) {
                     return;
@@ -582,6 +565,56 @@
                 fitToViewport();
                 setTimeout(close, 10000);
             }, 1200);
+        }
+
+        function showMeSuggest() {
+            // サーバーは「これは自分」を誰かに登録している人と、本人のページとして登録中の画面には出力しない。
+            var hint = document.querySelector('.me-suggest');
+            var box = document.getElementById('since-last');
+            if (!hint || !box) {
+                return false;
+            }
+            try {
+                var views = Number(localStorage.getItem('meSuggestViews')) || 0;
+                if (views >= 3) {
+                    return false;
+                }
+                var entry = (JSON.parse(localStorage.getItem('playerSnapshots')) || {})[box.dataset.tag];
+                var previous = entry && entry.previous && entry.previous.at;
+                if (!previous || localDay(previous) >= localDay(Date.now())) {
+                    return false;
+                }
+                localStorage.setItem('meSuggestViews', String(views + 1));
+            } catch (e) {
+                return false;
+            }
+            showHintBubble(hint, hint.closest('form'));
+            return true;
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            if (showMeSuggest()) {
+                return;
+            }
+            var form = document.querySelector('.favorite-form');
+            if (!form) {
+                return;
+            }
+            var hint = form.querySelector('.hint-bubble');
+            // サーバーは登録が1件以上あると吹き出しを出力しない。
+            if (!hint) {
+                return;
+            }
+            try {
+                var views = (Number(localStorage.getItem('favoriteHintViews')) || 0) + 1;
+                localStorage.setItem('favoriteHintViews', String(views));
+                if ((views - 1) % 5 !== 0) {
+                    return;
+                }
+            } catch (e) {
+                return;
+            }
+            showHintBubble(hint, form);
         });
     </script>
     <!--/*
@@ -707,7 +740,7 @@
                 <path d="M12 2.5l2.97 6.28 6.78.78-5.02 4.73 1.33 6.71L12 17.77l-6.06 3.23 1.33-6.71-5.02-4.73 6.78-.78Z"/>
             </svg>
         </button>
-        <span class="favorite-hint" th:if="${favoriteHint}" aria-hidden="true" hidden th:text="#{favorite.hint}"></span>
+        <span class="hint-bubble" th:if="${favoriteHint}" aria-hidden="true" hidden th:text="#{favorite.hint}"></span>
     </form>
     <p class="favorite-limit-notice notice" th:classappend="${favoriteLimit} ? '' : 'is-hidden'"
        th:text="#{favorite.limit}"></p>

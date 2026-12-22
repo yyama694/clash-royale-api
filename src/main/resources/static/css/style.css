@@ -649,6 +649,38 @@ button:hover, .btn:hover {
     color: var(--color-text-muted);
 }
 
+.me-set {
+    display: inline-flex;
+    position: relative;
+}
+
+.me-remove,
+.me-remove:hover {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    font-weight: 400;
+    text-decoration: underline;
+}
+
+/* 登録した直後だけ出す案内。押した結果がどこに出るかを、目に留まる形で伝える。 */
+.me-done {
+    margin: 0 0 0.75rem;
+    padding: 0.5rem 0.85rem;
+    border-left: 4px solid var(--color-accent);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.me-done a {
+    margin-left: 0.4rem;
+    font-weight: 700;
+}
+
 /* トップページの「自分の成績」。 */
 .me-card .me-name {
     display: flex;
@@ -1485,10 +1517,10 @@ td.cell-action {
 }
 
 /*
-  お気に入りの案内の吹き出し。☆の真下に出して矢印で☆を指す。--hint-shift はJSが画面からはみ出す分だけ入れる横のずれで、
+  案内の吹き出し(お気に入りの☆と「これは自分」)。指すボタンの真下に出して矢印で指す。親は position: relative にする。--hint-shift はJSが画面からはみ出す分だけ入れる横のずれで、
   矢印は逆方向にずらして☆を指したままにする。上下の揺れ(transform)と位置合わせ(translate)は別のプロパティにして打ち消し合わないようにしている。
 */
-.favorite-hint {
+.hint-bubble {
     position: absolute;
     top: calc(100% + 10px);
     left: 50%;
@@ -1505,11 +1537,11 @@ td.cell-action {
     border-radius: 10px;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
     cursor: pointer;
-    animation: favorite-hint-in 0.35s ease-out, favorite-hint-float 2.4s ease-in-out 0.35s infinite;
+    animation: hint-bubble-in 0.35s ease-out, hint-bubble-float 2.4s ease-in-out 0.35s infinite;
     transition: opacity 0.25s;
 }
 
-.favorite-hint::before {
+.hint-bubble::before {
     content: "";
     position: absolute;
     bottom: 100%;
@@ -1519,25 +1551,25 @@ td.cell-action {
     border-bottom-color: var(--color-accent);
 }
 
-.favorite-hint.is-leaving {
+.hint-bubble.is-leaving {
     opacity: 0;
 }
 
-@keyframes favorite-hint-in {
+@keyframes hint-bubble-in {
     from {
         opacity: 0;
         transform: translateY(6px);
     }
 }
 
-@keyframes favorite-hint-float {
+@keyframes hint-bubble-float {
     50% {
         transform: translateY(-4px);
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .favorite-hint {
+    .hint-bubble {
         animation: none;
         transition: none;
     }

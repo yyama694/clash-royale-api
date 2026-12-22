@@ -35,12 +35,26 @@
               「これは自分」。登録するとトップページの一番上に、この人の今の成績と前回見たときからの変化が出る。
               ☆(お気に入り)は本人以外の登録が無かったので、自分のページを探しに来た人に向けた、動機の分かりやすいボタンを別に置く。
             */-->
-            <form class="me-form" method="post"
+            <form class="me-form" method="post" th:data-me-action="${isMe} ? 'remove' : 'set'"
                   th:action="${isMe} ? @{/me/{tag}/remove(tag=${playerPathTag},lang=${#locale.language})} : @{/me/{tag}(tag=${playerPathTag},lang=${#locale.language})}">
-                <span th:if="${isMe}" class="me-badge" th:text="#{me.current}"></span>
-                <button type="submit" class="btn btn-secondary btn-small" th:text="${isMe} ? #{me.remove} : #{me.set}"></button>
-                <span th:unless="${isMe}" class="me-hint" th:text="#{me.hint}"></span>
+                <th:block th:if="${isMe}">
+                    <span class="me-badge" th:text="#{me.current}"></span>
+                    <!--/* 外すのは間違えて押したときだけなので、登録の印より目立たせない(押して数秒で外す人がいた。11/5) */-->
+                    <button type="submit" class="me-remove" th:text="#{me.remove}"></button>
+                </th:block>
+                <th:block th:unless="${isMe}">
+                    <span class="me-set">
+                        <button type="submit" class="btn btn-secondary btn-small" th:text="#{me.set}"></button>
+                        <span class="hint-bubble me-suggest" th:if="${meSuggest}" aria-hidden="true" hidden th:text="#{me.suggest}"></span>
+                    </span>
+                    <span class="me-hint" th:text="#{me.hint}"></span>
+                </th:block>
             </form>
+            <!--/* 押した結果が見えるように、登録した直後の表示でだけ出す(押す前にJSが印を残す) */-->
+            <p class="me-done" th:if="${isMe}" th:data-tag="${playerPathTag}" hidden>
+                <span th:text="#{me.done}"></span>
+                <a th:href="@{/}" th:text="#{me.done.link}"></a>
+            </p>
             <div th:replace="~{fragments/layout :: shareButtons(${shareText}, '/player/' + ${playerPathTag})}"></div>
             <!--/*
               強さが一目で分かる項目(トロフィー・ランク戦の順位・連勝連敗)は大きく出し、残りは小さく並べる。
@@ -313,6 +327,9 @@
                     // トップページの「自分の成績」がbfcacheから古いまま戻ってこないよう、お気に入りと同じ印を残す。
                     try {
                         sessionStorage.setItem('favoritesChangedAt', String(Date.now()));
+                        if (form.dataset.meAction === 'set') {
+                            sessionStorage.setItem('meJustSet', location.pathname);
+                        }
                     } catch (e) {
                         // ストレージが使えない環境ではあきらめる(トップページはブラウザの更新で最新になる)。
                     }
@@ -323,6 +340,20 @@
                     form.submit();
                 });
         });
+    </script>
+    <script th:if="${isMe}">
+        (function () {
+            var done = document.querySelector('.me-done');
+            try {
+                if (!done || sessionStorage.getItem('meJustSet') !== location.pathname) {
+                    return;
+                }
+                sessionStorage.removeItem('meJustSet');
+            } catch (e) {
+                return;
+            }
+            done.hidden = false;
+        })();
     </script>
     <!--/* 「これは自分」の人はトップページの「自分の成績」に出るので、「最近見たもの」には残さない(10人の枠を使わないため) */-->
     <th:block th:unless="${isMe}">
