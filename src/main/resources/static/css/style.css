@@ -1630,6 +1630,10 @@ td.cell-action {
     font-weight: 600;
 }
 
+.notice-next {
+    margin: -0.5rem 0 1.5rem;
+}
+
 .result-list {
     list-style: none;
     margin: 0;

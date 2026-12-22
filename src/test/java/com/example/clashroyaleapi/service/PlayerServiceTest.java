@@ -204,8 +204,10 @@ class PlayerServiceTest {
     void 該当するbattleTimeがなければ見つからない扱いにする() {
         when(apiClient.getBattleLog(anyString())).thenReturn(List.of(battle("20260102T000000.000Z")));
 
-        assertThrows(BattleNotFoundException.class,
+        BattleNotFoundException notFound = assertThrows(BattleNotFoundException.class,
                 () -> playerService.findBattle("#TAG", "20250101T000000.000Z"));
+        // エラー画面からそのプレイヤーの対戦履歴へ案内するのに使う。
+        assertEquals("#TAG", notFound.playerTag());
     }
 
     @Test

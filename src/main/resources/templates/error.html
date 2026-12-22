@@ -16,6 +16,9 @@
         <th:block th:with="isNotFound=${notFound == true or status == 404},
                            message=${errorKey != null} ? #{${errorKey}} : (${status == 404} ? #{error.pageNotFound} : #{error.generic})">
             <div th:class="${isNotFound} ? 'notice-box' : 'error-box'" th:text="${message}"></div>
+            <p class="notice-next" th:if="${battlePlayerPathTag != null}">
+                <a class="btn" th:href="@{/player/{tag}(tag=${battlePlayerPathTag})}" th:text="#{error.battleNotFound.playerLink}"></a>
+            </p>
             <th:block th:if="${isNotFound}">
                 <div th:replace="~{fragments/layout :: playerSearchForm(null)}"></div>
                 <div th:replace="~{fragments/layout :: clanSearchForm(null)}"></div>

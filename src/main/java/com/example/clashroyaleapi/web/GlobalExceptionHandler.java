@@ -1,5 +1,6 @@
 package com.example.clashroyaleapi.web;
 
+import com.example.clashroyaleapi.client.Tags;
 import com.example.clashroyaleapi.client.exception.ApiAccessDeniedException;
 import com.example.clashroyaleapi.client.exception.ApiMaintenanceException;
 import com.example.clashroyaleapi.client.exception.ApiRateLimitException;
@@ -52,6 +53,10 @@ public class GlobalExceptionHandler {
         model.addAttribute("errorKey", e.messageKey());
         // 「見つからない」は利用者の入力の問題でシステム障害ではないため、画面では赤いエラー表示にせず再検索を促す。
         model.addAttribute("notFound", status == HttpStatus.NOT_FOUND);
+        // 期限切れの対戦詳細は行き止まりにせず、その人の最近の対戦へ案内する(AIの回答のリンクから開かれることが多い)。
+        if (e instanceof BattleNotFoundException battle) {
+            model.addAttribute("battlePlayerPathTag", Tags.toPathSegment(battle.playerTag()));
+        }
         return errorView(model, request);
     }
 

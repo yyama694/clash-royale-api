@@ -167,6 +167,6 @@ public class PlayerService {
      */
     public BattleInLog findBattle(String tag, String battleTime) {
         return BattleInLog.find(findBattleLog(tag), battleTime)
-                .orElseThrow(() -> new BattleNotFoundException("battle " + battleTime + " of " + tag));
+                .orElseThrow(() -> new BattleNotFoundException(tag, battleTime));
     }
 }
