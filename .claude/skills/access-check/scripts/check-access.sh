@@ -95,6 +95,18 @@ awk -F'"' -v named='ClaudeBot|GPTBot|OAI-SearchBot|ChatGPT-User|Applebot|meta-ex
     match($6, named) { print substr($6, RSTART, RLENGTH); next }
     $6 ~ bot { print "その他のボット"; next }
     { print "ボット以外のUA" }' /tmp/access-check-window.log | sort | uniq -c | sort -rn | head -12
+# AIが利用者の質問に答えるために取りに来たページ(2026-12-22追加。PV向上72)。ChatGPTの回答に載ったページの数の目安。
+# 回答のリンクから実際に来た人は、ビーコンの節の「AIから来た人数」で数える。
+echo "-- AIが利用者の質問で取りに来たページ(件数 / 別々のページ / うちプレイヤー情報画面) --"
+awk -F'"' '{
+        ua = $6; f = "";
+        if (ua ~ /ChatGPT-User/) f = "ChatGPT-User"; else if (ua ~ /Perplexity-User/) f = "Perplexity-User";
+        else if (ua ~ /Claude-User/) f = "Claude-User"; else if (ua ~ /MistralAI-User/) f = "MistralAI-User";
+        else if (ua ~ /DuckAssistBot/) f = "DuckAssistBot";
+        if (f == "") next;
+        split($2, r, " "); pg = r[2]; sub(/\?.*/, "", pg);
+        n[f]++; tot++; if (!((f, pg) in u)) { u[f, pg]; d[f]++; if (pg ~ /^\/player\/[^\/]+$/ && pg != "/player/search") np[f]++ } }
+    END { if (!tot) print "  (なし)"; for (f in n) printf "  %s: %d件 / %d / %d\n", f, n[f], d[f], np[f] }' /tmp/access-check-window.log
 # 正体を隠したボット(MacのChromeを名乗る)には、Apacheが確かめ用のページ(約700バイト)を返す(2026-11-10、運用.md)。
 # 効いているかは、差し替えた件数と、同じUAでアプリまで届いた件数、通信の版(本物のChromeはh2)で見る。
 # 確かめ用のページは、11/10〜11/12夜はApacheが200・600〜900バイトで、それ以降はアプリ(HumanCheckInterceptor)が403で返す。
@@ -128,6 +140,14 @@ function kind(ua) {
     if (ua ~ /Linux.*Chrome\//) return "LinuxのChrome";
     return "その他";
 }'
+# ボタンのページ(アプリの403)の応答の大きさ。言語ごとに違う。12/22に行き先・ロゴ・「30日間出ません」を足して大きくなったので、
+# 前の形(英語1,949〜ロシア語2,092バイト)も残す(前の日を集計し直すため)。新しい形は5,068〜5,370バイト、
+# 圧縮して送ったときは2,308〜2,480バイト。ページを直して大きさが変わったら、ここを直す。
+BUTTON_FN='
+function button_page(n) {
+    return (n >= 1900 && n <= 2100) || (n >= 2250 && n <= 2550) || (n >= 5000 && n <= 5500);
+}
+'
 grep -viE "$BOT_REGEX" /tmp/access-check-window.log > /tmp/access-check-browser.log || true
 echo "-- ブラウザを名乗るアクセス(UAの種類別。件数 / IP数 / うち/player/・/clan/ / Refererなし / HTTP/1.1 / CSSを取ったIP / ビーコンを送ったIP) --"
 awk -F'"' "$KIND_FN"'
@@ -156,10 +176,10 @@ awk -F'"' '$2 ~ /^GET \/(player|clan)\// { ua = $6; gsub(/[0-9]+/, "N", ua); c[s
 # 確かめ用のページの後に同じIPが同じURLを読み直していれば、JSを動かした(人か、JSを動かすボット)。
 # Refererを付けて来たものは確かめ用のページの対象外なので、Refererの送り元も出す。
 echo "-- MacのChromeを名乗る/player/・/clan/のGETのうち、アプリまで届いたもの --"
-grep -E '"GET /(player|clan)/' /tmp/access-check-window.log | awk -F'"' '
+grep -E '"GET /(player|clan)/' /tmp/access-check-window.log | awk -F'"' "$BUTTON_FN"'
 $6 ~ /Macintosh; Intel Mac OS X 10_15_7.*Chrome\// && $6 !~ /Edg\/|OPR\// {
     split($1, a, " "); ip = a[1]; split($2, r, " "); path = r[2]; split($3, s, " ");
-    if (s[1] == 403 && s[2] >= 1300 && s[2] <= 2000) { ch[ip, path]; chip[ip]; next }
+    if (s[1] == 403 && (s[2] >= 1300 && s[2] <= 2000 || button_page(s[2]))) { ch[ip, path]; chip[ip]; next }
     app++; if (!(ip in appip)) { appip[ip]; appips++ }
     if ((ip, path) in ch) reload++; else if (ip in chip) otherurl++;
     ref = $4; if (ref == "-") rk = "Refererなし"; else { sub(/^https?:\/\//, "", ref); sub(/[\/?].*/, "", ref); rk = "Referer: " ref }
@@ -172,8 +192,8 @@ END {
     printf "  ステータス:"; for (k in st) printf " %s=%d", k, st[k]; print "";
 }'
 echo "-- 確かめ用のページを受けた送信元(件数の多い/16。件数 / IP数) --"
-awk -F'"' '$6 ~ /Macintosh; Intel Mac OS X 10_15_7.*Chrome\// && $2 ~ /^GET \/(player|clan)\// {
-    split($3, s, " "); if (s[1] != 403 || s[2] < 1300 || s[2] > 2000) next;
+awk -F'"' "$BUTTON_FN"'$6 ~ /Macintosh; Intel Mac OS X 10_15_7.*Chrome\// && $2 ~ /^GET \/(player|clan)\// {
+    split($3, s, " "); if (s[1] != 403 || !(s[2] >= 1300 && s[2] <= 2000 || button_page(s[2]))) next;
     split($1, a, " "); ip = a[1];
     if (ip ~ /:/) { split(ip, o, ":"); p = o[1] ":" o[2] "::/32" } else { split(ip, o, "."); p = o[1] "." o[2] ".0.0/16" }
     c[p]++; if (!((p, ip) in u)) { u[p, ip]; ui[p]++ }; tot++; if (!(ip in all)) { all[ip]; alln++ }
@@ -184,7 +204,7 @@ uptime
 vmstat 5 2 | tail -1 | awk '{print "CPU: user " $13 "% / system " $14 "% / idle " $15 "% / iowait " $16 "%(5秒間)"}'
 
 # 害悪ボット対策で止めた数・通した数を毎回の報告に載せる(2026-11-25にユーザーが依頼)。11/24に手で数えた項目(1.258)をそのまま出す。
-# 応答の大きさで見分ける: 確かめ用のページ(計算)は約1,380バイト、ボタンのページは1,949バイト(どちらもアプリの403)、
+# 応答の大きさで見分ける: 確かめ用のページ(計算)は約1,380バイト、ボタンのページは上の BUTTON_FN(どちらもアプリの403)、
 # ApacheのUA拒否(block-scrapers.conf。Lightpandaなど)は199バイトの403。ページを直して大きさが変わったらここも直す。
 echo
 echo "== 害悪ボット対策(止めた数・通した数) =="
@@ -195,9 +215,9 @@ awk -F'"' 'match($6, /Lightpanda|WebSiphon|ClashGegnerfenster/) { k = substr($6,
     # 終了コード2で止まった)。件数は別の変数で数える。
     END { if (!tot) print "  (なし)"; for (k in n) printf "  %9d %8d %9d  %s\n", n[k], ip[k], d[k], k }' /tmp/access-check-window.log | sort -rn
 echo "-- /player/・/clan/のGETへの応答(ブラウザを名乗るもの。名乗っているクローラーは確かめ用のページの対象外なので除く。件数 / IP数) --"
-awk -F'"' '$2 ~ /^GET \/(player|clan)\// && $6 !~ /Lightpanda|WebSiphon|ClashGegnerfenster/ { split($3, s, " "); split($1, a, " ");
+awk -F'"' "$BUTTON_FN"'$2 ~ /^GET \/(player|clan)\// && $6 !~ /Lightpanda|WebSiphon|ClashGegnerfenster/ { split($3, s, " "); split($1, a, " ");
         if (s[1] == 403 && s[2] >= 1300 && s[2] <= 1500) k = "確かめ用のページ(計算)で止めた";
-        else if (s[1] == 403 && s[2] >= 1900 && s[2] <= 2000) k = "ボタンのページで止めた";
+        else if (s[1] == 403 && button_page(s[2])) k = "ボタンのページで止めた";
         else if (s[1] == 403) k = "その他の403";
         else if (s[1] == 200) k = "アプリの画面を返した(200)";
         else k = "その他(" s[1] ")";
@@ -206,9 +226,9 @@ awk -F'"' '$2 ~ /^GET \/(player|clan)\// && $6 !~ /Lightpanda|WebSiphon|ClashGeg
 # デッキ画面は2026-11-30から通行証の対象(絞り込みの組み合わせを量のボットにたどられたため。1.273)。
 # 前の日との比べやすさを保つため、上の/player/・/clan/とは分けて数える。
 echo "-- デッキ画面(/decks・/decks/popular・/decks/win-rates)のGETへの応答(2026-11-30から通行証の対象。ブラウザを名乗るもの。件数 / IP数) --"
-awk -F'"' '$2 ~ /^GET \/decks(\/popular|\/win-rates)?[? ]/ && $6 !~ /Lightpanda|WebSiphon|ClashGegnerfenster/ { split($3, s, " "); split($1, a, " ");
+awk -F'"' "$BUTTON_FN"'$2 ~ /^GET \/decks(\/popular|\/win-rates)?[? ]/ && $6 !~ /Lightpanda|WebSiphon|ClashGegnerfenster/ { split($3, s, " "); split($1, a, " ");
         if (s[1] == 403 && s[2] >= 1300 && s[2] <= 1500) k = "確かめ用のページ(計算)で止めた";
-        else if (s[1] == 403 && s[2] >= 1900 && s[2] <= 2000) k = "ボタンのページで止めた";
+        else if (s[1] == 403 && button_page(s[2])) k = "ボタンのページで止めた";
         else if (s[1] == 403) k = "その他の403";
         else if (s[1] == 200) k = "アプリの画面を返した(200)";
         else k = "その他(" s[1] ")";
@@ -448,6 +468,8 @@ if [ -s /tmp/access-check-beacon.log ]; then
     # 投稿経由とリプライ経由は日別の記録(daily.csvのx_post・x_reply)に分けて残す(2026-11-10から)。両方から来た人は両方に数えるので、内訳の和が人数より多い日がある。
     x_people() { awk -v re="$1" 'NR == FNR {real[$1]; next} ($1 in real) && $7 ~ re {print $1}' /tmp/access-check-beacon-real-ips.txt /tmp/access-check-beacon.log | sort -u | wc -l; }
     echo "  X(from=x・xreply)の人数: $(x_people '[?&]from=(x|xreply)(&| |$)')(投稿 from=x: $(x_people '[?&]from=x(&| |$)')人・リプライ from=xreply: $(x_people '[?&]from=xreply(&| |$)')人)"
+    # ChatGPTなどの回答のリンクから来た人(2026-12-22追加。日別の記録のdaily.csvのai)。送信元の{ }の「AIから」と同じ判定で、* の送信元を除く。
+    echo "  AI(ChatGPTなどの回答のリンク)から来た人数: $(awk -F'\t' 'NR == FNR {real[$1]; next} ($1 in real) && $2 ~ /AIから/' /tmp/access-check-beacon-real-ips.txt /tmp/access-check-sender-hints.txt | wc -l)"
     # 投稿ごとの「来た人」(X運用記録.mdの提案と結果)は、着地URLの&v=で分けて数える。Refererが着地URL。
     echo "-- X経由のビーコンの明細(* の送信元を除く。時刻はUTC。着地URLの&v=で投稿に割り当てる) --"
     awk 'NR == FNR {real[$1]; next}
@@ -729,9 +751,105 @@ if [ -s /tmp/access-check-search.log ]; then
 else
     echo "(なし)"
 fi
+
+# 外から来た人が最初に開いた画面で、確かめ用のページ・ボタンのページを越えられたか(2026-12-22追加。PV向上73の効果を測る)。
+# その日はじめて外(検索・AI・X・ほかのサイト)から/player・/clan・/decksを開いた送信元ごとに、その後10分のアクセスを見る。
+# スマホは通行証の対象外なので、確かめのページを受けるのはPCだけ。ボットのUA・既知のノイズ・ホスティングの回線は除く。
+# 「受けた」は確かめ用のページかボタンのページを受けた人(通行証が無かった人)、「通った」はそのうちボタンを押した人。
+# 行頭が @entry の行は、ローカル側でhistory/entry.csvに書き、画面には出さない。
+echo
+echo "== 外から来た人の最初の表示(入口別。PCは確かめのページを越えられたか。その後10分。人=送信元IP) =="
+awk -F'"' -v bot="$BOT_REGEX" '
+function ts(s,   m, mon) {
+    if (!match(s, /([0-9]{2})\/([A-Za-z]{3})\/([0-9]{4}):([0-9]{2}):([0-9]{2}):([0-9]{2})/, m)) return 0;
+    mon = (index("JanFebMarAprMayJunJulAugSepOctNovDec", m[2]) + 2) / 3;
+    return mktime(sprintf("%d %d %d %d %d %d", m[3], mon, m[1], m[4], m[5], m[6]), 1);
+}
+BEGIN { lbot = tolower(bot) }
+{
+    split($2, r, " "); if (r[1] != "GET") next; pg = r[2];
+    if (pg !~ /^\/(player|clan|decks)/) next;
+    if (tolower($6) ~ lbot) next;
+    split($1, a, " "); ip = a[1]; if (ip in seen) next;
+    ref = $4; src = "";
+    if (pg ~ /[?&]utm_source=/ || ref ~ /chatgpt\.com|perplexity\.ai|gemini\.google|copilot\.microsoft|claude\.ai/) src = "AI";
+    else if (pg ~ /[?&]from=x/ || ref ~ /^https?:\/\/(t\.co|x\.com|twitter\.com)\//) src = "X";
+    else if (ref ~ /^https?:\/\/([a-z0-9-]+\.)*(google|bing|duckduckgo|yahoo|yandex|ecosia|naver|baidu|qwant|seznam|startpage)\.[a-z.]+(\/|$)|search\.brave\.com|googlequicksearchbox/) src = "検索";
+    else if (ref != "-" && ref != "" && ref !~ /princess-tower\.duckdns\.org|clashroyale-api\.duckdns\.org/) src = "ほかのサイト";
+    if (src == "") next;
+    seen[ip];
+    printf "%s\t%d\t%s\t%s\n", ip, ts($1), src, ($6 ~ /iPhone|iPad|Android/) ? "スマホ" : "PC";
+}' /tmp/access-check-window.log > /tmp/access-check-land.tsv
+: > /tmp/access-check-land-hosting.txt
+if [ -s "$ASN_DB" ] && [ -s /tmp/access-check-land.tsv ]; then
+    cut -f1 /tmp/access-check-land.tsv | awk -F'\t' '
+    function num(ip,   o) { if (split(ip, o, ".") != 4) return -1; return ((o[1] * 256 + o[2]) * 256 + o[3]) * 256 + o[4] }
+    FNR == NR { if ($3 == 0) next; n++; lo[n] = num($1); hi[n] = num($2); as[n] = $3; desc[n] = $5; next }
+    {
+        x = num($1); r = "-";
+        if (x >= 0) {
+            a = 1; b = n;
+            while (a <= b) { m = int((a + b) / 2); if (lo[m] <= x) { if (x <= hi[m]) { r = "AS" as[m] " " desc[m]; break } a = m + 1 } else b = m - 1 }
+        }
+        printf "%s\t%s\n", $1, r;
+    }' "$ASN_DB" - | { grep -iP "\t.*($HOSTING_ASN_REGEX)" || true; } | cut -f1 > /tmp/access-check-land-hosting.txt
+fi
+{ grep -vE "^($NOISE_REGEX)"$'\t' /tmp/access-check-land.tsv || true; } > /tmp/access-check-land-nonoise.tsv
+# ホスティングの一覧が空でも2つ目のファイルを読み違えないよう、FNR == NR ではなくファイル名で分ける。
+awk -F'\t' 'FILENAME == ARGV[1] { ex[$1]; next } !($1 in ex)' /tmp/access-check-land-hosting.txt /tmp/access-check-land-nonoise.tsv \
+    > /tmp/access-check-land-real.tsv
+echo "外から来た送信元: $(wc -l < /tmp/access-check-land.tsv) IP(ホスティングの回線 $(wc -l < /tmp/access-check-land-hosting.txt) IPとノイズを除いて $(wc -l < /tmp/access-check-land-real.tsv) IP)"
+awk -F'"' "$BUTTON_FN"'
+function ts(s,   m, mon) {
+    if (!match(s, /([0-9]{2})\/([A-Za-z]{3})\/([0-9]{4}):([0-9]{2}):([0-9]{2}):([0-9]{2})/, m)) return 0;
+    mon = (index("JanFebMarAprMayJunJulAugSepOctNovDec", m[2]) + 2) / 3;
+    return mktime(sprintf("%d %d %d %d %d %d", m[3], mon, m[1], m[4], m[5], m[6]), 1);
+}
+FILENAME == ARGV[1] { split($0, f, "\t"); t0[f[1]] = f[2]; src[f[1]] = f[3]; dev[f[1]] = f[4]; next }
+{
+    split($1, a, " "); ip = a[1]; if (!(ip in t0)) next;
+    t = ts($1); if (t < t0[ip] || t > t0[ip] + 600) next;
+    split($2, r, " "); pg = r[2]; split($3, sb, " "); st = sb[1]; by = sb[2] + 0;
+    if (r[1] == "GET" && pg ~ /^\/(player|clan|decks)/) {
+        if (st == "200") app[ip];
+        else if (st == "403" && by >= 1300 && by <= 1500) cmp[ip];
+        else if (st == "403" && button_page(by)) btn[ip];
+    }
+    if (r[1] == "POST" && pg ~ /^\/human-check\/press/ && st == "204") pr[ip];
+    else if (r[1] == "POST" && pg ~ /^\/human-check([? ]|$)/ && st == "204") sv[ip];
+    if (r[1] == "POST" && pg ~ /^\/beacon/) bc[ip];
+}
+END {
+    split("検索 AI X ほかのサイト", order, " ");
+    for (ip in t0) {
+        s = src[ip]; d = dev[ip];
+        if (d == "スマホ") o = (ip in app) ? "画面が出た" : "画面が出ていない";
+        else if ((ip in app) && !(ip in cmp) && !(ip in btn)) o = "通行証があった";
+        else if (ip in pr) o = "押して通った";
+        else if ((ip in btn) || (ip in sv)) o = "ボタンで止まった";
+        else if (ip in cmp) o = "計算で止まった";
+        else o = "その他";
+        n[s, d, o]++; if (ip in bc) b[s, d, o]++; tot[s]++; people++;
+        if (d == "PC" && o != "通行証があった" && o != "その他") { got[s]++; if (o == "押して通った") passed[s]++ }
+    }
+    split("通行証があった 押して通った ボタンで止まった 計算で止まった その他", pco, " ");
+    split("画面が出た 画面が出ていない", spo, " ");
+    for (i = 1; i <= 4; i++) {
+        s = order[i]; if (!(s in tot)) continue;
+        line = "";
+        for (j = 1; j <= 5; j++) if ((s, "PC", pco[j]) in n) { line = line sprintf(" %s=%d", pco[j], n[s, "PC", pco[j]]); printf "@entry\t%s\tPC\t%s\t%d\t%d\n", s, pco[j], n[s, "PC", pco[j]], b[s, "PC", pco[j]] }
+        sline = "";
+        for (j = 1; j <= 2; j++) if ((s, "スマホ", spo[j]) in n) { sline = sline sprintf(" %s=%d", spo[j], n[s, "スマホ", spo[j]]); printf "@entry\t%s\tスマホ\t%s\t%d\t%d\n", s, spo[j], n[s, "スマホ", spo[j]], b[s, "スマホ", spo[j]] }
+        printf "-- %s: %d人 --\n", s, tot[s];
+        if (line != "") printf "  PC:%s\n", line;
+        if (got[s]) printf "  PCで確かめのページを受けた %d人のうち、押して通った %d人(%.0f%%)\n", got[s], passed[s], 100 * passed[s] / got[s];
+        if (sline != "") printf "  スマホ:%s\n", sline;
+    }
+    if (!people) print "  (なし)";
+}' /tmp/access-check-land-real.tsv /tmp/access-check-window.log
 REMOTE
 
-grep -vE $'^@(screen|nav)\t' "$REMOTE_OUT" || true
+grep -vE $'^@(screen|nav|entry)\t' "$REMOTE_OUT" || true
 if [ "$SSH_STATUS" -ne 0 ]; then
     echo "(VM側の集計が途中で失敗した: 終了コード $SSH_STATUS。screens.csvは書き換えていない)" >&2
     exit "$SSH_STATUS"
@@ -766,3 +884,15 @@ NAV_CSV="$SCRIPT_DIR/../history/nav.csv"
     } | sort -t, -k1,1 -s
 } > "$NAV_CSV.tmp"
 mv "$NAV_CSV.tmp" "$NAV_CSV"
+
+# 外から来た人の最初の表示も1日ずつ残す(2026-12-22から。PV向上73の効果を4週間で見るため)。with_beaconはそのうちビーコンを送った人。
+ENTRY_CSV="$SCRIPT_DIR/../history/entry.csv"
+[ -f "$ENTRY_CSV" ] || echo "date,source,device,outcome,people,with_beacon,partial_until" > "$ENTRY_CSV"
+{
+    head -1 "$ENTRY_CSV"
+    { tail -n +2 "$ENTRY_CSV" | awk -F, -v d="$JST_DATE" '$1 != d'
+      { grep $'^@entry\t' "$REMOTE_OUT" || true; } \
+        | awk -F'\t' -v d="$JST_DATE" -v until="$PARTIAL_UNTIL" '{printf "%s,%s,%s,%s,%d,%d,%s\n", d, $2, $3, $4, $5, $6, until}'
+    } | sort -t, -k1,1 -s
+} > "$ENTRY_CSV.tmp"
+mv "$ENTRY_CSV.tmp" "$ENTRY_CSV"

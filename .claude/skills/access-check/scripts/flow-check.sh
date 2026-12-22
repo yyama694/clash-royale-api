@@ -1,0 +1,25 @@
+#!/bin/bash
+# 訪問ごとの流れを週1回見る(access-checkスキル。2026-12-22追加。PV向上72b)。
+# 日ごとの集計(check-access.sh)はページの表示を数えるだけで、着地した画面で帰ったのか、どこへ移ったのかは分からない。
+# VMのビーコンの記録(日次集計がUTCの日ごとに残す)を送信元ごとに時刻順に並べ、30分以上あいたら別の訪問として、
+# 着地した画面・1ページで帰った割合・次に開いた画面・画面ごとの離脱を出す。本体はflow-check-remote.sh(VMで動く。読むだけ)。
+# 使い方: bash flow-check.sh [開始日 [終了日]](UTCの日付 YYYY-MM-DD)。省略すると、昨日までの7日。
+set -euo pipefail
+
+SSH_KEY="C:\\Users\\Norio Fukuchi\\.ssh\\oci_clash_royale_api"
+HOST="opc@161.33.136.175"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+NOISE_FILE="$SCRIPT_DIR/../references/known_noise.md"
+
+# `date -d "2026-12-21 -6 days"`は"-6"を時差と読むことがある(check-access.shで1日が32時間になった)ので、秒で引く。
+TO="${2:-$(date -u -d "@$(( $(date -u +%s) - 86400 ))" +%Y-%m-%d)}"
+FROM="${1:-$(date -u -d "@$(( $(date -u -d "$TO" +%s) - 6 * 86400 ))" +%Y-%m-%d)}"
+
+# 除外するIP(既知のスキャナー・本人)はcheck-access.shと同じく known_noise.md から拾い、base64にして渡す。
+NOISE_IPS_B64=$(grep -oE '^\- `[0-9.]+`' "$NOISE_FILE" | grep -oE '[0-9.]+' | paste -sd '|' - | base64 -w0)
+if [ -z "$NOISE_IPS_B64" ]; then
+    NOISE_IPS_B64=$(printf '0.0.0.0' | base64 -w0)
+fi
+
+echo "訪問ごとの流れ: $FROM 〜 $TO(UTCの日付。ビーコンの記録の日ごとのファイルで区切る)"
+ssh -i "$SSH_KEY" -o ConnectTimeout=10 "$HOST" bash -s -- "$FROM" "$TO" "$NOISE_IPS_B64" < "$SCRIPT_DIR/flow-check-remote.sh"

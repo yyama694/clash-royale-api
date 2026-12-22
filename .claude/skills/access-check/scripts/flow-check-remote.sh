@@ -1,6 +1,7 @@
 #!/bin/bash
-# 読むだけの集計(PV向上の提案の裏付け)。VMのビーコンの記録を送信元ごとに時刻順に並べ、
-# 30分以上あいたら別の訪問として、着地した画面・ページ数・次に移った画面を数える。
+# 訪問ごとの流れの集計の本体(VMで動く。読むだけ)。手元からは flow-check.sh で呼ぶ(週1回。2026-12-22から。PV向上72b)。
+# VMのビーコンの記録を送信元ごとに時刻順に並べ、30分以上あいたら別の訪問として、着地した画面・ページ数・次に移った画面を数える。
+# 後半は同じ期間のアクセスログから、AIの回答のリンクから来たページと、「これは自分」・お気に入りの操作を数える。
 # 一時ファイルは終わったら消す。引数: 開始日・終了日(UTCの日付)・除外するIPのbase64。
 set -euo pipefail
 export LC_ALL=C TZ=UTC
@@ -26,6 +27,11 @@ done > "$W/b.log"
 echo "対象のビーコンの記録: $FROM 〜 $TO (UTC) / $(wc -l < "$W/b.log")行"
 
 awk '{print $1}' "$W/b.log" | sort -u > "$W/ips.txt"
+# 回線の事業者の表は check-access.sh が7日ごとに取り直している。無ければ事業者での除外をせずに続ける。
+if [ ! -s "$ASN_DB" ]; then
+    echo "(回線の事業者の表 $ASN_DB が無いので、ホスティングの回線を除いていない。先に check-access.sh を流すとできる)"
+    : > "$ASN_DB.empty"; ASN_DB="$ASN_DB.empty"
+fi
 awk -F'\t' '
 function num(ip,   o) { if (split(ip, o, ".") != 4) return -1; return ((o[1] * 256 + o[2]) * 256 + o[3]) * 256 + o[4] }
 FNR == NR { if ($3 == 0) next; n++; lo[n] = num($1); hi[n] = num($2); as[n] = $3; desc[n] = $5; next }
@@ -161,6 +167,11 @@ END {
         printf "%6d\t%s\t%d\t%5.1f%%\t%s\n", vw[k], k, ex[k], ex[k] * 100 / vw[k], med | "sort -rn";
     }
     close("sort -rn");
+    # PV向上74・75の予想(TODO.md)と比べる数字。74は対戦相手の印で、プレイヤーからプレイヤーへ移る割合が上がるはず。
+    # 75は「これは自分」で再訪が増えるはず。どちらも12/22のデプロイの前は、11/24〜12/21で29%・23%。
+    printf "\n-- 効果を見る数字 --\n";
+    printf "  プレイヤー情報画面の表示 %d のうち、次に別のプレイヤーを開いた %d(%.1f%%。PV向上74)\n", vw["プレイヤー"], tr["プレイヤー → プレイヤー"], vw["プレイヤー"] ? tr["プレイヤー → プレイヤー"] * 100 / vw["プレイヤー"] : 0;
+    printf "  訪問 %d のうち、再訪の印のある訪問 %d(%.1f%%。PV向上75)\n", S, sg["再訪の印あり"], sg["再訪の印あり"] * 100 / S;
     printf "\n-- プレイヤー情報画面を含む訪問: %d (うち名前検索を使った %d) / プレイヤー情報の表示 %d / 訪問ごとの別のプレイヤーの数の合計 %d --\n", PS, PSs, PSv, PSd;
     for (k in pdist) printf "  %-8s %5d訪問\n", k, pdist[k];
     print "\n-- 着地のURLのlang --";
@@ -174,32 +185,79 @@ END {
 }' "$W/ev.tsv"
 
 echo
-echo "== AIの回答のリンクから来たページ(直近8日のアクセスログ。GETの画面だけ) =="
-mapfile -t LF < <(sudo find /var/log/httpd -maxdepth 1 -name 'access_log*' -newermt "-8 days" | sort)
-[ "${#LF[@]}" -gt 0 ] && sudo ls -la "${LF[@]}" | awk '{print $5, $9}'
+echo "== AIの回答のリンクから来たページ($FROM 〜 $TO のアクセスログ。GETの画面だけ) =="
+# 期間より後に書かれたログのファイルを読み、行の日付(UTC)で期間に絞る。「これは自分」・お気に入りの操作もここから数える。
+mapfile -t LF < <(sudo find /var/log/httpd -maxdepth 1 -name 'access_log*' -newermt "$FROM" | sort)
 AIRE='"https?://([a-z0-9-]+\.)*(chatgpt\.com|perplexity\.ai|gemini\.google\.com|copilot\.microsoft\.com|claude\.ai)[^"]*"|utm_source=chatgpt'
-for f in "${LF[@]}"; do
-    case "$f" in
-        *.gz) sudo zcat "$f" | grep -a -E "$AIRE" || true ;;
-        *)    sudo grep -a -E "$AIRE" "$f" || true ;;
-    esac
-done | awk -F'"' '{
+for f in "${LF[@]}"; do sudo zcat -f "$f" | grep -a -E "$AIRE|\"POST /(me|favorites)/" || true; done \
+    | awk -v from="$FROM" -v to="$TO" '
+    BEGIN { split("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", m, " "); for (i = 1; i <= 12; i++) mon[m[i]] = sprintf("%02d", i) }
+    match($0, /\[([0-9]{2})\/([A-Za-z]{3})\/([0-9]{4}):/, d) { k = d[3] "-" mon[d[2]] "-" d[1]; if (k >= from && k <= to) print }' > "$W/acc.log"
+# 着地だけを数える。サイト内の移動(Refererが自分のページ。着地のURLのutm_sourceがRefererに残る)・マニフェストなどの取得・ボットは除く。
+# PCは確かめのページの後に同じURLを読み直すので、件数ではなく、日本時間の日ごとの送信元(延べ)で数える。
+grep -a -E "$AIRE" "$W/acc.log" | awk -F'"' -v bot="$BOT_REGEX" '
+BEGIN { lbot = tolower(bot) }
+{
     split($1, a, " "); split($2, r, " ");
-    if (r[1] != "GET" || r[2] ~ /^\/(css|js|images|favicon|beacon|human-check)/) next;
-    ref = $4; sub(/^https?:\/\//, "", ref); sub(/\/.*/, "", ref); if (r[2] ~ /utm_source=chatgpt/ && ref !~ /chatgpt/) ref = ref "(utm=chatgpt)";
+    if (r[1] != "GET" || r[2] ~ /^\/(css|js|images|favicon|beacon|human-check|manifest|apple-touch)/) next;
+    if (tolower($6) ~ lbot) next;
+    ref = $4;
+    if (ref ~ /^https?:\/\/(princess-tower|clashroyale-api)\.duckdns\.org/) next;
+    if (ref ~ /chatgpt\.com/ || r[2] ~ /utm_source=chatgpt/) k = "ChatGPT";
+    else if (ref ~ /perplexity\.ai/) k = "Perplexity"; else if (ref ~ /gemini\.google/) k = "Gemini";
+    else if (ref ~ /copilot\.microsoft/) k = "Copilot"; else if (ref ~ /claude\.ai/) k = "Claude"; else next;
     t = a[4]; sub(/^\[/, "", t);
     path = r[2]; sub(/[?&]utm_source=[^&]*/, "", path);
-    printf "%s\t%s\t%s\t%s\t%s\n", substr(t, 1, 17), a[1], path, ref, ($6 ~ /iPhone|iPad|Android/) ? "スマホ" : "PC";
+    printf "%s\t%s\t%s\t%s\t%s\n", substr(t, 1, 17), a[1], path, k, ($6 ~ /iPhone|iPad|Android/) ? "スマホ" : "PC";
 }' > "$W/ai.tsv"
 cut -f2 "$W/ai.tsv" | sort -u > "$W/aiips.txt"
 awk -F'\t' '
 function num(ip,   o) { if (split(ip, o, ".") != 4) return -1; return ((o[1] * 256 + o[2]) * 256 + o[3]) * 256 + o[4] }
 FNR == NR { if ($3 == 0) next; n++; lo[n] = num($1); hi[n] = num($2); as[n] = $3; desc[n] = $5; next }
 { x = num($1); r = "-"; if (x >= 0) { a = 1; b = n; while (a <= b) { m = int((a + b) / 2); if (lo[m] <= x) { if (x <= hi[m]) { r = "AS" as[m] " " desc[m]; break } a = m + 1 } else b = m - 1 } } printf "%s\t%s\n", $1, r }' "$ASN_DB" "$W/aiips.txt" > "$W/aiasn.txt"
-echo "件数: $(wc -l < "$W/ai.tsv") / IP: $(wc -l < "$W/aiips.txt")"
-echo "-- AIの種類別(IP数) --"
-cut -f2,4 "$W/ai.tsv" | sed -E 's/\(utm=chatgpt\)//' | sort -u | cut -f2 | sort | uniq -c | sort -rn
-echo "-- 着地の画面の種類別(件数) --"
-cut -f3 "$W/ai.tsv" | sed -E 's#^/player/[^/?]+/battles/[^?]+#/player/{tag}/battles/{t}#; s#^/player/[^/?]+#/player/{tag}#; s#^/clan/[^/?]+#/clan/{tag}#; s#^/card/[^/?]+#/card/{id}#; s#\?.*##' | sort | uniq -c | sort -rn | head -20
-echo "-- 明細(IPは/16まで。事業者・ホスティングなら*) --"
-awk -F'\t' 'FILENAME == ARGV[1] { asn[$1] = $2; next } { split($2, o, "."); h = (tolower(asn[$2]) ~ /amazon|google|microsoft|azure|ovh|hetzner|digitalocean|linode|vultr|m247|datacamp|alibaba|tencent|oracle|hosting|server|vps|data ?cent/) ? "*" : " "; printf "%s %s %s.%s.x.x\t%s\t%s\t%s\t[%s]\n", h, $1, o[1], o[2], $3, $4, $5, asn[$2] }' "$W/aiasn.txt" "$W/ai.tsv" | head -80
+{ grep -iP "\t.*($HOSTING_ASN_REGEX)" "$W/aiasn.txt" | cut -f1 || true; } > "$W/aihost.txt"
+# 日別の記録(daily.csvのai)はビーコンまで届いた人だけを数えるので、ここの数より少し少ない。
+awk -F'\t' '
+BEGIN { split("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", m, " "); for (i = 1; i <= 12; i++) mon[m[i]] = i }
+FILENAME == ARGV[1] { host[$1]; next }
+FILENAME == ARGV[2] { asn[$1] = $2; next }
+{
+    split($1, tt, /[\/:]/); d = strftime("%m/%d", mktime(tt[3] " " mon[tt[2]] " " tt[1] " " tt[4] " " tt[5] " 0", 1) + 9 * 3600, 1);
+    if ($2 in host) { hd[d, $2]; next }
+    if (!((d, $2) in v)) { v[d, $2]; days[d]++; tot++; kind[$4]++; dev[$5]++ }
+    lp = $3; sub(/\?.*/, "", lp); gsub(/^\/player\/[^\/]+\/battles\/.*/, "/player/{tag}/battles/…", lp); sub(/^\/player\/[^\/]+$/, "/player/{tag}", lp);
+    sub(/^\/clan\/[^\/]+$/, "/clan/{tag}", lp); sub(/^\/card\/[^\/]+$/, "/card/{id}", lp);
+    if (!(($2, $3) in seen)) { seen[$2, $3]; land[lp]++; if (shown++ < 40) { split($2, o, "."); det = det sprintf("  %s %s.%s.x.x %s %s %s [%s]\n", $1, o[1], o[2], $4, $5, $3, asn[$2]) } }
+}
+END {
+    nh = 0; for (x in hd) nh++;
+    printf "AIの回答のリンクから来た送信元(日本時間の日ごとの延べ): %d(ホスティングの回線を除く。除いた分 %d)\n", tot, nh;
+    printf "  日ごと:"; n = asorti(days, ds); for (i = 1; i <= n; i++) printf " %s=%d", ds[i], days[ds[i]]; print "";
+    printf "  AIの種類:"; for (k in kind) printf " %s=%d", k, kind[k]; print "";
+    printf "  端末:"; for (k in dev) printf " %s=%d", k, dev[k]; print "";
+    print "-- 着地の画面の種類別(送信元とURLの組) --";
+    for (k in land) printf "%6d\t%s\n", land[k], k | "sort -rn"; close("sort -rn");
+    printf "-- 明細(時刻はUTC。IPは/16まで。先頭の%d件) --\n", (shown < 40 ? shown : 40);
+    printf "%s", det;
+}' "$W/aihost.txt" "$W/aiasn.txt" "$W/ai.tsv"
+
+echo
+echo "== 「これは自分」・お気に入りの操作($FROM 〜 $TO のアクセスログ。POST。ボットのUAを除く。件数 / IP数。PV向上75) =="
+# /me/{タグ} は「これは自分」の登録、/me/{タグ}/remove は外す、/favorites/… はお気に入りの追加・外す。12/22のデプロイの前は「これは自分」の操作が1日約1.3件。
+grep -a -E '"POST /(me|favorites)/' "$W/acc.log" | awk -F'"' -v bot="$BOT_REGEX" -v days="$(( ( $(date -u -d "$TO" +%s) - $(date -u -d "$FROM" +%s) ) / 86400 + 1 ))" '
+BEGIN { lbot = tolower(bot) }
+{
+    if (tolower($6) ~ lbot) next;
+    split($2, r, " "); k = r[2]; sub(/\?.*/, "", k); split($1, a, " "); split($3, sb, " ");
+    # 成功は、画面からのfetchなら200、JSが動かないときのフォーム送信なら303(本人のページへ移す)。
+    ok = (sb[1] == "200" || sb[1] == "303");
+    if (k ~ /^\/me\/[^\/]+\/remove$/) { k = "これは自分を外す"; if (ok) rm++ }
+    else if (k ~ /^\/me\//) { k = "これは自分の登録"; if (ok) set++ }
+    else { split(k, s, "/"); k = "お気に入り(/favorites/" s[3] "/…)" }
+    k = k " " sb[1]; n[k]++; tot++; if (!((k, a[1]) in u)) { u[k, a[1]]; ip[k]++ }
+}
+END {
+    if (!tot) { print "  (なし)"; exit }
+    for (k in n) printf "  %s\t%d件 / %d IP\n", k, n[k], ip[k] | "sort"; close("sort");
+    printf "  「これは自分」の操作(成功。登録と外すの合計): %d件、1日あたり %.1f件(%d日)。うち登録 %d件\n", set + rm, (set + rm) / days, days, set;
+}'
