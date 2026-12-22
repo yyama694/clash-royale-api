@@ -7,6 +7,12 @@
 # 持っていないカード(出たばかりの新カード)はゲームにレベル11の値しか出ないので、レベル16の値を倍率から計算する
 @asof	2026-10-25
 @asof	2026-12-21	Barbarian King	11
+@asof	2026-12-21	Minion Giant	16
+@asof	2026-12-21	Earthquake	16
+@asof	2026-12-21	Heal Spirit	16
+@asof	2026-12-21	Battle Healer	16
+@asof	2026-12-21	Poison	16
+@asof	2026-12-21	Tornado	16
 @asof	2026-12-21	Ice Wizard	16
 @asof	2026-12-21	Valkyrie	16
 @asof	2026-12-21	Battle Ram	16
@@ -63,7 +69,7 @@ Electro Wizard	normal	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_AIR_AN
 Electro Wizard	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_4}	{t:stat.TID_SPEED_4}	
 Electro Wizard	normal	stat.TID_SPELL_ATTRIBUTE_RANGE	5	5	
 Minion Giant	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE	245	153	
-Minion Giant	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE_PER_SECOND	144	90	
+Minion Giant	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE_PER_SECOND	143	89	
 Minion Giant	normal	stat.TID_SPELL_ATTRIBUTE_HEALTH	2903	1817	
 Minion Giant	normal	stat.TID_SPELL_ATTRIBUTE_HIT_SPEED	{s:1.7}	{s:1.7}	
 Minion Giant	normal	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_BUILDINGS}	{t:stat.TID_TARGETS_BUILDINGS}	
@@ -292,9 +298,9 @@ Zappies	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_3}	{t:stat.TID_S
 Zappies	normal	stat.TID_SPELL_ATTRIBUTE_RANGE	4.5	4.5	
 Zappies	normal	stat.TID_SPELL_ATTRIBUTE_COUNT	3	3	
 Earthquake	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE_PER_SECOND	130	81	
-Earthquake	normal	stat.TID_SPELL_ATTRIBUTE_TOWER_DPS	78	49	
+Earthquake	normal	stat.TID_SPELL_ATTRIBUTE_TOWER_DPS	77	48	
 Earthquake	normal	=敵をスローダウン	-50%	-50%	ja
-Earthquake	normal	stat.TID_SPELL_ATTRIBUTE_BUILDING_DPS	455		
+Earthquake	normal	stat.TID_SPELL_ATTRIBUTE_BUILDING_DPS	458		
 Earthquake	normal	stat.TID_SPELL_ATTRIBUTE_DURATION	{s:3}	{s:3}	
 Earthquake	normal	stat.TID_SPELL_ATTRIBUTE_RADIUS	3.5	3.5	
 Skeleton Barrel	evolution	stat.TID_SPELL_ATTRIBUTE_HEALTH	1063	665	
@@ -458,7 +464,7 @@ Elite Barbarians	normal	stat.TID_SPELL_ATTRIBUTE_COUNT	2	2
 Heal Spirit	normal	stat.TID_SPELL_ATTRIBUTE_AREA_DAMAGE	175	110	
 Heal Spirit	normal	stat.TID_SPELL_ATTRIBUTE_HEALTH	343	215	
 Heal Spirit	normal	stat.TID_SPELL_ATTRIBUTE_DURATION	{s:1}	{s:1}	
-Heal Spirit	normal	=回復量	640		ja
+Heal Spirit	normal	=回復量	636		ja
 Heal Spirit	normal	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_AIR_AND_GROUND}	{t:stat.TID_TARGETS_AIR_AND_GROUND}	
 Heal Spirit	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_5}	{t:stat.TID_SPEED_5}	
 Heal Spirit	normal	stat.TID_SPELL_ATTRIBUTE_RANGE	2.5	2.5	
@@ -536,7 +542,7 @@ Battle Healer	normal	stat.TID_SPELL_ATTRIBUTE_TARGET	{t:stat.TID_TARGETS_GROUND}
 Battle Healer	normal	stat.TID_SPELL_ATTRIBUTE_SPEED	{t:stat.TID_SPEED_3}	{t:stat.TID_SPEED_3}	
 Battle Healer	normal	stat.TID_SPELL_ATTRIBUTE_RANGE	{t:stat.TID_MELEE_LONG}	{t:stat.TID_MELEE_LONG}	
 Battle Healer	normal	stat.TID_SPELL_ATTRIBUTE_HEAL_PER_ATTACK	160		
-Battle Healer	normal	stat.TID_SPELL_ATTRIBUTE_SPAWN_HEAL	320		
+Battle Healer	normal	stat.TID_SPELL_ATTRIBUTE_SPAWN_HEAL	324		
 Furnace	evolution	stat.TID_SPELL_ATTRIBUTE_QUICK_SPAWN_SPEED	{s:2.4}	{s:2.4}	
 Furnace	normal	stat.TID_SPELL_ATTRIBUTE_HEALTH	1161	727	
 Furnace	normal	stat.TID_SPELL_ATTRIBUTE_RANGED_DAMAGE	286	179	
@@ -616,7 +622,7 @@ Vines	normal	stat.TID_SPELL_ATTRIBUTE_COUNT	3	3
 Vines	normal	stat.TID_SPELL_ATTRIBUTE_DURATION	{s:2}	{s:2}	
 Vines	normal	stat.TID_SPELL_ATTRIBUTE_RADIUS	2.5	2.5	
 Poison	normal	stat.TID_SPELL_ATTRIBUTE_DAMAGE_PER_SECOND	147	92	
-Poison	normal	stat.TID_SPELL_ATTRIBUTE_TOWER_DPS	33	21	
+Poison	normal	stat.TID_SPELL_ATTRIBUTE_TOWER_DPS	32	20	
 Poison	normal	=敵をスローダウン	-15%	-15%	ja
 Poison	normal	stat.TID_SPELL_ATTRIBUTE_DURATION	{s:8}	{s:8}	
 Poison	normal	stat.TID_SPELL_ATTRIBUTE_RADIUS	3.5	3.5	
@@ -804,7 +810,7 @@ Rage	normal	stat.TID_SPELL_ATTRIBUTE_DURATION	{s:4.5}	{s:4.5}
 Rage	normal	stat.TID_SPELL_ATTRIBUTE_BOOST	+30%	+30%	
 Rage	normal	stat.TID_SPELL_ATTRIBUTE_RADIUS	3	3	
 Tornado	normal	stat.TID_SPELL_ATTRIBUTE_AREA_DAMAGE	134	84	
-Tornado	normal	stat.TID_SPELL_ATTRIBUTE_TOWER_DAMAGE	40	25	
+Tornado	normal	stat.TID_SPELL_ATTRIBUTE_TOWER_DAMAGE	36	23	
 Tornado	normal	stat.TID_SPELL_ATTRIBUTE_DURATION	{s:1}	{s:1}	
 Tornado	normal	stat.TID_SPELL_ATTRIBUTE_RADIUS	5.5	5.5	
 Clone	normal	stat.TID_CLONED_COMMON_LEVEL	16	11	
