@@ -212,7 +212,7 @@ Mazo actual, historial de batallas y rachas. Web de fans, no oficial.
 - `進捗ログ.md`には書かない(Xの作業は`X運用記録.md`だけに書く。2026-10-01に決定)。表は1件1行にし、経緯の長い説明は書かない
 - 効果は後日`access-check`スキルで`?from=xreply`の件数を見て確認する。X経由のクリックには`Referer: https://t.co/`も付くので併せて見るとよい
 - **送った翌日に、表の「返信の表示」「いいね/返信」「来た人」を埋める**(2026-10-14に決め、10/18に列を足した。`TODO.md`の「ページビュー向上」47)。来た人は少なく比べにくいが、返信の表示は全件に数字が出て翌日には分かるので、当たり外れの物差しにする(来る人は返信の表示の2〜15%)
-  - 返信の表示・いいね/返信: `https://x.com/search?q=from%3Aprincess_tower8%20filter%3Areplies%20since%3A<日付>&f=live`を自分のタブで開き、`javascript_tool`で`article[data-testid="tweet"]`ごとに日時(`time`)・宛先(本文の「Replying to @…」)・表示(`a[href$="/analytics"]`の`aria-label`)・いいねと返信(`[data-testid="like"]`・`[data-testid="reply"]`の`aria-label`の先頭の数字)を抜き出す。**1回の実行でスクロールするのは15回程度までにする**(40回のループは45秒の制限で打ち切られた。`window`に貯めて、何回かに分けて実行する)
+  - 返信の表示・いいね/返信: `https://x.com/search?q=from%3Aprincess_tower8%20filter%3Areplies%20since%3A<日付>&f=live`を自分のタブで開き、`javascript_tool`で`article[data-testid="tweet"]`ごとに日時(`time`)・宛先(本文の「Replying to @…」)・表示(`a[href$="/analytics"]`の`aria-label`)・いいねと返信(`[data-testid="like"]`・`[data-testid="reply"]`の`aria-label`の先頭の数字)を抜き出す。**1回の実行でスクロールするのは15回程度までにする**(40回のループは45秒の制限で打ち切られた。`window`に貯めて、何回かに分けて実行する) **12/23から、この一覧に表示回数が出なくなった**(`/analytics`のリンクが無い)。表示は返信の個別ページ(`/status/<ID>`)の「〇〇 Views」で、1件ずつ間を空けて読む
   - 来た人: `?from=xreply`付きでそのリンク(デッキ画面のリンクも含む)を開いたあと、120秒以内に同じIPからビーコンがある、データセンター・本人以外の人を数える(`?from=xreply`の件数そのものは、Xのリンク確認などの機械がほとんど)。VMで`sudo sh -c "zcat -f /var/log/httpd/*access_log*"`から`GET …from=xreply`と`POST /beacon`の行を抜き出して突き合わせる。ログは約5週間で消えるので、週に1回はまとめて埋める
   - 効いた理由(相手が反応したか、募集を見た人が開いたか)を切り分けるため、いいね・返信があったら誰からかもメモする
 
