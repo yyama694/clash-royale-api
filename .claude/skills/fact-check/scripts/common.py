@@ -52,7 +52,12 @@ def api(path):
 def site(path):
     req = urllib.request.Request(SITE + path, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=60) as r:
-        return r.read().decode("utf-8")
+        return plain_links(r.read().decode("utf-8"))
+
+
+def plain_links(page):
+    """?lang=en で開いた画面はカードなどへのリンクにも言語が付く(LanguageLinkFilter。11/28から)。照合ではリンク先だけを読むので外す。"""
+    return re.sub(r'(href="/[^"?]*)\?lang=\w+"', r'\1"', page)
 
 
 def enc(tag):
