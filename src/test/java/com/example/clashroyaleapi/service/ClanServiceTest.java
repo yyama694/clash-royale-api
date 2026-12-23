@@ -48,7 +48,7 @@ class ClanServiceTest {
         ClanResponse clan = clan("#2XYZ456", "Royals");
         when(apiClient.getClan("2XYZ456")).thenReturn(clan);
 
-        ClanSearchResult result = clanService.search("2XYZ456");
+        ClanSearchResult result = clanService.search("2XYZ456", 1);
 
         ClanSearchResult.Found found = assertInstanceOf(ClanSearchResult.Found.class, result);
         assertEquals("Royals", found.clan().name());
@@ -59,9 +59,9 @@ class ClanServiceTest {
         ClanResponse clan = clan("#2XYZ456", "Royals");
         when(apiClient.getClan("#2XYZ456")).thenReturn(clan);
 
-        assertInstanceOf(ClanSearchResult.Found.class, clanService.search("＃２ＸＹＺ４５６"));
+        assertInstanceOf(ClanSearchResult.Found.class, clanService.search("＃２ＸＹＺ４５６", 1));
         assertInstanceOf(ClanSearchResult.Found.class,
-                clanService.search("https://link.clashroyale.com/invite/clan/ja?tag=2XYZ456&token=abc&platform=iOS"));
+                clanService.search("https://link.clashroyale.com/invite/clan/ja?tag=2XYZ456&token=abc&platform=iOS", 1));
         verify(apiClient, never()).searchClansByName(anyString());
     }
 
@@ -70,7 +70,7 @@ class ClanServiceTest {
         when(apiClient.getClan(anyString())).thenThrow(new ResourceNotFoundException("not found", null));
         when(apiClient.searchClansByName(anyString())).thenReturn(List.of(summary("#A", "ABCDEF", 100, 10)));
 
-        ClanSearchResult result = clanService.search("ABCDEF");
+        ClanSearchResult result = clanService.search("ABCDEF", 1);
 
         assertInstanceOf(ClanSearchResult.Candidates.class, result);
     }
@@ -79,7 +79,7 @@ class ClanServiceTest {
     void 日本語のクラン名ではタグ検索を試みずに名前検索へ直行する() {
         when(apiClient.searchClansByName(anyString())).thenReturn(List.of(summary("#A", "償い", 100, 10)));
 
-        clanService.search("償い");
+        clanService.search("償い", 1);
 
         verify(apiClient, never()).getClan(anyString());
     }
@@ -89,7 +89,7 @@ class ClanServiceTest {
         // 公式APIはnameが3文字未満だと400になるため、部分一致検索の性質を利用して埋める。
         when(apiClient.searchClansByName(anyString())).thenReturn(List.of(summary("#A", "償い", 100, 10)));
 
-        clanService.search("償い");
+        clanService.search("償い", 1);
 
         ArgumentCaptor<String> sent = ArgumentCaptor.forClass(String.class);
         verify(apiClient).searchClansByName(sent.capture());
@@ -101,7 +101,7 @@ class ClanServiceTest {
         // "A" + 絵文字 は2文字だが String#length() では3になる。length()基準だと補完されず400になってしまう。
         when(apiClient.searchClansByName(anyString())).thenReturn(List.of(summary("#A", "A🔥", 100, 10)));
 
-        clanService.search("A🔥");
+        clanService.search("A🔥", 1);
 
         ArgumentCaptor<String> sent = ArgumentCaptor.forClass(String.class);
         verify(apiClient).searchClansByName(sent.capture());
@@ -116,7 +116,7 @@ class ClanServiceTest {
         }
         when(apiClient.searchClansByName(anyString())).thenReturn(many);
 
-        ClanSearchResult result = clanService.search("clan");
+        ClanSearchResult result = clanService.search("clan", 1);
 
         ClanSearchResult.Candidates candidates = assertInstanceOf(ClanSearchResult.Candidates.class, result);
         assertEquals(20, candidates.clans().size());
@@ -125,10 +125,51 @@ class ClanServiceTest {
     }
 
     @Test
+    void 名前が同じクランを先に_次に打った文字がそのまま入ったクランを_それぞれクランスコア順で返す() {
+        when(apiClient.searchClansByName("MEXICO SIGESA")).thenReturn(List.of(
+                summary("#OTHER", "NOVA MEXICO", 139964, 50),
+                summary("#LONGER", "MEXICO SIGESA II", 90000, 30),
+                summary("#WEAK", "MEXICO SIGESA", 40000, 10),
+                summary("#STRONG", "MEXICO SIGESA", 50000, 20)));
+
+        assertEquals(List.of("#STRONG", "#WEAK", "#LONGER", "#OTHER"), tagsOf(clanService.search("MEXICO SIGESA", 1)));
+    }
+
+    @Test
+    void 名前が同じかどうかは大文字小文字や装飾タグや全角半角の違いを区別しない() {
+        when(apiClient.searchClansByName(anyString())).thenReturn(List.of(
+                summary("#OTHER", "Royal Rats", 139964, 50), summary("#SAME", "<c2>Ｔhe  RATS", 100, 10)));
+
+        assertEquals(List.of("#SAME", "#OTHER"), tagsOf(clanService.search("the rats", 1)));
+    }
+
+    @Test
+    void 二十件より下はページ送りで返し範囲外のページは端のページにする() {
+        List<ClanSearchResponse.ClanSummary> many = new java.util.ArrayList<>();
+        for (int i = 0; i < 30; i++) {
+            many.add(summary("#C" + i, "clan" + i, i, 10));
+        }
+        when(apiClient.searchClansByName(anyString())).thenReturn(many);
+
+        ClanSearchResult.Candidates second = assertInstanceOf(ClanSearchResult.Candidates.class,
+                clanService.search("clan", 2));
+        assertEquals(20, second.offset());
+        assertEquals(10, second.clans().size());
+        assertEquals(9, second.clans().get(0).clanScore());
+        assertEquals(second, clanService.search("clan", 99));
+        assertEquals(clanService.search("clan", 1), clanService.search("clan", -5));
+    }
+
+    private static List<String> tagsOf(ClanSearchResult result) {
+        return assertInstanceOf(ClanSearchResult.Candidates.class, result).clans().stream()
+                .map(ClanSearchResponse.ClanSummary::tag).toList();
+    }
+
+    @Test
     void どちらでも一致しなければNotFoundを返す() {
         when(apiClient.searchClansByName(anyString())).thenReturn(List.of());
 
-        assertInstanceOf(ClanSearchResult.NotFound.class, clanService.search("存在しないクラン"));
+        assertInstanceOf(ClanSearchResult.NotFound.class, clanService.search("存在しないクラン", 1));
     }
 
     @Test

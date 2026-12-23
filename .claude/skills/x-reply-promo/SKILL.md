@@ -116,7 +116,7 @@ grep -oE 'href="/player/[0-9A-Z]{3,15}"|<bdi>[^<]+</bdi>' r.html
 **空振りしたらクラン経由で特定する**(この手順が最も確実)。プレイヤーカードのスクリーンショットにはたいていクラン名が写っている。
 
 ```bash
-# 1) クラン名で検索してタグを得る(部分一致で大量に出るときは短いキーワードで絞る)
+# 1) クラン名で検索してタグを得る(名前が同じクランから先に並ぶ。20件より下は &page=2 から)
 q=$(python -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "<クラン名>")
 curl -s "https://princess-tower.duckdns.org/clan/search?q=$q&lang=ja" -o c.html
 grep -oE '<bdi>[^<]+</bdi>|/clan/[0-9A-Z]{3,15}' c.html

@@ -46,17 +46,24 @@ public class ClanController {
 
     /** クランタグ・クラン名のどちらでも受け取る検索の受け口。 */
     @GetMapping("/search")
-    public String search(@RequestParam(required = false) String q, Model model) {
+    public String search(@RequestParam(required = false) String q,
+            @RequestParam(required = false, defaultValue = "1") int page, Model model) {
         if (q == null || q.isBlank()) {
             return "redirect:/";
         }
-        return switch (clanService.search(q)) {
+        return switch (clanService.search(q, page)) {
             case ClanSearchResult.Found found -> "redirect:/clan/"
                     + UriUtils.encodePathSegment(Tags.toPathSegment(found.clan().tag()), StandardCharsets.UTF_8);
             case ClanSearchResult.Candidates candidates -> {
+                int shownTo = candidates.offset() + candidates.clans().size();
+                int currentPage = candidates.offset() / ClanService.SEARCH_PAGE_SIZE + 1;
                 model.addAttribute("query", q);
                 model.addAttribute("candidates", viewMapper.toClanSummaries(candidates.clans()));
                 model.addAttribute("total", candidates.total());
+                model.addAttribute("from", candidates.offset() + 1);
+                model.addAttribute("to", shownTo);
+                model.addAttribute("prevPage", currentPage > 1 ? currentPage - 1 : null);
+                model.addAttribute("nextPage", shownTo < candidates.total() ? currentPage + 1 : null);
                 yield "clan-search";
             }
             case ClanSearchResult.NotFound notFound -> {

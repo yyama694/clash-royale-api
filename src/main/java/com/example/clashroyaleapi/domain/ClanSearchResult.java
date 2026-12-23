@@ -15,8 +15,13 @@ public sealed interface ClanSearchResult {
     record Found(ClanResponse clan) implements ClanSearchResult {
     }
 
-    /** クラン名の部分一致で複数の候補が見つかった。totalは絞り込み前の件数。 */
-    record Candidates(List<ClanSearchResponse.ClanSummary> clans, int total) implements ClanSearchResult {
+    /**
+     * クラン名で見つかった候補の1ページ分。
+     *
+     * @param total  候補の総数
+     * @param offset clans の先頭が候補の何件目か(0始まり)
+     */
+    record Candidates(List<ClanSearchResponse.ClanSummary> clans, int total, int offset) implements ClanSearchResult {
     }
 
     /** タグ・クラン名のどちらとしても一致しなかった。 */

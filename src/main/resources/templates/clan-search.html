@@ -16,8 +16,7 @@
         <div th:if="${candidates != null}" class="card">
             <h1 th:text="#{clanSearch.heading(${query})}"></h1>
             <div th:replace="~{fragments/layout :: clanSearchFormInline(${query})}"></div>
-            <p class="notice" th:if="${total > candidates.size()}"
-               th:text="#{clanSearch.notice(${total}, ${candidates.size()})}"></p>
+            <p class="notice" th:if="${total > 1}" th:text="#{clanSearch.notice(${total})}"></p>
             <ul class="result-list">
                 <li th:each="c : ${candidates}">
                     <div class="result-main">
@@ -31,6 +30,13 @@
                     <a class="btn btn-secondary" th:href="@{/clan/{tag}(tag=${c.pathTag()})}" th:text="#{action.view}"></a>
                 </li>
             </ul>
+            <nav class="pager" th:if="${prevPage != null or nextPage != null}">
+                <a class="btn btn-secondary" th:if="${prevPage != null}"
+                   th:href="@{/clan/search(q=${query},page=${prevPage})}" th:text="#{clanSearch.prev}"></a>
+                <span class="pager-range" th:text="#{clanSearch.range(${from}, ${to}, ${total})}"></span>
+                <a class="btn btn-secondary" th:if="${nextPage != null}"
+                   th:href="@{/clan/search(q=${query},page=${nextPage})}" th:text="#{clanSearch.next}"></a>
+            </nav>
         </div>
     </main>
     <footer th:replace="~{fragments/layout :: footer}"></footer>

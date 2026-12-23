@@ -11,6 +11,7 @@ import com.example.clashroyaleapi.domain.ClanWarParticipation;
 import com.example.clashroyaleapi.domain.MemberSortKey;
 import com.example.clashroyaleapi.domain.PlayerSighting;
 import com.example.clashroyaleapi.domain.SortDirection;
+import com.example.clashroyaleapi.store.PlayerNameIndex;
 import com.example.clashroyaleapi.store.PlayerSightingLog;
 
 import org.springframework.stereotype.Service;
@@ -22,8 +23,8 @@ import java.util.Optional;
 @Service
 public class ClanService {
 
-    // 名前検索結果は多いと100件近く返るため、見やすさのためクランスコア順で上位のみ表示する。
-    private static final int SEARCH_RESULT_LIMIT = 20;
+    // 名前検索の1ページの件数。公式APIは多いと320件ほど返すため、ページ送りにする。
+    public static final int SEARCH_PAGE_SIZE = 20;
     // 公式APIはnameが3文字未満だと400エラーになる。
     private static final int MIN_SEARCH_NAME_LENGTH = 3;
 
@@ -60,8 +61,9 @@ public class ClanService {
     /**
      * クランタグ・クラン名のどちらでも検索できるようにする。
      * タグとして成立する形式ならまずタグ検索を試み、空振りしたらクラン名の部分一致検索にフォールバックする。
+     * page はクラン名の候補のページ番号(1始まり)。範囲外なら最初か最後のページにする。
      */
-    public ClanSearchResult search(String query) {
+    public ClanSearchResult search(String query, int page) {
         if (query == null || query.isBlank()) {
             return new ClanSearchResult.NotFound("");
         }
@@ -74,7 +76,7 @@ public class ClanService {
                 return new ClanSearchResult.Found(clan.get());
             }
         }
-        return searchByName(trimmed);
+        return searchByName(trimmed, page);
     }
 
     public List<ClanResponse.Member> sortMembers(List<ClanResponse.Member> members, MemberSortKey sortKey,
@@ -107,16 +109,32 @@ public class ClanService {
         return clan;
     }
 
-    private ClanSearchResult searchByName(String name) {
+    private ClanSearchResult searchByName(String name, int page) {
         List<ClanSearchResponse.ClanSummary> results = apiClient.searchClansByName(padToMinimumLength(name));
         if (results.isEmpty()) {
             return new ClanSearchResult.NotFound(name);
         }
-        List<ClanSearchResponse.ClanSummary> top = results.stream()
-                .sorted(Comparator.comparingInt(ClanSearchResponse.ClanSummary::clanScore).reversed())
-                .limit(SEARCH_RESULT_LIMIT)
+        int lastPage = (results.size() - 1) / SEARCH_PAGE_SIZE + 1;
+        int offset = (Math.clamp(page, 1, lastPage) - 1) * SEARCH_PAGE_SIZE;
+        List<ClanSearchResponse.ClanSummary> shown = results.stream()
+                .sorted(closestNameFirst(name))
+                .skip(offset)
+                .limit(SEARCH_PAGE_SIZE)
                 .toList();
-        return new ClanSearchResult.Candidates(top, results.size());
+        return new ClanSearchResult.Candidates(shown, results.size(), offset);
+    }
+
+    /**
+     * 名前が同じクラン、打った文字がそのまま入っているクラン、残りの順。それぞれの中はクランスコアの高い順。
+     * 公式APIは空白で区切った語のどれかが入ったクランも返す(「MEXICO SIGESA」で「NOVA MEXICO」など)。スコア順だけだと、
+     * 名前を正確に打っても強い別のクランに押し出されて見つからなかった(2026-12-23、22クラン中10クラン)。
+     */
+    private static Comparator<ClanSearchResponse.ClanSummary> closestNameFirst(String name) {
+        String key = PlayerNameIndex.normalize(name);
+        return Comparator.<ClanSearchResponse.ClanSummary>comparingInt(clan -> {
+            String clanName = PlayerNameIndex.normalize(clan.name());
+            return clanName.equals(key) ? 0 : clanName.contains(key) ? 1 : 2;
+        }).thenComparing(Comparator.comparingInt(ClanSearchResponse.ClanSummary::clanScore).reversed());
     }
 
     /**
