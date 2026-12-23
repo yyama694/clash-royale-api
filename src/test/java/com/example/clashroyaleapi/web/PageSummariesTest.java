@@ -113,12 +113,12 @@ class PageSummariesTest {
 
     @Test
     void 英語は文を空白で区切り単複を合わせる() {
-        String summary = summaries.playerSummary(player(null), "Taro", null, new WinLoseStreak(false, 1, false), null,
+        String summary = summaries.playerSummary(player(null), "Taro", null, new WinLoseStreak(false, 2, false), null,
                 stats(1, 2),
                 Locale.ENGLISH);
 
         assertEquals("Clash Royale player " + FSI + "Taro" + PDI + " (#ABC123) has 9,000 trophies and 3,210 wins in total."
-                + " Currently on 1 loss in a row. Recent battles: 1 win and 2 losses.", summary);
+                + " Currently on 2 losses in a row. Recent battles: 1 win and 2 losses.", summary);
     }
 
     @Test

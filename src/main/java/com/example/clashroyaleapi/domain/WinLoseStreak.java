@@ -14,6 +14,10 @@ import java.util.Optional;
  */
 public record WinLoseStreak(boolean winning, int count, boolean atLeast) {
 
+    // 1つだけなら前の対戦に勝った(負けた)というだけなので、連勝・連敗とは呼ばない。「1連勝中」を大きく出していて、
+    // 連勝・連敗の出る人の半分がこれだった(2026-12-23、97人中50人)。
+    private static final int MIN_COUNT = 2;
+
     /** API は対戦履歴を新しい順に返す(2026-10-01に50人分で確認)。 */
     public static Optional<WinLoseStreak> from(List<BattleLogEntry> battleLog) {
         List<BattleResult> results = battleLog.stream()
@@ -29,6 +33,9 @@ public record WinLoseStreak(boolean winning, int count, boolean atLeast) {
         int count = 0;
         while (count < results.size() && results.get(count) == latest) {
             count++;
+        }
+        if (count < MIN_COUNT) {
+            return Optional.empty();
         }
         return Optional.of(new WinLoseStreak(latest == BattleResult.WIN, count, count == results.size()));
     }

@@ -14,7 +14,15 @@ class WinLoseStreakTest {
     @Test
     void 新しい方から同じ結果が続いた回数を数える() {
         assertEquals(new WinLoseStreak(true, 2, false), streakOf(win(), win(), lose(), win()));
-        assertEquals(new WinLoseStreak(false, 1, false), streakOf(lose(), win(), win()));
+        assertEquals(new WinLoseStreak(false, 2, false), streakOf(lose(), lose(), win()));
+    }
+
+    @Test
+    void 続いているのが1つだけなら連勝や連敗と呼ばない() {
+        assertTrue(WinLoseStreak.from(List.of(win(), lose(), lose())).isEmpty());
+        assertTrue(WinLoseStreak.from(List.of(lose(), win(), win())).isEmpty());
+        assertTrue(WinLoseStreak.from(List.of(win())).isEmpty());
+        assertTrue(WinLoseStreak.from(List.of(win(), battle("friendly", null, 3, 0), lose())).isEmpty());
     }
 
     @Test
@@ -41,12 +49,12 @@ class WinLoseStreakTest {
     void 取得できた対戦がすべて同じ結果なら以上の印を付ける() {
         assertEquals(new WinLoseStreak(true, 3, true), streakOf(win(), win(), win()));
         // 除いた対戦は「すべて」かどうかの判定にも入れない。
-        assertEquals(new WinLoseStreak(false, 1, true), streakOf(lose(), battle("friendly", null, 3, 0)));
+        assertEquals(new WinLoseStreak(false, 2, true), streakOf(lose(), battle("friendly", null, 3, 0), lose()));
     }
 
     @Test
     void 引き分けで途切れる() {
-        assertEquals(new WinLoseStreak(true, 1, false), streakOf(win(), draw(), win()));
+        assertEquals(new WinLoseStreak(true, 2, false), streakOf(win(), win(), draw(), win()));
         assertTrue(WinLoseStreak.from(List.of(draw(), win(), win())).isEmpty());
     }
 
@@ -60,7 +68,7 @@ class WinLoseStreakTest {
     void 片側が欠けた対戦は飛ばす() {
         BattleLogEntry broken = new BattleLogEntry("PvP", "20260101T000000.000Z", null, List.of(), List.of(), null);
 
-        assertEquals(new WinLoseStreak(false, 1, false), streakOf(broken, lose(), win()));
+        assertEquals(new WinLoseStreak(false, 2, false), streakOf(broken, lose(), lose(), win()));
     }
 
     @Test

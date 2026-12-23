@@ -74,13 +74,16 @@ def check(tag):
     expect("Three crown wins", number(g.get("Three crown wins")), p["threeCrownWins"])
     # 連勝・連敗は2026-10-01から、公式APIの currentWinLoseStreak ではなく対戦履歴から数えている(WinLoseStreak)。
     # 取得できた対戦がすべて同じ結果なら「At least N ...」と出る。
+    # 12/23から、1つだけ(前の対戦の勝ち負けだけ)なら連勝・連敗とは呼ばず、同じ枠に直近の戦績を出す。
     counted_results = [result(b) for b in counted(log)]
     s = streak(counted_results)
-    want = (s, abs(s) == len(counted_results)) if s else None
+    want = (s, abs(s) == len(counted_results)) if abs(s) >= 2 else None
     m = re.search(r"(\d+)", g.get("Streak", ""))
     shown = None if not m else (int(m.group(1)) * (1 if "win" in g["Streak"] else -1),
                                 g["Streak"].startswith("At least"))
     expect("Streak (count, at least)", shown, want)
+    expect("Recent record (when there is no streak)", {k: v for k, v in g.items() if re.match(r"Last\b.*battles?$", k)},
+           {} if want else expected_recent(counted_results))
     for key, label in (("currentPathOfLegendSeasonResult", "Rank Battle (this season)"),
                        ("bestPathOfLegendSeasonResult", "Rank Battle (best past season)")):
         r = p.get(key) or {}
@@ -140,6 +143,17 @@ def check(tag):
     for i in issues:
         print("   ", i)
     return not issues
+
+
+def expected_recent(results):
+    """連勝も連敗もしていない人の上段に出る直近の戦績。数える対戦が無ければ出ない。"""
+    total, wins, draws = len(results), results.count("W"), results.count("D")
+    if not total:
+        return {}
+    value = f"{wins}W {results.count('L')}L / Win rate {win_rate(wins, total)}%"
+    if draws:
+        value += f" ({draws} draw{'s' if draws > 1 else ''})"
+    return {"Last battle" if total == 1 else f"Last {total} battles": value}
 
 
 LEAGUES = {1: "Master I", 2: "Master II", 3: "Master III", 4: "Champion", 5: "Grand Champion",

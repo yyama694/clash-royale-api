@@ -58,6 +58,7 @@
             <div th:replace="~{fragments/layout :: shareButtons(${shareText}, '/player/' + ${playerPathTag})}"></div>
             <!--/*
               強さが一目で分かる項目(トロフィー・ランク戦の順位・連勝連敗)は大きく出し、残りは小さく並べる。
+              連勝も連敗もしていなければ、同じ枠に直近の戦績(下の戦績サマリーと同じ数字)を出す。
               絵文字は見た目の目印なので、読み上げでは項目名だけが読まれるよう aria-hidden にする。
               ランク戦の成績は、上位の順位に入ったプレイヤーにしか意味のある値が無い(それ以外は順位なし・レーティング0)。
             */-->
@@ -66,6 +67,7 @@
                 <th:block th:with="r=${player.currentPathOfLegendSeasonResult()}"><li th:if="${r != null and r.hasRank()}"><span class="label"><span aria-hidden="true">🏅</span> <span th:text="#{player.ranked.current}"></span></span><span class="value" th:text="#{player.ranked.rank(${r.rank()})}"></span><span class="sub" th:text="#{player.ranked.rating(${r.trophies()})}"></span></li></th:block>
                 <li th:if="${rankedLeague}"><span class="label"><span aria-hidden="true">🏅</span> <span th:text="#{player.ranked.current}"></span></span><span class="value" th:text="${rankedLeague.name()}"></span><span class="sub" th:if="${rankedLeague.rating() != null}" th:text="#{player.ranked.rating(${rankedLeague.rating()})}"></span></li>
                 <li th:if="${streak}"><span class="label"><span aria-hidden="true">🔥</span> <span th:text="#{player.streak}"></span></span><span class="value" th:text="${streak}"></span></li>
+                <li th:if="${streak == null and battleStats != null and battleStats.total() > 0}"><span class="label"><span aria-hidden="true">📊</span> <span th:text="#{player.recent(${battleStats.total()})}"></span></span><span class="value" th:text="#{player.recent.value(${battleStats.wins()}, ${battleStats.losses()})}"></span><span class="sub"><th:block th:text="#{stats.winRate(${battleStats.winRatePercent()})}"></th:block><th:block th:if="${battleStats.draws() > 0}" th:text="' ' + #{stats.draws(${battleStats.draws()})}"></th:block></span></li>
             </ul>
             <ul class="stat-grid stat-grid-compact">
                 <li><span class="label"><span aria-hidden="true">⭐</span> <span th:text="#{player.kingTowerLevel}"></span></span><span class="value" th:text="${kingTowerLevel} ?: '-'"></span></li>
