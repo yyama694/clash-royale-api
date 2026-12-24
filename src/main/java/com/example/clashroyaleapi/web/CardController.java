@@ -15,6 +15,7 @@ import com.example.clashroyaleapi.service.TopPlayerDeckService;
 import com.example.clashroyaleapi.web.view.BalanceUpdateView;
 import com.example.clashroyaleapi.web.view.CardCatalogGroupView;
 import com.example.clashroyaleapi.web.view.CardDetailView;
+import com.example.clashroyaleapi.web.view.CardMatchupsView;
 import com.example.clashroyaleapi.web.view.CardUsageView;
 
 import org.springframework.stereotype.Controller;
@@ -98,22 +99,24 @@ public class CardController {
         Map<Integer, CardsResponse.Card> cardsById = cardService.allById();
         Optional<CardGuide> guide = cardGuideService.guide(id, locale);
         model.addAttribute("card", card);
-        guide.ifPresent(g -> model.addAttribute("guide", g));
         // 解説のあるカードは「対策・使い方」で検索されるので、タイトルも解説に合わせる。
         model.addAttribute("pageTitle",
                 guide.map(CardGuide::title).orElseGet(() -> pageSummaries.cardTitle(card.name(), locale)));
         model.addAttribute("cardStats", viewMapper.toCardStats(stats,
                 cardStatsService.ability(card.englishName()).orElse(null), card.englishName(), locale));
         // 初回の集計が終わるまで(デプロイ直後の1時間ほど)は、使用率の欄ごと出さない。説明文もサイト共通のものになる。
-        cardUsageService.current().ifPresent(usage -> {
-            CardUsageView usageView = viewMapper.toCardUsage(usage, id, cardsById, locale);
-            model.addAttribute("usage", usageView);
-            model.addAttribute("pageDescription", pageSummaries.cardSummary(card.name(), usageView, locale));
-        });
-        topBattleService.matchups()
-                .flatMap(matchups -> viewMapper.toCardMatchups(matchups, id, topBattleService.players(), cardsById,
-                        locale))
-                .ifPresent(matchups -> model.addAttribute("matchups", matchups));
+        CardUsageView usage = cardUsageService.current()
+                .map(current -> viewMapper.toCardUsage(current, id, cardsById, locale))
+                .orElse(null);
+        if (usage != null) {
+            model.addAttribute("usage", usage);
+            model.addAttribute("pageDescription", pageSummaries.cardSummary(card.name(), usage, locale));
+        }
+        CardMatchupsView matchups = topBattleService.matchups()
+                .flatMap(all -> viewMapper.toCardMatchups(all, id, topBattleService.players(), cardsById, locale))
+                .orElse(null);
+        model.addAttribute("matchups", matchups);
+        guide.ifPresent(g -> model.addAttribute("guide", viewMapper.toCardGuide(g, usage, matchups)));
         model.addAttribute("balanceHistory", balanceHistory(card.englishName(), id, locale));
         // 全員分はデッキ画面(カードで絞り込み)にあるので、ここでは順位の高い数人だけを出してそこへつなぐ。
         topPlayerDeckService.page(List.of(id), 1, TOP_DECKS_ON_CARD_PAGE).ifPresent(page -> {

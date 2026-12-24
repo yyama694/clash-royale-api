@@ -1,7 +1,7 @@
 # Bowler. Written 2026-12-19 from cards/stats.tsv (level 16; speed and P.E.K.K.A updated for the December 8 balance change) and that day's production data (top 1,000 players).
 title: Bowler counters, tips and usage rate in Clash Royale
 heading: About the Bowler
-note: Written on December 19, 2026. Hitpoints and other stats come from the in-game card info (level 16); how the card is used and its matchups come from this site's data on ranked battles of the top 1,000 players.
+note: Written on December 19, 2026. Hitpoints and other stats come from the in-game card info (level 16); how the card is used and its matchups come from this site's data on ranked battles of the top 1,000 players. The cards it is paired with, their percentages and the cards it is weak against are updated automatically from daily data.
 
 ## What it does
 The Bowler is a 5-Elixir troop that attacks ground troops and buildings. It has 3,325 hitpoints at level 16 and rolls a big boulder every 2.5 seconds, dealing 462 damage to everything it hits.
@@ -9,10 +9,11 @@ Its range is 4, but the boulder rolls up to 7 tiles, so it also hits troops line
 
 ## How to use it
 It is tanky and deals area damage, so it can stop groups of ground troops and pushes, then carry on into a counterattack.
-Among the top 1,000 players it is often paired with Tornado, Baby Dragon, Arrows, Barbarian Barrel and Electro Giant. Decks of top players include a version with Electro Giant, Hunter, Goblin Hut and Lightning. Pulling enemy troops together with Tornado makes it easier to hit them all with one boulder.
+Among the top 1,000 players it is often paired with {partner1} ({partnerRate1}%), {partner2} ({partnerRate2}%) and {partner3} ({partnerRate3}%).
+Decks of top players include a version with Electro Giant, Hunter, Goblin Hut and Lightning. Pulling enemy troops together with Tornado makes it easier to hit them all with one boulder.
 
 ## How to counter it
 - Attack from the air: it only hits ground, so it cannot fight back against flying troops such as Minions.
 - Hit it hard: at the same level, Mini P.E.K.K.A and P.E.K.K.A need 3 hits and Valkyrie 8.
 - No single spell kills it: even Rocket leaves 953.
-- In battles between top players, decks with the Bowler win less often against decks with Sparky, Goblin Barrel, Giant, Fisherman or Minions (see "weak against" below).
+- In battles between top players, decks with the Bowler win less often against decks with {weak1}, {weak2} or {weak3} (see "weak against" below).

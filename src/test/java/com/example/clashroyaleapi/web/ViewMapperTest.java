@@ -12,6 +12,7 @@ import com.example.clashroyaleapi.domain.BattleResult;
 import com.example.clashroyaleapi.domain.CardAbility;
 import com.example.clashroyaleapi.domain.CardCollection;
 import com.example.clashroyaleapi.domain.CardForm;
+import com.example.clashroyaleapi.domain.CardGuide;
 import com.example.clashroyaleapi.domain.CardStats;
 import com.example.clashroyaleapi.domain.CardUsage;
 import com.example.clashroyaleapi.domain.ClanWarParticipation;
@@ -35,8 +36,10 @@ import com.example.clashroyaleapi.web.view.CardCatalogItemView;
 import com.example.clashroyaleapi.web.view.ClanWarView;
 import com.example.clashroyaleapi.web.view.CardCollectionView;
 import com.example.clashroyaleapi.web.view.CardDetailView;
+import com.example.clashroyaleapi.web.view.CardMatchupsView;
 import com.example.clashroyaleapi.web.view.CardOptionView;
 import com.example.clashroyaleapi.web.view.CardStatsView;
+import com.example.clashroyaleapi.web.view.CardUsageView;
 import com.example.clashroyaleapi.web.view.CardView;
 import com.example.clashroyaleapi.web.view.ClanJoinView;
 import com.example.clashroyaleapi.web.view.ClanRankingRowView;
@@ -707,6 +710,28 @@ class ViewMapperTest {
         assertEquals("hero.png", view.cards().get(0).iconUrl());
         assertEquals("normal.png", view.cards().get(1).iconUrl());
         assertEquals("3", view.cards().get(0).elixir().text());
+    }
+
+    @Test
+    void 解説には同じ画面の一覧のカードを上から入れ_一覧が無ければその文を出さない() {
+        CardGuide guide = CardGuide.parse(List.of("title: t", "heading: h", "note: n", "## 使い方のコツ",
+                "{partner1}({partnerRate1}%)と組む人が多く見られます。", "手で書いた文",
+                "## 対策", "- {weak1}などが苦手", "- 手で書いた項目"));
+        CardUsageView usage = new CardUsageView(7.9, 79, 1000, 12, 121, null, null,
+                List.of(new CardUsageView.PartnerView(1, "スケルトン", null, 68),
+                        new CardUsageView.PartnerView(2, "ローリングウッド", null, 61)));
+        CardMatchupsView matchups = new CardMatchupsView(2000, 48, 1000, 100, null, null,
+                List.of(new CardMatchupsView.OpponentView(3, "ゴーレム", null, 200, 60)),
+                List.of(new CardMatchupsView.OpponentView(4, "ロイヤルデリバリー", null, 443, 30)));
+
+        CardGuide filled = viewMapper.toCardGuide(guide, usage, matchups);
+        assertEquals("スケルトン(68%)と組む人が多く見られます。", filled.sections().get(0).blocks().get(0).text());
+        assertEquals(List.of("ロイヤルデリバリーなどが苦手", "手で書いた項目"),
+                filled.sections().get(1).blocks().get(0).items());
+
+        CardGuide beforeCollection = viewMapper.toCardGuide(guide, null, null);
+        assertEquals("手で書いた文", beforeCollection.sections().get(0).blocks().get(0).text());
+        assertEquals(List.of("手で書いた項目"), beforeCollection.sections().get(1).blocks().get(0).items());
     }
 
     @Test

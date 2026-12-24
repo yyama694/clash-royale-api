@@ -16,6 +16,7 @@ import com.example.clashroyaleapi.domain.BattleResult;
 import com.example.clashroyaleapi.domain.CardAbility;
 import com.example.clashroyaleapi.domain.CardCollection;
 import com.example.clashroyaleapi.domain.CardForm;
+import com.example.clashroyaleapi.domain.CardGuide;
 import com.example.clashroyaleapi.domain.CardLevel;
 import com.example.clashroyaleapi.domain.CardMatchups;
 import com.example.clashroyaleapi.domain.CardStats;
@@ -1223,6 +1224,22 @@ public class ViewMapper {
                             opponent.winRatePercent());
                 })
                 .toList();
+    }
+
+    /**
+     * 解説の中のカード名と割合に、同じ画面の一覧のカードを入れる。
+     *
+     * @param usage    初回の集計が終わる前は null
+     * @param matchups 数えられるだけの対戦が無ければ null
+     */
+    public CardGuide toCardGuide(CardGuide guide, CardUsageView usage, CardMatchupsView matchups) {
+        List<CardGuide.Partner> partners = usage == null ? List.of() : usage.partners().stream()
+                .map(partner -> new CardGuide.Partner(partner.name(), partner.percent()))
+                .toList();
+        List<String> weakCards = matchups == null ? List.of() : matchups.unfavorable().stream()
+                .map(CardMatchupsView.OpponentView::name)
+                .toList();
+        return guide.fill(partners, weakCards);
     }
 
     public List<ClanMemberView> toMembers(List<ClanResponse.Member> members, Map<String, Integer> worldRanks,

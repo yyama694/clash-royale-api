@@ -1,7 +1,7 @@
 # Royal Hogs. Written 2026-12-19 from cards/stats.tsv (level 16) and that day's production data (top 1,000 players).
 title: Royal Hogs counters, tips and usage rate in Clash Royale
 heading: About the Royal Hogs
-note: Written on December 19, 2026. Hitpoints and other stats come from the in-game card info (level 16); how the card is used and its matchups come from this site's data on ranked battles of the top 1,000 players.
+note: Written on December 19, 2026. Hitpoints and other stats come from the in-game card info (level 16); how the card is used and its matchups come from this site's data on ranked battles of the top 1,000 players. The cards they are paired with, their percentages and the cards they are weak against are updated automatically from daily data.
 
 ## What it does
 Royal Hogs is a 5-Elixir card that deploys four hogs, and they only target buildings. Their speed is Very Fast and they jump over the river.
@@ -9,10 +9,11 @@ Each hog has 1,337 hitpoints at level 16 and deals 118 damage every 1.2 seconds.
 
 ## How to use it
 Because there are four of them, a single-target troop or a single building has a hard time stopping them all, and some of them reach the tower.
-Among the top 1,000 players, nearly 9 in 10 who use Royal Hogs also run Archer Queen, and Skeletons, Earthquake, Royal Delivery and The Log are common partners. Decks of top players include a 2.9-average-Elixir version built around Archer Queen, Earthquake, Royal Delivery, Cannon and cheap cards, and a version with Royal Recruits, Goblin Cage and Zappies.
+Among the top 1,000 players they are often paired with {partner1} ({partnerRate1}%), {partner2} ({partnerRate2}%) and {partner3} ({partnerRate3}%).
+Decks of top players include a 2.9-average-Elixir version built around Archer Queen, Earthquake, Royal Delivery, Cannon and cheap cards, and a version with Royal Recruits, Goblin Cage and Zappies.
 Earthquake deals 458 damage per second to buildings, which makes it good for breaking buildings placed in the hogs' way.
 
 ## How to counter it
 - Hit them together with area damage: at the same level, Valkyrie kills one in 4 hits and damages several at once if they are bunched up.
 - Use spells: Fireball leaves each hog with 237, but Lightning kills the three it strikes.
-- In battles between top players, decks with Royal Hogs win less often against decks with Elixir Golem, Rage, Night Witch, Skeleton King or Bandit (see "weak against" below).
+- In battles between top players, decks with Royal Hogs win less often against decks with {weak1}, {weak2} or {weak3} (see "weak against" below).
