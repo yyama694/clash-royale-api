@@ -36,6 +36,9 @@ public class SeasonRankingController {
     public String seasons(Model model, Locale locale) {
         model.addAttribute("seasons", viewMapper.toSeasonLinks(rankingService.finishedSeasons(), locale));
         model.addAttribute("rankingSize", RankingService.MAX_PLAYER_RANKING_SIZE);
+        model.addAttribute("pageTitle", pageSummaries.seasonsTitle(locale));
+        model.addAttribute("pageDescription", pageSummaries.seasonsSummary(
+                rankingService.latestFinishedSeason(3), RankingService.MAX_PLAYER_RANKING_SIZE, locale));
         return "seasons";
     }
 

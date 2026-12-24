@@ -49,8 +49,7 @@ public class RankingController {
 
         // 1000件×2タブを最初から描くとHTMLが大きくなるため、個人ランキング画面と同じく
         // 最初は開いているタブだけを描き、もう一方は切り替えたときに下の table で取りに来る。
-        model.addAttribute("globalRanking", scope.localTabActive() ? List.of()
-                : toClanRankingRows(RankingService.GLOBAL_LOCATION_ID, locale));
+        model.addAttribute("globalRanking", List.of());
         model.addAttribute("localRanking", List.of());
         // 国を指定したURL(?country=JP)は国名つきの検索の入口なので、タイトル・見出し・説明文もその国のものにする。
         if (scope.localTabActive()) {
@@ -58,10 +57,18 @@ public class RankingController {
                 List<ClanRankingResponse.RankedClan> clans = rankingService.topClans(selected.locationId());
                 String countryName = viewMapper.countryName(selected, locale);
                 model.addAttribute("localRanking", toClanRankingRows(selected.locationId(), clans, locale));
+                model.addAttribute("heading", pageSummaries.countryClanRankingHeading(countryName, locale));
                 model.addAttribute("pageTitle", pageSummaries.countryClanRankingTitle(countryName, locale));
                 model.addAttribute("pageDescription",
                         pageSummaries.countryClanRankingSummary(countryName, clans, locale));
             });
+        } else {
+            List<ClanRankingResponse.RankedClan> clans = rankingService.topClans(RankingService.GLOBAL_LOCATION_ID);
+            model.addAttribute("globalRanking",
+                    toClanRankingRows(RankingService.GLOBAL_LOCATION_ID, clans, locale));
+            model.addAttribute("pageTitle", pageSummaries.clanRankingTitle(RankingService.CLAN_RANKING_SIZE, locale));
+            model.addAttribute("pageDescription",
+                    pageSummaries.clanRankingSummary(clans, RankingService.CLAN_RANKING_SIZE, locale));
         }
         // 注記の「上位n件」を文言に直書きすると定数を変えたときにずれるため、件数も渡す。
         model.addAttribute("clanRankingSize", RankingService.CLAN_RANKING_SIZE);
@@ -109,20 +116,25 @@ public class RankingController {
         // 1000人×2タブを最初から描くとHTMLが1.6MBになり、低スペックVMでは表示に数秒かかる。
         // 最初は開いているタブだけを描き、もう一方は切り替えたときに下の table で取りに来る。
         // 描かないタブは null にしておく(テンプレートは開いているタブしか描かない)。
-        model.addAttribute("globalRanking", scope.localTabActive() ? null
-                : viewMapper.toPlayerRanking(
-                        rankingService.topPlayers(RankingService.GLOBAL_LOCATION_ID, PLAYER_RANKING_SIZE),
-                        rankingHistoryService.dayAgoSnapshot().orElse(null), locale));
+        model.addAttribute("globalRanking", null);
         model.addAttribute("localRanking", null);
         if (scope.localTabActive()) {
             scope.country().ifPresent(selected -> {
                 PlayerRanking ranking = rankingService.topPlayers(selected.locationId(), PLAYER_RANKING_SIZE);
                 String countryName = viewMapper.countryName(selected, locale);
                 model.addAttribute("localRanking", viewMapper.toPlayerRanking(ranking, locale));
+                model.addAttribute("heading", pageSummaries.countryPlayerRankingHeading(countryName, locale));
                 model.addAttribute("pageTitle", pageSummaries.countryPlayerRankingTitle(countryName, locale));
                 model.addAttribute("pageDescription",
                         pageSummaries.countryPlayerRankingSummary(countryName, ranking, locale));
             });
+        } else {
+            PlayerRanking ranking = rankingService.topPlayers(RankingService.GLOBAL_LOCATION_ID, PLAYER_RANKING_SIZE);
+            model.addAttribute("globalRanking", viewMapper.toPlayerRanking(ranking,
+                    rankingHistoryService.dayAgoSnapshot().orElse(null), locale));
+            model.addAttribute("pageTitle", pageSummaries.playerRankingTitle(PLAYER_RANKING_SIZE, locale));
+            model.addAttribute("pageDescription",
+                    pageSummaries.playerRankingSummary(ranking, PLAYER_RANKING_SIZE, locale));
         }
         model.addAttribute("playerRankingSize", PLAYER_RANKING_SIZE);
         return "player-ranking";

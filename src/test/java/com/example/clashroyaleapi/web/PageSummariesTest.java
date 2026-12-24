@@ -1,5 +1,6 @@
 package com.example.clashroyaleapi.web;
 
+import com.example.clashroyaleapi.client.dto.CardsResponse;
 import com.example.clashroyaleapi.client.dto.ClanRankingResponse;
 import com.example.clashroyaleapi.client.dto.ClanResponse;
 import com.example.clashroyaleapi.client.dto.PlayerRankingResponse;
@@ -11,6 +12,7 @@ import com.example.clashroyaleapi.domain.PlayerBattleStats;
 import com.example.clashroyaleapi.domain.RankingMovements;
 import com.example.clashroyaleapi.domain.RankingSnapshot;
 import com.example.clashroyaleapi.domain.WinLoseStreak;
+import com.example.clashroyaleapi.service.CardService;
 import com.example.clashroyaleapi.service.PlayerRanking;
 import com.example.clashroyaleapi.service.RankingHistoryService;
 import com.example.clashroyaleapi.service.TopPlayerDeckService;
@@ -28,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
@@ -364,11 +367,13 @@ class PageSummariesTest {
     }
 
     @Test
-    void 絞り込まないデッキ画面は画面名をタイトルにし集計した人数を説明文に入れる() {
+    void 絞り込まないデッキ画面はゲームの名前をタイトルに入れ集計した人数を説明文に入れる() {
         TopPlayerDeckService.Page page = decksPage(988, 1);
 
         assertEquals("トッププレイヤーのデッキ", summaries.decksHeading(List.of(), Locale.JAPANESE));
-        assertEquals("トッププレイヤーのデッキ", summaries.decksTitle(List.of(), page, Locale.JAPANESE));
+        assertEquals("トッププレイヤーのデッキ", summaries.decksHeading(List.of(), Locale.JAPANESE));
+        assertEquals("クラロワの世界トッププレイヤーのデッキ(ランク戦の順位順)",
+                summaries.decksTitle(List.of(), page, Locale.JAPANESE));
         assertEquals("クラロワのランク戦の世界ランキング上位988人が、直近のランク戦で使ったデッキを順位の順に紹介。"
                         + "平均エリクサーも分かり、カードで絞り込んで、そのままゲームにコピーできます。毎日更新。",
                 summaries.decksSummary(List.of(), page, Locale.JAPANESE));
@@ -474,21 +479,90 @@ class PageSummariesTest {
         assertTrue(summary.startsWith("Из 988 топ-игроков мирового рейтинга Clash Royale в рейтинговом режиме карту "
                 + FSI + "Всадник на кабане" + PDI + " используют 2 игрока."), summary);
     }
-    @Test
-    void 国別ランキングのタイトルと説明文に国名と上位3人を入れる() {
-        List<PlayerRankingResponse.RankedPlayer> players = List.of(
+    private static List<PlayerRankingResponse.RankedPlayer> topThreePlayers() {
+        return List.of(
                 new PlayerRankingResponse.RankedPlayer("#A", "Taro", 2900, 1, null),
                 new PlayerRankingResponse.RankedPlayer("#B", "Jiro", 2850, 2, null),
                 new PlayerRankingResponse.RankedPlayer("#C", "Saburo", 2800, 3, null));
+    }
 
-        assertEquals("日本の個人ランキング", summaries.countryPlayerRankingTitle("日本", Locale.JAPANESE));
+    private static List<ClanRankingResponse.RankedClan> topThreeClans() {
+        return List.of(
+                new ClanRankingResponse.RankedClan("#A", "Alpha", 1, 100000, 50, null),
+                new ClanRankingResponse.RankedClan("#B", "<c2>Beta</c>", 2, 99000, 50, null),
+                new ClanRankingResponse.RankedClan("#C", "Gamma", 3, 98000, 50, null));
+    }
+
+    @Test
+    void 世界の個人ランキングのタイトルにゲームの名前と人数を入れ説明文に上位3人を入れる() {
+        assertEquals("クラロワ ランク戦の世界ランキング(上位1,000人)",
+                summaries.playerRankingTitle(1000, Locale.JAPANESE));
+        assertEquals("Clash Royale: мировой рейтинг в рейтинговом режиме (топ-1000)",
+                summaries.playerRankingTitle(1000, Locale.forLanguageTag("ru")));
+        assertEquals("クラロワのランク戦の今シーズンの世界ランキング。1位は" + FSI + "Taro" + PDI + "(レーティング2,900)、2位は"
+                        + FSI + "Jiro" + PDI + "(2,850)、3位は" + FSI + "Saburo" + PDI + "(2,800)。"
+                        + "上位1,000人の順位と、24時間の変化を見られます。",
+                summaries.playerRankingSummary(PlayerRanking.current(topThreePlayers()), 1000, Locale.JAPANESE));
+    }
+
+    @Test
+    void 世界の個人ランキングの説明文は前のシーズンの順位を出しているときと3人に足りないときに名前を入れない() {
+        String lead = "Clash Royale leaderboard for Rank Battle: the world's top 1,000 players, "
+                + "with rank changes over the last 24 hours.";
+        assertEquals(lead, summaries.playerRankingSummary(
+                PlayerRanking.finishedSeason(topThreePlayers(), YearMonth.of(2026, 11)), 1000, Locale.ENGLISH));
+        assertEquals(lead, summaries.playerRankingSummary(
+                PlayerRanking.newSeason(topThreePlayers().subList(0, 2)), 1000, Locale.ENGLISH));
+        assertEquals(lead, summaries.playerRankingSummary(PlayerRanking.unavailable(), 1000, Locale.ENGLISH));
+    }
+
+    @Test
+    void 世界のクランランキングのタイトルにゲームの名前と数を入れ説明文に上位3クランを入れる() {
+        assertEquals("クラロワのクランランキング(世界の上位1,000クラン)",
+                summaries.clanRankingTitle(1000, Locale.JAPANESE));
+        assertEquals("クラロワの世界のクランランキング。1位は" + FSI + "Alpha" + PDI + "、2位は" + FSI + "Beta" + PDI
+                        + "、3位は" + FSI + "Gamma" + PDI + "。クランスコアの上位1,000クランと、国・地域別の順位を見られます。",
+                summaries.clanRankingSummary(topThreeClans(), 1000, Locale.JAPANESE));
+        assertEquals("クラロワの世界のクランランキング。クランスコアの上位1,000クランと、国・地域別の順位を見られます。",
+                summaries.clanRankingSummary(List.of(), 1000, Locale.JAPANESE));
+    }
+
+    @Test
+    void 過去のシーズンの一覧の説明文に最新のシーズンの上位3人を入れ取れなければ本文の導入と同じ文にする() {
+        assertEquals("クラロワ ランク戦の過去のシーズンの最終順位", summaries.seasonsTitle(Locale.JAPANESE));
+        assertEquals("クラロワのランク戦の、終わったシーズンごとの世界の最終順位。最新の2026年11月シーズンは、1位が"
+                        + FSI + "Taro" + PDI + "(レーティング2,900)、2位が" + FSI + "Jiro" + PDI + "(2,850)、3位が"
+                        + FSI + "Saburo" + PDI + "(2,800)。",
+                summaries.seasonsSummary(PlayerRanking.finishedSeason(topThreePlayers(), YearMonth.of(2026, 11)), 1000,
+                        Locale.JAPANESE));
+        assertEquals("ランク戦の終わったシーズンごとに、世界の上位1,000人の最終順位を見られます(2022年10月シーズン以降)。",
+                summaries.seasonsSummary(PlayerRanking.empty(), 1000, Locale.JAPANESE));
+    }
+
+    @Test
+    void カード一覧の説明文の枚数にタワーユニットは数えない() {
+        CardsResponse.Card card = new CardsResponse.Card(1, "Knight", 16, null, 3, "common", null);
+
+        assertEquals("クラロワの全カード一覧(レアリティ・エリクサー順)", summaries.cardsTitle(Locale.JAPANESE));
+        assertTrue(summaries.cardsSummary(List.of(new CardService.CardGroup("common", List.of(card, card)),
+                        new CardService.CardGroup("rare", List.of(card)), new CardService.CardGroup(null, List.of(card))),
+                Locale.JAPANESE).startsWith("クラロワの全3枚のカードとタワーユニットを、"));
+    }
+
+    @Test
+    void 国別ランキングのタイトルと説明文に国名と上位3人を入れる() {
+        List<PlayerRankingResponse.RankedPlayer> players = topThreePlayers();
+
+        assertEquals("日本の個人ランキング", summaries.countryPlayerRankingHeading("日本", Locale.JAPANESE));
+        assertEquals("クラロワ 日本の個人ランキング(ランク戦)",
+                summaries.countryPlayerRankingTitle("日本", Locale.JAPANESE));
         assertEquals("クラロワのランク戦で、日本のプレイヤーの今シーズンの順位。1位はTaro"
                         + "(レーティング2,900)、2位はJiro(2,850)、3位はSaburo(2,800)。",
                 summaries.countryPlayerRankingSummary("日本", PlayerRanking.current(players), Locale.JAPANESE));
         // 前のシーズンの順位を代わりに出しているとき・3人そろわないときは、今シーズンの上位と書かない。
         assertEquals("クラロワのランク戦で、日本のプレイヤーの今シーズンの順位。",
                 summaries.countryPlayerRankingSummary("日本",
-                        PlayerRanking.finishedSeason(players, java.time.YearMonth.of(2026, 9)), Locale.JAPANESE));
+                        PlayerRanking.finishedSeason(players, YearMonth.of(2026, 9)), Locale.JAPANESE));
         assertEquals("クラロワのランク戦で、日本のプレイヤーの今シーズンの順位。",
                 summaries.countryPlayerRankingSummary("日本", PlayerRanking.newSeason(players.subList(0, 2)),
                         Locale.JAPANESE));
@@ -496,12 +570,11 @@ class PageSummariesTest {
 
     @Test
     void 国別のクランランキングの説明文に上位3クランを入れる() {
-        List<ClanRankingResponse.RankedClan> clans = List.of(
-                new ClanRankingResponse.RankedClan("#A", "Alpha", 1, 100000, 50, null),
-                new ClanRankingResponse.RankedClan("#B", "Beta", 2, 99000, 50, null),
-                new ClanRankingResponse.RankedClan("#C", "Gamma", 3, 98000, 50, null));
+        List<ClanRankingResponse.RankedClan> clans = topThreeClans();
 
-        assertEquals("Brasil clan ranking", summaries.countryClanRankingTitle("Brasil", Locale.ENGLISH));
+        assertEquals("Brazil clan ranking", summaries.countryClanRankingHeading("Brazil", Locale.ENGLISH));
+        assertEquals("Clash Royale clan leaderboard – Brazil",
+                summaries.countryClanRankingTitle("Brazil", Locale.ENGLISH));
         assertEquals("Ranking de clãs de Clash Royale: Brasil. 1º Alpha, 2º "
                         + "Beta, 3º Gamma.",
                 summaries.countryClanRankingSummary("Brasil", clans, Locale.forLanguageTag("pt")));

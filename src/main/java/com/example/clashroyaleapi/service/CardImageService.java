@@ -8,16 +8,26 @@ import com.example.clashroyaleapi.domain.CardForm;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.resource.ResourceUrlProvider;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -31,6 +41,11 @@ import java.util.stream.Stream;
  * 285x420の同じ位置に収めたもので、枠の光り方が公式と少し違う。公式の画像が出るようになったら、画像と対応表から消してよい
  * (2026-10〜11の4つは2026-11-13に、2026-12のバーバリアンキングは2026-12-13に、公式の画像が揃ったので消した。
  * 新しい形が来たときのために仕組みは残す)。
+ *
+ * 公式の画像は幅285pxのPNGだけで1枚約170KBあり、幅56pxほどで見せるデッキや一覧には大きすぎるので、縮めたWebPを
+ * `static/images/cards/<幅>/<フォルダ>/` に置いて使う(`scripts/make-card-images.py` で作る)。公式のURLのフォルダと
+ * ファイル名で引くので、出たばかりのカードや公式のURLが変わったカードは公式の画像のまま出る。そのときはログに書くので、
+ * スクリプトで縮めた画像を足す。
  */
 @Service
 public class CardImageService {
@@ -44,12 +59,21 @@ public class CardImageService {
     private static final Map<String, String> GROUND_ICONS = Map.of(
             "Spirit Empress", "/images/cards/spirit-empress-ground.png");
 
+    private static final String IMAGES = "/images/cards/";
+    /** 縮めた画像のうち、手元に置いた代わりの画像のフォルダ。ほかのフォルダの名前は公式のURLと同じ(cards・cardevolutions・cardheroes)。 */
+    private static final String LOCAL_FOLDER = "local";
+    private static final int LARGE_WIDTH = 285;
+    private static final int THUMB_WIDTH = 190;
+    private static final int MINI_WIDTH = 95;
+
     private final ClashRoyaleApiClient apiClient;
     private final CardImageClient imageClient;
     private final Map<FormIcon, String> substitutes;
     private final UnaryOperator<String> staticUrl;
 
     private volatile Set<String> missing = Set.of();
+    private volatile Map<String, CardIcon> scaled = Map.of();
+    private volatile Set<String> unscaled = Set.of();
 
     @Autowired
     public CardImageService(ClashRoyaleApiClient apiClient, CardImageClient imageClient,
@@ -67,6 +91,56 @@ public class CardImageService {
         this.imageClient = imageClient;
         this.substitutes = substitutes;
         this.staticUrl = staticUrl;
+    }
+
+    /**
+     * 縮めた画像を、元の画像のURLで引けるようにする。1画面に数百枚出るので、内容ハッシュ付きのURLはここで1度だけ作る
+     * (作る仕組みが使えるのは起動が終わってから。それまでの表示は元の画像になる)。
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    public void loadScaledImages() {
+        useScaledImages(scaledImages(THUMB_WIDTH));
+    }
+
+    void useScaledImages(Collection<String> files) {
+        scaled = files.stream().collect(Collectors.toUnmodifiableMap(CardImageService::originalUrl,
+                file -> new CardIcon(scaledUrl(LARGE_WIDTH, file), scaledUrl(THUMB_WIDTH, file),
+                        scaledUrl(MINI_WIDTH, file))));
+        log.info("card images: {} scaled", scaled.size());
+    }
+
+    /** その幅の縮めた画像を「cards/ファイル名.webp」の形で返す。 */
+    static List<String> scaledImages(int width) {
+        try {
+            List<String> files = new ArrayList<>();
+            for (Resource image : new PathMatchingResourcePatternResolver()
+                    .getResources("classpath:/static" + IMAGES + width + "/*/*.webp")) {
+                String[] path = image.getURL().getPath().split("/");
+                files.add(path[path.length - 2] + "/" + path[path.length - 1]);
+            }
+            return files;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private String scaledUrl(int width, String file) {
+        return staticUrl.apply(IMAGES + width + "/" + file);
+    }
+
+    private static String originalUrl(String file) {
+        String folder = file.substring(0, file.indexOf('/'));
+        String name = file.substring(folder.length() + 1, file.length() - ".webp".length());
+        return folder.equals(LOCAL_FOLDER) ? IMAGES + name + ".png"
+                : "https://api-assets.clashroyale.com/" + folder + "/300/" + name + ".png";
+    }
+
+    private CardIcon icon(String original) {
+        CardIcon icon = scaled.get(original);
+        if (icon != null) {
+            return icon;
+        }
+        return CardIcon.unscaled(original.startsWith(IMAGES) ? staticUrl.apply(original) : original);
     }
 
     @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.HOURS)
@@ -95,39 +169,58 @@ public class CardImageService {
             log.info("card images: missing on the image host: {}", found);
         }
         missing = Set.copyOf(found);
+        logUnscaled(cards);
+    }
+
+    private void logUnscaled(CardsResponse cards) {
+        // 起動の途中の1回目は、縮めた画像をまだ読んでいない
+        if (scaled.isEmpty()) {
+            return;
+        }
+        Set<String> found = icons(cards)
+                .flatMap(icons -> Stream.of(icons.medium(), icons.evolutionMedium(), icons.heroMedium()))
+                .filter(url -> url != null && !missing.contains(url) && !scaled.containsKey(url))
+                .collect(Collectors.toUnmodifiableSet());
+        if (!found.equals(unscaled)) {
+            log.info("card images: not scaled yet (run scripts/make-card-images.py): {}", found);
+        }
+        unscaled = found;
+    }
+
+    private static Stream<CardsResponse.Card.IconUrls> icons(CardsResponse cards) {
+        return Stream.concat(cards.items().stream(), cards.supportItems().stream())
+                .map(CardsResponse.Card::iconUrls)
+                .filter(Objects::nonNull);
     }
 
     /**
      * 地上に出したときの形(スピリットエンプレス（地上）)のカード画像。ゲームでは別のカードだが公式APIには無いので、
      * ファンWikiのカード画像を公式と同じ285x420に収めて手元に置いた。無いカードは null。
      */
-    public String groundIconUrl(String card) {
+    public CardIcon groundIcon(String card) {
         String path = GROUND_ICONS.get(card);
-        return path == null ? null : staticUrl.apply(path);
+        return path == null ? null : icon(path);
     }
 
     /**
      * カードのその形の画像。公式のURL(officialUrl)が置き場所にあればそれを、無い(URLが無い・置き場所に無いと
      * 分かっている)なら代わりの画像を返す。代わりも無ければ null。
      */
-    public String formIconUrl(String card, CardForm form, String officialUrl) {
+    public CardIcon formIcon(String card, CardForm form, String officialUrl) {
         if (officialUrl != null && !missing.contains(officialUrl)) {
-            return officialUrl;
+            return icon(officialUrl);
         }
         String substitute = substitutes.get(new FormIcon(card, form));
-        return substitute == null ? null : staticUrl.apply(substitute);
+        return substitute == null ? null : icon(substitute);
     }
 
     /**
      * カードの通常の画像。公式のURL(officialUrl)が無い・置き場所に無いと分かっていて、代わりの画像があればそれを返す。
-     * 代わりが無ければ公式のURLのまま(null にすると、デッキの並びからカードごと消えてしまうため)。
+     * 代わりが無ければ公式の画像のまま(null にすると、デッキの並びからカードごと消えてしまうため)。公式のURLも無ければ null。
      */
-    public String normalIconUrl(String card, String officialUrl) {
-        if (officialUrl != null && !missing.contains(officialUrl)) {
-            return officialUrl;
-        }
-        String substitute = substitutes.get(new FormIcon(card, CardForm.NORMAL));
-        return substitute != null ? staticUrl.apply(substitute) : officialUrl;
+    public CardIcon normalIcon(String card, String officialUrl) {
+        CardIcon icon = formIcon(card, CardForm.NORMAL, officialUrl);
+        return icon == null && officialUrl != null ? icon(officialUrl) : icon;
     }
 
     /**

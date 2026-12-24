@@ -49,6 +49,7 @@ import com.example.clashroyaleapi.domain.TopDecks;
 import com.example.clashroyaleapi.domain.TrophyChange;
 import com.example.clashroyaleapi.domain.WinLoseStreak;
 import com.example.clashroyaleapi.domain.WorldRankMark;
+import com.example.clashroyaleapi.service.CardIcon;
 import com.example.clashroyaleapi.service.CardImageService;
 import com.example.clashroyaleapi.service.CardService;
 import com.example.clashroyaleapi.service.PlayerRanking;
@@ -267,7 +268,8 @@ public class ViewMapper {
         CardsResponse.Card card = cardsByName.get(changes.card());
         CardsResponse.Card.IconUrls icons = card == null ? null : card.iconUrls();
         String iconUrl = icons == null ? null
-                : iconFor(card.name(), changes.form(), icons.medium(), icons.evolutionMedium(), icons.heroMedium());
+                : url(iconFor(card.name(), changes.form(), icons.medium(), icons.evolutionMedium(),
+                        icons.heroMedium()), CardIcon::thumb);
         return new BalanceUpdateView.CardChangeView(card == null ? 0 : card.id(),
                 labels.cardName(changes.card(), locale), iconUrl, formLabel(changes.form(), locale),
                 changes.kind().code(), labels.message("balance.kind." + changes.kind().code(), locale),
@@ -427,7 +429,7 @@ public class ViewMapper {
             Locale locale) {
         String type = question.type().code();
         String name = card == null ? null : card.name();
-        String iconUrl = mediumIcon(card);
+        CardIcon icon = normalIcon(card);
         String prompt = null;
         String note = null;
         if (name != null) {
@@ -435,7 +437,7 @@ public class ViewMapper {
             Integer otherCost = question.ground() ? card.elixirCost()
                     : groundElixir.isPresent() ? Integer.valueOf(groundElixir.getAsInt()) : null;
             if (question.ground()) {
-                iconUrl = cardImages.groundIconUrl(name);
+                icon = cardImages.groundIcon(name);
                 name = CardStats.groundCard(name);
             }
             prompt = labels.optionalMessage("quiz." + type + ".prompt." + name, locale);
@@ -444,7 +446,8 @@ public class ViewMapper {
         String key = question.cardId() + (question.ground() ? "g" : "");
         return new QuizView.Question(key, type,
                 prompt != null ? prompt : labels.message("quiz." + type + ".prompt", locale), note,
-                List.of(new QuizView.Card(question.cardId(), labels.cardName(name, locale), iconUrl, null, null)),
+                List.of(new QuizView.Card(question.cardId(), labels.cardName(name, locale), url(icon, CardIcon::large),
+                        null, null)),
                 question.choices().stream().map(String::valueOf).toList(), String.valueOf(question.answer()), null);
     }
 
@@ -457,14 +460,14 @@ public class ViewMapper {
         String type = question.type().code();
         String name = card == null ? null : card.name();
         CardsResponse.Card.IconUrls icons = card == null ? null : card.iconUrls();
-        String iconUrl = icons == null ? null
-                : question.champion() ? mediumIcon(card) : cardImages.formIconUrl(name, CardForm.HERO, icons.heroMedium());
+        CardIcon icon = icons == null ? null
+                : question.champion() ? normalIcon(card) : cardImages.formIcon(name, CardForm.HERO, icons.heroMedium());
         String abilityName = name == null ? "" : labels.message("ability." + name, locale);
         String prompt = labels.message("quiz." + type + ".prompt", locale, abilityName);
         // 結果の「間違えた問題」で、カード自体のエリクサーの問題と見分けられるよう、カード名の下にスキル名を添える
         return new QuizView.Question(type + ":" + question.cardId(), type, prompt, null,
-                List.of(new QuizView.Card(question.cardId(), labels.cardName(name, locale), iconUrl, null,
-                        name == null ? null : abilityName)),
+                List.of(new QuizView.Card(question.cardId(), labels.cardName(name, locale), url(icon, CardIcon::large),
+                        null, name == null ? null : abilityName)),
                 question.choices().stream().map(String::valueOf).toList(), String.valueOf(question.answer()), null);
     }
 
@@ -474,8 +477,8 @@ public class ViewMapper {
         String key = type + ":" + hpCardKeys(question.cards());
         String answer = question.answer().stream().map(String::valueOf).collect(Collectors.joining());
         return new QuizView.Question(key, type, labels.message("quiz." + type + ".prompt", locale),
-                labels.message("quiz." + type + ".note", locale), hpCardViews(question.cards(), cards, stats, locale),
-                List.of(), answer, null);
+                labels.message("quiz." + type + ".note", locale),
+                hpCardViews(question.cards(), cards, stats, CardIcon::thumb, locale), List.of(), answer, null);
     }
 
     /**
@@ -488,7 +491,7 @@ public class ViewMapper {
         CardsResponse.Card spell = cards.get(question.spellId());
         String name = spell == null ? null : spell.name();
         String spellName = labels.cardName(name, locale);
-        String iconUrl = mediumIcon(spell);
+        String iconUrl = url(normalIcon(spell), CardIcon::thumb);
         int damage = question.damages().stream().mapToInt(Integer::intValue).min().orElse(0);
         int buildingDamage = question.damages().stream().mapToInt(Integer::intValue).max().orElse(0);
         String prompt = labels.optionalMessage("quiz." + type + ".prompt." + name, locale, spellName);
@@ -501,7 +504,7 @@ public class ViewMapper {
         String answer = question.answer().stream().map(String::valueOf).collect(Collectors.joining());
         return new QuizView.Question(key, type,
                 prompt != null ? prompt : labels.message("quiz." + type + ".prompt", locale, spellName), note,
-                hpCardViews(question.cards(), cards, stats, locale), List.of(), answer,
+                hpCardViews(question.cards(), cards, stats, CardIcon::thumb, locale), List.of(), answer,
                 new QuizView.Card(question.spellId(), spellName, iconUrl, String.valueOf(damage), null));
     }
 
@@ -515,12 +518,13 @@ public class ViewMapper {
         String type = question.type().code();
         CardsResponse.Card attacker = cards.get(question.attackerId());
         String attackerName = attacker == null ? null : attacker.name();
-        String attackerIcon = mediumIcon(attacker);
+        String attackerIcon = url(normalIcon(attacker), CardIcon::large);
         String attackerCondition = attackerName != null && stats.has(attackerName, CardStats.COUNT)
                 ? labels.message("quiz." + type + ".condition.perUnit", locale) : null;
         QuizView.Card attackerView = new QuizView.Card(question.attackerId(), labels.cardName(attackerName, locale),
                 attackerIcon, String.valueOf(question.damage()), attackerCondition);
-        QuizView.Card defenderView = hpCardViews(List.of(question.defender()), cards, stats, locale).getFirst();
+        QuizView.Card defenderView = hpCardViews(List.of(question.defender()), cards, stats, CardIcon::large, locale)
+                .getFirst();
         CardsResponse.Card defender = cards.get(question.defender().id());
         boolean building = defender != null && stats.has(defender.name(), CardStats.LIFETIME);
         String note = labels.message("quiz." + type + (building ? ".note.building" : ".note"), locale,
@@ -534,12 +538,12 @@ public class ViewMapper {
 
     /** 並べ替えと呪文の問題の候補。カードの名前と画像で出し、どの姿のヒットポイントかを注釈で添える。 */
     private List<QuizView.Card> hpCardViews(List<QuizQuestion.HpCard> hpCards, Map<Integer, CardsResponse.Card> cards,
-            CardStats stats, Locale locale) {
+            CardStats stats, Function<CardIcon, String> size, Locale locale) {
         return hpCards.stream()
                 .map(hpCard -> {
                     CardsResponse.Card card = cards.get(hpCard.id());
                     String name = card == null ? null : card.name();
-                    return new QuizView.Card(hpCard.id(), labels.cardName(name, locale), mediumIcon(card),
+                    return new QuizView.Card(hpCard.id(), labels.cardName(name, locale), url(normalIcon(card), size),
                             String.valueOf(hpCard.health()),
                             name == null ? null : hpCondition(name, hpCard.unit(), stats, locale));
                 })
@@ -588,14 +592,16 @@ public class ViewMapper {
         OptionalInt groundElixir = stats.groundElixir(card.name());
         CardDetailView.Ground ground = groundElixir.isEmpty() ? null
                 : new CardDetailView.Ground(labels.cardName(CardStats.groundCard(card.name()), locale),
-                        cardImages.groundIconUrl(card.name()), groundElixir.getAsInt());
+                        url(cardImages.groundIcon(card.name()), CardIcon::large), groundElixir.getAsInt());
         return new CardDetailView(
                 card.id(),
                 labels.cardName(card.name(), locale),
                 card.name(),
-                mediumIcon(card),
-                cardImages.formIconUrl(card.name(), CardForm.EVOLUTION, icons == null ? null : icons.evolutionMedium()),
-                cardImages.formIconUrl(card.name(), CardForm.HERO, icons == null ? null : icons.heroMedium()),
+                url(normalIcon(card), CardIcon::large),
+                url(cardImages.formIcon(card.name(), CardForm.EVOLUTION,
+                        icons == null ? null : icons.evolutionMedium()), CardIcon::large),
+                url(cardImages.formIcon(card.name(), CardForm.HERO, icons == null ? null : icons.heroMedium()),
+                        CardIcon::large),
                 ground,
                 labels.rarity(card.rarity(), locale),
                 card.elixirCost(),
@@ -746,7 +752,7 @@ public class ViewMapper {
                 .map(partner -> {
                     CardsResponse.Card c = cardsById.get(partner.cardId());
                     return new CardUsageView.PartnerView(c.id(), labels.cardName(c.name(), locale),
-                            mediumIcon(c), partner.percent());
+                            url(normalIcon(c), CardIcon::thumb), partner.percent());
                 })
                 .toList();
         return new CardUsageView(
@@ -1001,23 +1007,28 @@ public class ViewMapper {
     private CardView toCardView(int id, CardsResponse.Card card, int level, CardForm form, boolean tower,
             Locale locale) {
         if (card == null) {
-            return new CardView(id, String.valueOf(id), null, level, CardForm.NORMAL, null, null);
+            return new CardView(id, String.valueOf(id), null, null, level, CardForm.NORMAL, null, null);
         }
         CardsResponse.Card.IconUrls icons = card.iconUrls();
-        return new CardView(id, labels.cardName(card.name(), locale),
-                icons == null ? null
-                        : iconFor(card.name(), form, icons.medium(), icons.evolutionMedium(), icons.heroMedium()),
-                level, form, formLabel(form, locale), toElixirBadge(card.elixirCost(), tower, locale));
+        CardIcon icon = icons == null ? null
+                : iconFor(card.name(), form, icons.medium(), icons.evolutionMedium(), icons.heroMedium());
+        return new CardView(id, labels.cardName(card.name(), locale), url(icon, CardIcon::thumb),
+                url(icon, CardIcon::mini), level, form, formLabel(form, locale),
+                toElixirBadge(card.elixirCost(), tower, locale));
     }
 
     /** 進化・ヒーローの画像が使えない(公式の画像も代わりの画像も無い)カードは通常の画像にする。 */
-    private String iconFor(String card, CardForm form, String medium, String evolution, String hero) {
-        String url = switch (form) {
-            case EVOLUTION -> cardImages.formIconUrl(card, form, evolution);
-            case HERO -> cardImages.formIconUrl(card, form, hero);
+    private CardIcon iconFor(String card, CardForm form, String medium, String evolution, String hero) {
+        CardIcon icon = switch (form) {
+            case EVOLUTION -> cardImages.formIcon(card, form, evolution);
+            case HERO -> cardImages.formIcon(card, form, hero);
             case NORMAL -> null;
         };
-        return url != null ? url : cardImages.normalIconUrl(card, medium);
+        return icon != null ? icon : cardImages.normalIcon(card, medium);
+    }
+
+    private static String url(CardIcon icon, Function<CardIcon, String> size) {
+        return icon == null ? null : size.apply(icon);
     }
 
     private String formLabel(CardForm form, Locale locale) {
@@ -1141,7 +1152,7 @@ public class ViewMapper {
                 : toUsageChange(percent - oneDecimal(weekAgo.usageOf(card.id()).percent()), locale);
         return new CardCatalogItemView(card.id(), name,
                 searchText(name, card.name(), labels.cardAlias(card.name(), locale)),
-                mediumIcon(card),
+                url(normalIcon(card), CardIcon::thumb),
                 toElixirBadge(card.elixirCost(), tower, locale), card.elixirCost(),
                 percent,
                 cardUsage == null || cardUsage.rank() == 0 ? null : cardUsage.rank(),
@@ -1220,7 +1231,7 @@ public class ViewMapper {
                 .map(opponent -> {
                     CardsResponse.Card card = cardsById.get(opponent.cardId());
                     return new CardMatchupsView.OpponentView(card.id(), labels.cardName(card.name(), locale),
-                            mediumIcon(card), opponent.battles(),
+                            url(normalIcon(card), CardIcon::thumb), opponent.battles(),
                             opponent.winRatePercent());
                 })
                 .toList();
@@ -1681,10 +1692,10 @@ public class ViewMapper {
         return cards.stream().map(card -> CardLevel.inGame(card.level(), card.maxLevel())).toList();
     }
 
-    /** 通常の形の画像(中サイズ)。カードが分からない・公式APIが画像を返さず代わりの画像も無いときは null。 */
-    private String mediumIcon(CardsResponse.Card card) {
+    /** 通常の形の画像。カードが分からない・公式APIが画像を返さず代わりの画像も無いときは null。 */
+    private CardIcon normalIcon(CardsResponse.Card card) {
         return card == null ? null
-                : cardImages.normalIconUrl(card.name(), card.iconUrls() == null ? null : card.iconUrls().medium());
+                : cardImages.normalIcon(card.name(), card.iconUrls() == null ? null : card.iconUrls().medium());
     }
 
     private static Double toNullable(OptionalDouble value) {
@@ -1700,12 +1711,11 @@ public class ViewMapper {
                 .map(card -> {
                     CardForm form = tower ? CardForm.NORMAL : CardForm.ofBattle(card.evolutionLevel());
                     BattleLogEntry.IconUrls icons = card.iconUrls();
-                    return new CardView(card.id(), labels.cardName(card.name(), locale),
-                            icons == null ? null
-                                    : iconFor(card.name(), form, icons.medium(), icons.evolutionMedium(),
-                                            icons.heroMedium()),
-                            CardLevel.inGame(card.level(), card.maxLevel()), form, formLabel(form, locale),
-                            toElixirBadge(card.elixirCost(), tower, locale));
+                    CardIcon icon = icons == null ? null
+                            : iconFor(card.name(), form, icons.medium(), icons.evolutionMedium(), icons.heroMedium());
+                    return new CardView(card.id(), labels.cardName(card.name(), locale), url(icon, CardIcon::thumb),
+                            url(icon, CardIcon::mini), CardLevel.inGame(card.level(), card.maxLevel()), form,
+                            formLabel(form, locale), toElixirBadge(card.elixirCost(), tower, locale));
                 })
                 .toList();
     }
@@ -1715,7 +1725,8 @@ public class ViewMapper {
             CardMatchups matchups, Locale locale) {
         return performances.stream()
                 .map(card -> new CardPerformanceView(card.cardId(), labels.cardName(card.cardName(), locale),
-                        cardImages.normalIconUrl(card.cardName(), card.iconUrl()), card.uses(), card.wins(),
+                        url(cardImages.normalIcon(card.cardName(), card.iconUrl()), CardIcon::thumb), card.uses(),
+                        card.wins(),
                         card.winRatePercent(),
                         matchups != null && matchups.decksWith(card.cardId())
                                 .filter(stats -> !stats.unfavorable().isEmpty()).isPresent()))

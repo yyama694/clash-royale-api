@@ -14,6 +14,7 @@ import com.example.clashroyaleapi.domain.PlayerBattleStats;
 import com.example.clashroyaleapi.domain.RankingMovements;
 import com.example.clashroyaleapi.domain.RankingSnapshot;
 import com.example.clashroyaleapi.domain.WinLoseStreak;
+import com.example.clashroyaleapi.service.CardService;
 import com.example.clashroyaleapi.service.DeckWinRateService;
 import com.example.clashroyaleapi.service.PlayerRanking;
 import com.example.clashroyaleapi.service.RankingHistoryService;
@@ -48,8 +49,8 @@ import java.util.OptionalLong;
 import java.util.stream.Collectors;
 
 /**
- * プレイヤー情報・クラン情報・カード詳細・カードの使用率ランキング・トッププレイヤーのデッキ・ランキングの動きの各画面の、
- * ページごとのタイトルと要約文。
+ * 検索結果に出る、ページごとのタイトルと要約文。見出し(h1)は画面の中で読むものなので短いままにし、タイトルには
+ * ゲームの名前と、検索で打たれる語を入れる(無いと、何のゲームのどの画面かが検索結果で分からないため)。
  * 要約文は検索結果の説明文(meta description・OGP)。ランキングの動き画面では本文の先頭の1段落にもなる。
  * プレイヤー・クラン画面の本文には出さない。すぐ下の表と同じことを繰り返すだけになるため(2026-10-11にユーザーが指摘)。
  * 全ページ共通の説明文だと、検索エンジンからは同じ中身のページに見えやすいため(TODO.mdの「ページビュー向上」)。
@@ -238,6 +239,19 @@ public class PageSummaries {
         return join(sentences, locale);
     }
 
+    public String cardsTitle(Locale locale) {
+        return labels.message("cards.seo.title", locale);
+    }
+
+    /** @param groups {@link CardService#catalog} の結果。枚数に、タワーユニット(レアリティの無いグループ)は数えない */
+    public String cardsSummary(List<CardService.CardGroup> groups, Locale locale) {
+        int cards = groups.stream()
+                .filter(group -> group.rarity() != null)
+                .mapToInt(group -> group.cards().size())
+                .sum();
+        return labels.message("cards.summary", locale, cards);
+    }
+
     public String cardUsageRankingTitle(Locale locale) {
         return labels.message("cards.usage.seo.title", locale);
     }
@@ -274,7 +288,10 @@ public class PageSummaries {
      * @param page      まだ集計していなければ null
      */
     public String decksTitle(List<String> cardNames, TopPlayerDeckService.Page page, Locale locale) {
-        if (cardNames.isEmpty() || page == null || page.total() == 0) {
+        if (cardNames.isEmpty()) {
+            return labels.message("decks.seo.title", locale);
+        }
+        if (page == null || page.total() == 0) {
             return decksHeading(cardNames, locale);
         }
         return labels.message("decks.seo.title.card", locale, cardList(cardNames, locale), page.total());
@@ -453,6 +470,24 @@ public class PageSummaries {
         return Math.max(1, Math.round(duration.toMinutes() / 60.0));
     }
 
+    public String seasonsTitle(Locale locale) {
+        return labels.message("seasons.seo.title", locale);
+    }
+
+    /**
+     * 最新のシーズンの上位3人の名前とレーティングを入れる。
+     *
+     * @param latest 最新の終わったシーズンの最終順位。取れなければ空のもの(本文の導入と同じ文にする)
+     * @param size   シーズンごとに載せている人数
+     */
+    public String seasonsSummary(PlayerRanking latest, int size, Locale locale) {
+        if (latest.players().size() < 3) {
+            return labels.message("seasons.lead", locale, size);
+        }
+        return labels.message("seasons.summary", locale,
+                withTopThree(IcuDates.month(latest.finishedSeason()), latest.players()));
+    }
+
     // 日付は言語ごとにICUに書かせる(引数は日時)。サーバーのタイムゾーンで前後の日にずれないよう、その日の正午(UTC)にする。
     public String seasonHeading(YearMonth season, Locale locale) {
         return labels.message("season.heading", locale, IcuDates.month(season));
@@ -476,24 +511,62 @@ public class PageSummaries {
         return labels.message("season.summary", locale, withTopThree(IcuDates.month(season), players));
     }
 
+    /** @param size 画面に載せる人数 */
+    public String playerRankingTitle(int size, Locale locale) {
+        return labels.message("playerRanking.seo.title", locale, size);
+    }
+
+    /** 今シーズンの上位3人の名前とレーティング。3人そろわない・前のシーズンの順位を出しているときは書かない。 */
+    public String playerRankingSummary(PlayerRanking ranking, int size, Locale locale) {
+        if (!hasCurrentTopThree(ranking)) {
+            return labels.message("playerRanking.world.lead", locale, size);
+        }
+        return labels.message("playerRanking.world.summary", locale, withTopThree(size, ranking.players()));
+    }
+
     /**
-     * 国別の個人ランキング画面の見出し・タイトル。「クラロワ 日本 ランキング」のような国名つきの検索の受け皿にするため、
-     * 国を選んだ画面ではタイトルにも国名を入れる(2026-10)。
+     * 国別の個人ランキング画面の見出し。「クラロワ 日本 ランキング」のような国名つきの検索の受け皿にするため、
+     * 国を選んだ画面ではタイトルにも見出しにも国名を入れる(2026-10)。
      */
+    public String countryPlayerRankingHeading(String countryName, Locale locale) {
+        return labels.message("playerRanking.country.heading", locale, countryName);
+    }
+
     public String countryPlayerRankingTitle(String countryName, Locale locale) {
-        return labels.message("playerRanking.country.title", locale, countryName);
+        return labels.message("playerRanking.country.seo.title", locale, countryName);
     }
 
     /** 今シーズンの上位3人の名前とレーティング。3人そろわない・前のシーズンの順位を出しているときは国名だけの文にする。 */
     public String countryPlayerRankingSummary(String countryName, PlayerRanking ranking, Locale locale) {
-        if (!ranking.isCurrentSeason() || ranking.players().size() < 3) {
+        if (!hasCurrentTopThree(ranking)) {
             return labels.message("playerRanking.country.lead", locale, countryName);
         }
         return labels.message("playerRanking.country.summary", locale, withTopThree(countryName, ranking.players()));
     }
 
+    private static boolean hasCurrentTopThree(PlayerRanking ranking) {
+        return ranking.isCurrentSeason() && ranking.players().size() >= 3;
+    }
+
+    /** @param size 画面に載せるクランの数 */
+    public String clanRankingTitle(int size, Locale locale) {
+        return labels.message("ranking.seo.title", locale, size);
+    }
+
+    /** 上位3クランの名前。クランスコアは上位が上限で並ぶので書かない。3クランそろわなければ名前も書かない。 */
+    public String clanRankingSummary(List<ClanRankingResponse.RankedClan> clans, int size, Locale locale) {
+        if (clans.size() < 3) {
+            return labels.message("ranking.world.lead", locale, size);
+        }
+        return labels.message("ranking.world.summary", locale, withTopThreeClans(size, clans));
+    }
+
+    public String countryClanRankingHeading(String countryName, Locale locale) {
+        return labels.message("ranking.country.heading", locale, countryName);
+    }
+
     public String countryClanRankingTitle(String countryName, Locale locale) {
-        return labels.message("ranking.country.title", locale, countryName);
+        return labels.message("ranking.country.seo.title", locale, countryName);
     }
 
     /** 上位3クランの名前。3クランそろわなければ国名だけの文にする。 */
@@ -502,9 +575,7 @@ public class PageSummaries {
         if (clans.size() < 3) {
             return labels.message("ranking.country.lead", locale, countryName);
         }
-        List<Object> args = new ArrayList<>(List.of(countryName));
-        clans.stream().limit(3).forEach(clan -> args.add(GameText.stripFormatting(clan.name())));
-        return labels.message("ranking.country.summary", locale, args.toArray());
+        return labels.message("ranking.country.summary", locale, withTopThreeClans(countryName, clans));
     }
 
     private static String list(Collection<?> items, Locale locale) {
@@ -518,6 +589,13 @@ public class PageSummaries {
             args.add(GameText.stripFormatting(player.name()));
             args.add(player.eloRating());
         });
+        return args.toArray();
+    }
+
+    /** 1つ目の引数の後に、上位3クランの名前を並べる。 */
+    private static Object[] withTopThreeClans(Object first, List<ClanRankingResponse.RankedClan> clans) {
+        List<Object> args = new ArrayList<>(List.of(first));
+        clans.stream().limit(3).forEach(clan -> args.add(GameText.stripFormatting(clan.name())));
         return args.toArray();
     }
 

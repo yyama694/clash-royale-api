@@ -155,8 +155,11 @@ public class RankingService {
         }
     }
 
-    // 代わりに出すだけなので、取れなくても「今シーズンにまだ誰もいない」という事実のほうを伝える。
-    private PlayerRanking latestFinishedSeason(int limit) {
+    /**
+     * 最新の終わったシーズンの最終順位の先頭から limit 人。今シーズンにまだ誰もいないときの代わりや、説明文の上位の名前に使う。
+     * 付け足しの情報なので、取れなくても例外にせず空のものを返す。
+     */
+    public PlayerRanking latestFinishedSeason(int limit) {
         try {
             String seasonId = apiClient.getLatestFinishedSeasonId();
             if (seasonId == null) {
