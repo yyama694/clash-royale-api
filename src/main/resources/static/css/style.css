@@ -878,6 +878,14 @@ td.cell-rank {
     white-space: nowrap;
 }
 
+/* 「最高」の付く言語では長く、折り返さないとスマホ幅で画面ごと横にはみ出す。 */
+.battle-opponents .world-rank-badge,
+.matchup .side .world-rank-badge {
+    white-space: normal;
+    overflow-wrap: normal;
+    border-radius: 0.8rem;
+}
+
 thead th a {
     color: inherit;
     text-decoration: none;

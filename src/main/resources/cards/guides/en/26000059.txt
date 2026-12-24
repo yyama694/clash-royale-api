@@ -10,7 +10,7 @@ Each hog has 1,337 hitpoints at level 16 and deals 118 damage every 1.2 seconds.
 ## How to use it
 Because there are four of them, a single-target troop or a single building has a hard time stopping them all, and some of them reach the tower.
 Among the top 1,000 players, nearly 9 in 10 who use Royal Hogs also run Archer Queen, and Skeletons, Earthquake, Royal Delivery and The Log are common partners. Decks of top players include a 2.9-average-Elixir version built around Archer Queen, Earthquake, Royal Delivery, Cannon and cheap cards, and a version with Royal Recruits, Goblin Cage and Zappies.
-Earthquake deals 455 damage per second to buildings, which makes it good for breaking buildings placed in the hogs' way.
+Earthquake deals 458 damage per second to buildings, which makes it good for breaking buildings placed in the hogs' way.
 
 ## How to counter it
 - Hit them together with area damage: at the same level, Valkyrie kills one in 4 hits and damages several at once if they are bunched up.

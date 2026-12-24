@@ -725,7 +725,7 @@ class ViewMapperTest {
         assertEquals("2024年3月シーズンの世界の最終順位", opponent.title());
 
         BattleDetailView detail = mapper.toBattleDetail(battle, "#VIEWER", marks, Locale.JAPANESE);
-        assertEquals("世界123位", detail.team().getFirst().worldRank().label());
+        assertEquals("最高 世界123位", detail.team().getFirst().worldRank().label());
         assertEquals("今シーズンの世界の最高順位", detail.team().getFirst().worldRank().title());
         assertNull(mapper.toBattleSummaries(List.of(battle), "#VIEWER", Map.of(), Locale.JAPANESE)
                 .getFirst().opponents().getFirst().worldRank());
