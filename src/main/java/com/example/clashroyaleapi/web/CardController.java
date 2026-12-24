@@ -86,7 +86,10 @@ public class CardController {
             model.addAttribute("collectedAt", timeFormatter.instant(current.collectedAt(), locale));
             model.addAttribute("seasonNotice", viewMapper.topDecksSeasonNotice(current.finishedSeason(), locale));
         } else {
-            model.addAttribute("groups", viewMapper.toCardCatalog(cardService.catalog(), locale));
+            List<CardService.CardGroup> groups = cardService.catalog();
+            model.addAttribute("groups", viewMapper.toCardCatalog(groups, locale));
+            model.addAttribute("pageTitle", pageSummaries.cardsTitle(locale));
+            model.addAttribute("pageDescription", pageSummaries.cardsSummary(groups, locale));
         }
         model.addAttribute("elixirCosts", cardService.elixirCosts());
         return "cards";

@@ -64,6 +64,7 @@
       "@context": "https://schema.org",
       "@type": "WebSite",
       "name": "[(#{app.name})]",
+      "alternateName": "[(${#strings.substringAfter(siteBaseUrl, '://')})]",
       "url": "[(${siteBaseUrl})]/",
       "description": "[(#{app.description})]",
       "inLanguage": ["[(${#strings.listJoin(languageCodes, '","')})]"],
