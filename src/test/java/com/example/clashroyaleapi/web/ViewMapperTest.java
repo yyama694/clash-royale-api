@@ -25,6 +25,7 @@ import com.example.clashroyaleapi.domain.SeasonRankLog;
 import com.example.clashroyaleapi.domain.SimilarDecks;
 import com.example.clashroyaleapi.domain.TopDecks;
 import com.example.clashroyaleapi.domain.WorldRankMark;
+import com.example.clashroyaleapi.service.CardIcon;
 import com.example.clashroyaleapi.service.CardImageService;
 import com.example.clashroyaleapi.service.CardService;
 import com.example.clashroyaleapi.service.PlayerRanking;
@@ -97,9 +98,39 @@ class ViewMapperTest {
         when(labels.cardName(anyString(), any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(labels.rarity(anyString(), any())).thenAnswer(invocation -> invocation.getArgument(0));
         cardImages = mock(CardImageService.class);
-        when(cardImages.formIconUrl(any(), any(), any())).thenAnswer(invocation -> invocation.getArgument(2));
-        when(cardImages.normalIconUrl(any(), any())).thenAnswer(invocation -> invocation.getArgument(1));
+        when(cardImages.formIcon(any(), any(), any())).thenAnswer(invocation -> icon(invocation.getArgument(2)));
+        when(cardImages.normalIcon(any(), any())).thenAnswer(invocation -> icon(invocation.getArgument(1)));
         viewMapper = new ViewMapper(labels, mock(CountryNames.class), mock(TimeFormatter.class), cardImages);
+    }
+
+    private static CardIcon icon(String url) {
+        return url == null ? null : new CardIcon(url, url, url);
+    }
+
+    @Test
+    void カードの画像は見せる大きさに合うものを使う() {
+        ViewMapper mapper = new ViewMapper(new LabelResolver(IcuMessageSource.forBasename("messages")),
+                mock(CountryNames.class), mock(TimeFormatter.class), cardImages);
+        when(cardImages.normalIcon(any(), any())).thenReturn(new CardIcon("large", "thumb", "mini"));
+        CardsResponse.Card knight = new CardsResponse.Card(1, "Knight", 16, null, 3, "common",
+                new CardsResponse.Card.IconUrls("knight.png", null, null));
+        BattleLogEntry battle = duel(List.of(new BattleLogEntry.Participant("#VIEWER", "Viewer", 1,
+                List.of(new BattleLogEntry.Card(1, "Knight", 16, 16, 3, null,
+                        new BattleLogEntry.IconUrls("knight.png", null, null))), List.of(), null)));
+        DailyQuiz quiz = new DailyQuiz(LocalDate.of(2026, 12, 24), 52, List.of(
+                new QuizQuestion.Elixir(1, false, List.of(1, 2, 3, 4), 2),
+                new QuizQuestion.HpOrder(List.of(new QuizQuestion.HpCard(1, null, 2822))),
+                new QuizQuestion.Hits(1, new QuizQuestion.HpCard(1, null, 2822), 202, List.of(12, 13, 14, 15), 2)));
+
+        CardView inDeck = mapper.toBattleDetail(battle, "viewer", Map.of(), Locale.JAPANESE).team().get(0).cards().get(0);
+        List<QuizView.Question> questions = mapper.toQuiz(quiz, Map.of(1, knight), stats(), Locale.JAPANESE).questions();
+
+        assertEquals("thumb", inDeck.iconUrl());
+        assertEquals("mini", inDeck.miniIconUrl());
+        assertEquals("large", mapper.toCardDetail(knight, stats(), Locale.JAPANESE).iconUrl());
+        assertEquals("large", questions.get(0).cards().get(0).iconUrl());
+        assertEquals("thumb", questions.get(1).cards().get(0).iconUrl());
+        assertEquals(List.of("large", "large"), questions.get(2).cards().stream().map(QuizView.Card::iconUrl).toList());
     }
 
     @Test
@@ -633,7 +664,7 @@ class ViewMapperTest {
 
     @Test
     void 置き場所にまだ無い形の画像はデッキでは通常の画像にしカード詳細では出さない() {
-        when(cardImages.formIconUrl("Electro Giant", CardForm.EVOLUTION, "evolution.png")).thenReturn(null);
+        when(cardImages.formIcon("Electro Giant", CardForm.EVOLUTION, "evolution.png")).thenReturn(null);
         BattleLogEntry.IconUrls icons = new BattleLogEntry.IconUrls("normal.png", "evolution.png", "hero.png");
         BattleLogEntry battle = duel(List.of(new BattleLogEntry.Participant("#VIEWER", "Viewer", 1,
                 List.of(new BattleLogEntry.Card(1, "Electro Giant", 16, 16, 7, 1, icons)), List.of(), null)));
@@ -651,7 +682,7 @@ class ViewMapperTest {
 
     @Test
     void 公式APIに形の画像が無くても代わりの画像があればデッキとカード詳細に出す() {
-        when(cardImages.formIconUrl("Giant", CardForm.EVOLUTION, null)).thenReturn("/images/cards/giant-evolution.png");
+        when(cardImages.formIcon("Giant", CardForm.EVOLUTION, null)).thenReturn(icon("/images/cards/giant-evolution.png"));
         BattleLogEntry.IconUrls icons = new BattleLogEntry.IconUrls("normal.png", null, "hero.png");
         BattleLogEntry battle = duel(List.of(new BattleLogEntry.Participant("#VIEWER", "Viewer", 1,
                 List.of(new BattleLogEntry.Card(1, "Giant", 14, 14, 5, 1, icons)), List.of(), null)));
@@ -668,7 +699,7 @@ class ViewMapperTest {
 
     @Test
     void 新カードの通常の画像が置き場所に無ければデッキとカード詳細に代わりの画像を出す() {
-        when(cardImages.normalIconUrl("Barbarian King", "king.png")).thenReturn("/images/cards/barbarian-king.png");
+        when(cardImages.normalIcon("Barbarian King", "king.png")).thenReturn(icon("/images/cards/barbarian-king.png"));
         BattleLogEntry.IconUrls icons = new BattleLogEntry.IconUrls("king.png", null, null);
         BattleLogEntry battle = duel(List.of(new BattleLogEntry.Participant("#VIEWER", "Viewer", 1,
                 List.of(new BattleLogEntry.Card(1, "Barbarian King", 6, 6, 7, 0, icons)), List.of(), null)));
@@ -1083,7 +1114,7 @@ class ViewMapperTest {
 
     @Test
     void 地上に出すと別のコストになるカードはカード詳細に地上の形のコストと画像を出す() {
-        when(cardImages.groundIconUrl("Spirit Empress")).thenReturn("/images/cards/spirit-empress-ground.png");
+        when(cardImages.groundIcon("Spirit Empress")).thenReturn(icon("/images/cards/spirit-empress-ground.png"));
         CardsResponse.Card empress = new CardsResponse.Card(28000025, "Spirit Empress", 8, 3, 6, "legendary",
                 new CardsResponse.Card.IconUrls("empress.png", null, null));
         CardsResponse.Card knight = new CardsResponse.Card(26000000, "Knight", 16, 1, 3, "common",
@@ -1186,7 +1217,7 @@ class ViewMapperTest {
     void クイズの地上の形は地上の画像と名前で出しどちらの形かを問題文で言いもう一方のコストを添える() {
         ViewMapper mapper = new ViewMapper(new LabelResolver(IcuMessageSource.forBasename("messages")),
                 mock(CountryNames.class), mock(TimeFormatter.class), cardImages);
-        when(cardImages.groundIconUrl("Spirit Empress")).thenReturn("/images/cards/spirit-empress-ground.png");
+        when(cardImages.groundIcon("Spirit Empress")).thenReturn(icon("/images/cards/spirit-empress-ground.png"));
         CardsResponse.Card empress = new CardsResponse.Card(28000025, "Spirit Empress", 8, 3, 6, "legendary",
                 new CardsResponse.Card.IconUrls("empress.png", null, null));
         CardsResponse.Card knight = new CardsResponse.Card(26000000, "Knight", 16, 1, 3, "common",

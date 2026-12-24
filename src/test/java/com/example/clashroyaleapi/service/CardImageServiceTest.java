@@ -12,11 +12,13 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -39,10 +41,10 @@ class CardImageServiceTest {
                 card(3, "zap.png", null, null)), List.of()));
         when(imageClient.exists(anyString())).thenReturn(true);
         service = new CardImageService(apiClient, imageClient,
-                Map.of(new CardImageService.FormIcon("Card2", CardForm.HERO), "/images/giant-hero.png",
-                        new CardImageService.FormIcon("Card3", CardForm.EVOLUTION), "/images/zap-evo.png",
-                        new CardImageService.FormIcon("Card3", CardForm.NORMAL), "/images/zap.png"),
-                path -> path.replace(".png", "-abc123.png"));
+                Map.of(new CardImageService.FormIcon("Card2", CardForm.HERO), "/images/cards/giant-hero.png",
+                        new CardImageService.FormIcon("Card3", CardForm.EVOLUTION), "/images/cards/zap-evo.png",
+                        new CardImageService.FormIcon("Card3", CardForm.NORMAL), "/images/cards/zap.png"),
+                path -> path.replace(".", "-abc123."));
     }
 
     @Test
@@ -52,14 +54,14 @@ class CardImageServiceTest {
         service.refresh();
 
         assertNull(giantEvolution());
-        assertEquals("knight-evo.png", service.formIconUrl("Card1", CardForm.EVOLUTION, "knight-evo.png"));
-        assertEquals("knight-hero.png", service.formIconUrl("Card1", CardForm.HERO, "knight-hero.png"));
-        assertNull(service.formIconUrl("Card1", CardForm.EVOLUTION, null));
+        assertEquals(CardIcon.unscaled("knight-evo.png"), service.formIcon("Card1", CardForm.EVOLUTION, "knight-evo.png"));
+        assertEquals(CardIcon.unscaled("knight-hero.png"), service.formIcon("Card1", CardForm.HERO, "knight-hero.png"));
+        assertNull(service.formIcon("Card1", CardForm.EVOLUTION, null));
     }
 
     @Test
     void 地上のエリクサーがあるカードにはすべて地上の形の画像を置いてある() {
-        CardImageService real = new CardImageService(apiClient, imageClient, Map.of(), path -> path);
+        CardImageService real = withRealImages();
         CardStats stats = new CardStatsService().stats();
 
         List<String> cards = stats.byCard().keySet().stream()
@@ -68,23 +70,60 @@ class CardImageServiceTest {
 
         assertFalse(cards.isEmpty());
         for (String card : cards) {
-            String url = real.groundIconUrl(card);
-            assertNotNull(url, card);
-            assertNotNull(getClass().getResource("/static" + url), url);
+            assertScaled(real.groundIcon(card));
         }
-        assertNull(real.groundIconUrl("Knight"));
+        assertNull(real.groundIcon("Knight"));
     }
 
     @Test
-    void 代わりの画像はすべて置いてある() {
-        for (String path : CardImageService.SUBSTITUTES.values()) {
+    void 代わりの画像はすべて縮めたものも置いてある() {
+        CardImageService real = withRealImages();
+        CardImageService.SUBSTITUTES.forEach((icon, path) -> {
             assertNotNull(getClass().getResource("/static" + path), path);
+            assertScaled(real.formIcon(icon.card(), icon.form(), null));
+        });
+    }
+
+    @Test
+    void 縮めた画像はどの幅にも同じカードがそろっている() {
+        Set<String> thumbs = Set.copyOf(CardImageService.scaledImages(190));
+
+        assertFalse(thumbs.isEmpty());
+        assertEquals(thumbs, Set.copyOf(CardImageService.scaledImages(95)));
+        assertEquals(thumbs, Set.copyOf(CardImageService.scaledImages(285)));
+    }
+
+    @Test
+    void 公式の画像も代わりの画像も縮めたものがあれば見せる大きさごとのURLにする() {
+        service.useScaledImages(List.of("cardheroes/abc.webp", "local/zap-evo.webp"));
+
+        assertEquals(new CardIcon("/images/cards/285/cardheroes/abc-abc123.webp",
+                        "/images/cards/190/cardheroes/abc-abc123.webp", "/images/cards/95/cardheroes/abc-abc123.webp"),
+                service.formIcon("Card1", CardForm.HERO, "https://api-assets.clashroyale.com/cardheroes/300/abc.png"));
+        assertEquals(new CardIcon("/images/cards/285/local/zap-evo-abc123.webp",
+                        "/images/cards/190/local/zap-evo-abc123.webp", "/images/cards/95/local/zap-evo-abc123.webp"),
+                service.formIcon("Card3", CardForm.EVOLUTION, null));
+        // 通常・限界突破・ヒーローは同じファイル名でフォルダだけが違うので、名前だけで取り違えない
+        String normal = "https://api-assets.clashroyale.com/cards/300/abc.png";
+        assertEquals(CardIcon.unscaled(normal), service.normalIcon("Card1", normal));
+    }
+
+    private CardImageService withRealImages() {
+        CardImageService real = new CardImageService(apiClient, imageClient, CardImageService.SUBSTITUTES, path -> path);
+        real.loadScaledImages();
+        return real;
+    }
+
+    private void assertScaled(CardIcon icon) {
+        for (String url : List.of(icon.large(), icon.thumb(), icon.mini())) {
+            assertTrue(url.endsWith(".webp"), url);
+            assertNotNull(getClass().getResource("/static" + url), url);
         }
     }
 
     @Test
     void 確かめる前はURLをそのまま使う() {
-        assertEquals("giant-evo.png", giantEvolution());
+        assertEquals(CardIcon.unscaled("giant-evo.png"), giantEvolution());
     }
 
     @Test
@@ -95,7 +134,7 @@ class CardImageServiceTest {
 
         service.refresh();
 
-        assertEquals("giant-evo.png", giantEvolution());
+        assertEquals(CardIcon.unscaled("giant-evo.png"), giantEvolution());
     }
 
     @Test
@@ -107,7 +146,7 @@ class CardImageServiceTest {
         service.refresh();
 
         assertNull(giantEvolution());
-        assertEquals("knight-evo.png", service.formIconUrl("Card1", CardForm.EVOLUTION, "knight-evo.png"));
+        assertEquals(CardIcon.unscaled("knight-evo.png"), service.formIcon("Card1", CardForm.EVOLUTION, "knight-evo.png"));
     }
 
     @Test
@@ -126,22 +165,22 @@ class CardImageServiceTest {
         when(imageClient.exists("giant-hero.png")).thenReturn(false);
         service.refresh();
 
-        assertEquals("/images/giant-hero-abc123.png", service.formIconUrl("Card2", CardForm.HERO, "giant-hero.png"));
+        assertEquals(CardIcon.unscaled("/images/cards/giant-hero-abc123.png"), service.formIcon("Card2", CardForm.HERO, "giant-hero.png"));
     }
 
     @Test
     void 公式APIに形の画像のURLが無くても代わりの画像があればそれを使う() {
         service.refresh();
 
-        assertEquals("/images/zap-evo-abc123.png", service.formIconUrl("Card3", CardForm.EVOLUTION, null));
-        assertNull(service.formIconUrl("Card3", CardForm.HERO, null));
+        assertEquals(CardIcon.unscaled("/images/cards/zap-evo-abc123.png"), service.formIcon("Card3", CardForm.EVOLUTION, null));
+        assertNull(service.formIcon("Card3", CardForm.HERO, null));
     }
 
     @Test
     void 代わりの画像があっても置き場所にあれば公式の画像を使う() {
         service.refresh();
 
-        assertEquals("giant-hero.png", service.formIconUrl("Card2", CardForm.HERO, "giant-hero.png"));
+        assertEquals(CardIcon.unscaled("giant-hero.png"), service.formIcon("Card2", CardForm.HERO, "giant-hero.png"));
     }
 
     @Test
@@ -149,15 +188,15 @@ class CardImageServiceTest {
         when(imageClient.exists("zap.png")).thenReturn(false);
         service.refresh();
 
-        assertEquals("/images/zap-abc123.png", service.normalIconUrl("Card3", "zap.png"));
+        assertEquals(CardIcon.unscaled("/images/cards/zap-abc123.png"), service.normalIcon("Card3", "zap.png"));
     }
 
     @Test
     void 通常の画像は代わりの画像があっても置き場所にあれば公式の画像を使う() {
         service.refresh();
 
-        assertEquals("zap.png", service.normalIconUrl("Card3", "zap.png"));
-        assertEquals("/images/zap-abc123.png", service.normalIconUrl("Card3", null));
+        assertEquals(CardIcon.unscaled("zap.png"), service.normalIcon("Card3", "zap.png"));
+        assertEquals(CardIcon.unscaled("/images/cards/zap-abc123.png"), service.normalIcon("Card3", null));
     }
 
     @Test
@@ -165,12 +204,12 @@ class CardImageServiceTest {
         when(imageClient.exists("knight.png")).thenReturn(false);
         service.refresh();
 
-        assertEquals("knight.png", service.normalIconUrl("Card1", "knight.png"));
+        assertEquals(CardIcon.unscaled("knight.png"), service.normalIcon("Card1", "knight.png"));
         verify(imageClient, never()).exists("knight.png");
     }
 
-    private String giantEvolution() {
-        return service.formIconUrl("Card2", CardForm.EVOLUTION, "giant-evo.png");
+    private CardIcon giantEvolution() {
+        return service.formIcon("Card2", CardForm.EVOLUTION, "giant-evo.png");
     }
 
     private static CardsResponse.Card card(int id, String medium, String evolution, String hero) {
