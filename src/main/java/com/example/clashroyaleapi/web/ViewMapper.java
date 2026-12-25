@@ -1605,7 +1605,6 @@ public class ViewMapper {
                 .toList();
     }
 
-    /** 対戦相手の名前の横の印。今シーズンは最高順位、過去はそのシーズンの最終順位(説明にシーズンを出す)。 */
     /** 世界ランキングに載ったことのあるプレイヤーが公式APIに見つからないときに、エラー画面に出す文。 */
     public String toMissingPlayerMessage(WorldRankMark mark, Locale locale) {
         return mark.currentSeason()
@@ -1614,6 +1613,7 @@ public class ViewMapper {
                         IcuDates.month(mark.finalSeason()));
     }
 
+    /** 対戦相手の名前の横の印。今シーズンは最高順位、過去はそのシーズンの最終順位(説明にシーズンを出す)。 */
     private WorldRankMarkView toWorldRankMark(String tag, Map<String, WorldRankMark> worldRanks, Locale locale) {
         WorldRankMark mark = tag == null ? null : worldRanks.get(Tags.normalize(tag));
         if (mark == null) {

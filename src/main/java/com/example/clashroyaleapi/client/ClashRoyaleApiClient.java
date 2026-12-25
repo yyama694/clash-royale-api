@@ -59,24 +59,6 @@ public class ClashRoyaleApiClient {
 
     @Cacheable(cacheNames = "players", key = TAG_KEY)
     public PlayerResponse getPlayer(String tag) {
-        return fetchPlayer(tag);
-    }
-
-    /**
-     * 公式APIにそのプレイヤーがいるか。いないと分かったとき(404)だけ false にし、混雑や通信エラーは例外のまま投げる
-     * (例外はキャッシュに載らないので、次に聞かれたときに確かめ直す)。
-     */
-    @Cacheable(cacheNames = "playerExistence", key = TAG_KEY)
-    public boolean playerExists(String tag) {
-        try {
-            fetchPlayer(tag);
-            return true;
-        } catch (PlayerNotFoundException e) {
-            return false;
-        }
-    }
-
-    private PlayerResponse fetchPlayer(String tag) {
         return forPlayer(tag, () -> {
             PlayerResponse player = call(() -> restClient.get()
                     .uri("/players/{tag}", Tags.normalize(tag))
@@ -84,6 +66,20 @@ public class ClashRoyaleApiClient {
                     .body(PlayerResponse.class));
             return requireFound(player, ResourceNotFoundException.ANY, "player " + tag);
         });
+    }
+
+    /**
+     * 公式APIにそのプレイヤーがいるか(応答の中身は読まない)。いないと分かったとき(404)だけ false にし、混雑や通信エラーは
+     * 例外のまま投げる。例外はキャッシュに載らないので、次に聞かれたときに確かめ直す。
+     */
+    @Cacheable(cacheNames = "playerExistence", key = TAG_KEY)
+    public boolean playerExists(String tag) {
+        try {
+            call(() -> restClient.get().uri("/players/{tag}", Tags.normalize(tag)).retrieve().toBodilessEntity());
+            return true;
+        } catch (ResourceNotFoundException e) {
+            return false;
+        }
     }
 
     @Cacheable(cacheNames = "clans", key = TAG_KEY)
