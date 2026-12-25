@@ -1694,6 +1694,12 @@ td.cell-action {
     margin-bottom: 0;
 }
 
+/* 枠の中は狭いので、スマホ幅でもボタンが入力欄の横に収まるようにする。 */
+.search-help .search-form label {
+    flex-basis: 150px;
+    min-width: 0;
+}
+
 .result-list {
     list-style: none;
     margin: 0;
