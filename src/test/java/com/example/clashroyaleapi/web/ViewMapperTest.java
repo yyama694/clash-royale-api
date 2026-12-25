@@ -944,12 +944,30 @@ class ViewMapperTest {
         SeasonRankLog.Point later = new SeasonRankLog.Point(Instant.parse("2026-10-16T13:16:00Z"), 223, 2338, 1000);
         SeasonRankLog.Point best = new SeasonRankLog.Point(Instant.parse("2026-10-16T14:16:00Z"), 60, 2500, 1000);
 
-        assertEquals("今シーズンの最高は75位(10/7・当時133人中)",
-                mapper.toRankHistory(List.of(early, later), Locale.JAPANESE).best());
+        SeasonRankLog.History history = new SeasonRankLog.History(List.of(early, later), true);
+
+        assertEquals("今シーズンの最高は75位(10/7・当時133人中)", mapper.toRankHistory(history, Locale.JAPANESE).best());
         assertEquals("Best this season: #75 (10/7, when only 133 players were ranked)",
-                mapper.toRankHistory(List.of(early, later), Locale.ENGLISH).best());
-        assertEquals("今シーズンの最高は60位(10/16)",
-                mapper.toRankHistory(List.of(early, later, best), Locale.JAPANESE).best());
+                mapper.toRankHistory(history, Locale.ENGLISH).best());
+        assertEquals("今シーズンの最高は60位(10/16)", mapper.toRankHistory(
+                new SeasonRankLog.History(List.of(early, later, best), true), Locale.JAPANESE).best());
+    }
+
+    @Test
+    void 順位の推移の右端は_最新の記録に載っていない人なら最後に載った日付を付ける() {
+        ViewMapper mapper = new ViewMapper(new LabelResolver(IcuMessageSource.forBasename("messages")),
+                mock(CountryNames.class), mock(TimeFormatter.class), mock(CardImageService.class));
+        List<SeasonRankLog.Point> points = List.of(
+                new SeasonRankLog.Point(Instant.parse("2026-12-21T10:46:00Z"), 5, 3400, 1000),
+                new SeasonRankLog.Point(Instant.parse("2026-12-22T11:46:00Z"), 3, 3450, 1000));
+        SeasonRankLog.History listed = new SeasonRankLog.History(points, true);
+        SeasonRankLog.History unlisted = new SeasonRankLog.History(points, false);
+
+        assertEquals("世界3位", mapper.toRankHistory(listed, Locale.JAPANESE).endLabel());
+        assertEquals("12/22 世界3位", mapper.toRankHistory(unlisted, Locale.JAPANESE).endLabel());
+        assertEquals("#3 worldwide (12/22)", mapper.toRankHistory(unlisted, Locale.ENGLISH).endLabel());
+        assertEquals("Weltweit Platz 3 (22.12.)", mapper.toRankHistory(unlisted, Locale.GERMAN).endLabel());
+        assertEquals("3e mondial (22/12)", mapper.toRankHistory(unlisted, Locale.FRENCH).endLabel());
     }
 
     @Test

@@ -12,7 +12,6 @@ import com.example.clashroyaleapi.domain.PlayerBattleStats;
 import com.example.clashroyaleapi.domain.PlayerNameSearch;
 import com.example.clashroyaleapi.domain.PlayerSearchResult;
 import com.example.clashroyaleapi.domain.ProPlayer;
-import com.example.clashroyaleapi.domain.SeasonRankLog;
 import com.example.clashroyaleapi.domain.WinLoseStreak;
 import com.example.clashroyaleapi.service.CardService;
 import com.example.clashroyaleapi.service.PlayerService;
@@ -182,8 +181,9 @@ public class PlayerController {
 
     /** 今シーズンに世界上位1000人に入ったことのある人だけ。それ以外は null で、欄ごと出さない。 */
     private RankHistoryView rankHistoryOf(PlayerResponse player, Locale locale) {
-        List<SeasonRankLog.Point> points = rankingHistoryService.seasonHistory(player.tag());
-        return points.isEmpty() ? null : viewMapper.toRankHistory(points, locale);
+        return rankingHistoryService.seasonHistory(player.tag())
+                .map(history -> viewMapper.toRankHistory(history, locale))
+                .orElse(null);
     }
 
     @GetMapping("/{tag}/battles/{battleTime}")

@@ -883,11 +883,12 @@ public class ViewMapper {
         return new SimilarDecksView(text, similar.cardIds(), similar.selfExcluded());
     }
 
-    /** 記録の間がこれより空いたら、線を切る(1000位より下にいた間と、記録が止まっていた間)。 */
+    /** 記録の間がこれより空いたら、線を切る(ランキングに載っていなかった間と、記録が止まっていた間)。 */
     static final Duration RANK_HISTORY_GAP = Duration.ofMinutes(90);
 
-    /** @param points 古い順で2点以上 */
-    public RankHistoryView toRankHistory(List<SeasonRankLog.Point> points, Locale locale) {
+    /** @param history 2点以上 */
+    public RankHistoryView toRankHistory(SeasonRankLog.History history, Locale locale) {
+        List<SeasonRankLog.Point> points = history.points();
         long from = points.getFirst().at().getEpochSecond();
         long to = points.getLast().at().getEpochSecond();
         RankAxis axis = rankAxis(points.stream().mapToInt(SeasonRankLog.Point::rank).min().orElseThrow(),
@@ -954,8 +955,10 @@ public class ViewMapper {
         String bestLabel = best.rankingIncomplete()
                 ? labels.message("rankHistory.bestEarly", locale, best.rank(), bestDay, best.ranked())
                 : labels.message("rankHistory.best", locale, best.rank(), bestDay);
-        return new RankHistoryView(segments, yTicks, xTicks, percent(1.0), percent(endY),
-                labels.message("player.ranked.rank", locale, last.rank()), endY < 0.2, bestLabel,
+        String endLabel = history.listedNow()
+                ? labels.message("player.ranked.rank", locale, last.rank())
+                : labels.message("rankHistory.lastListed", locale, last.rank(), dayFormat.format(Date.from(last.at())));
+        return new RankHistoryView(segments, yTicks, xTicks, percent(1.0), percent(endY), endLabel, endY < 0.2, bestLabel,
                 json.toString(), labels.message("rankHistory.point", locale, "{rank}", "{rating}"), top, bottom);
     }
 

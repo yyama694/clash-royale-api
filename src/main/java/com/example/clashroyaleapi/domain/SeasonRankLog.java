@@ -33,6 +33,16 @@ public final class SeasonRankLog {
         }
     }
 
+    /**
+     * 1人の推移。
+     *
+     * @param points    古い順。一度も上位に入っていなければ空
+     * @param listedNow 最後に受け取った記録に載っているか。載っていなければ、最後の点は今の順位ではない
+     *                  (作り直しで崩れた記録を捨てている間は、載っているか分からないので false)
+     */
+    public record History(List<Point> points, boolean listedNow) {
+    }
+
     /** 記録は公式APIが返せる上限の1000人まで取る(RankingService.MAX_PLAYER_RANKING_SIZE) */
     static final int FULL_SIZE = 1000;
     static final int FLOOR_DROP_LIMIT = 20;
@@ -109,9 +119,9 @@ public final class SeasonRankLog {
         return true;
     }
 
-    /** そのプレイヤーの推移(古い順)。一度も上位に入っていなければ空。 */
-    public synchronized List<Point> of(String tag) {
-        return List.copyOf(byTag.getOrDefault(Tags.normalize(tag), List.of()));
+    public synchronized History of(String tag) {
+        List<Point> points = List.copyOf(byTag.getOrDefault(Tags.normalize(tag), List.of()));
+        return new History(points, !points.isEmpty() && points.getLast().at().equals(lastAt));
     }
 
     /**

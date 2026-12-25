@@ -30,7 +30,7 @@ class SeasonRankLogTest {
     }
 
     private static List<Integer> ranks(SeasonRankLog log, String tag) {
-        return log.of(tag).stream().map(SeasonRankLog.Point::rank).toList();
+        return log.of(tag).points().stream().map(SeasonRankLog.Point::rank).toList();
     }
 
     @Test
@@ -42,8 +42,8 @@ class SeasonRankLogTest {
 
         assertEquals(List.of(
                 new SeasonRankLog.Point(Instant.parse("2026-10-07T10:45:00Z"), 1, 3000, 1),
-                new SeasonRankLog.Point(Instant.parse("2026-10-07T11:15:00Z"), 1, 3020, 1)), log.of("#A"));
-        assertEquals(List.of(), log.of("#B"));
+                new SeasonRankLog.Point(Instant.parse("2026-10-07T11:15:00Z"), 1, 3020, 1)), log.of("#A").points());
+        assertEquals(List.of(), log.of("#B").points());
         assertEquals(Instant.parse("2026-10-07T11:15:00Z"), log.lastAt());
     }
 
@@ -55,7 +55,22 @@ class SeasonRankLogTest {
         assertFalse(log.add(snapshot("2026-11-02T10:00:00Z", "2026-10", entry(1, "#A", 2000))));
         assertTrue(log.add(snapshot("2026-10-07T09:00:00Z", "2026-09", entry(1, "#A", 3500))));
         assertEquals(List.of(new SeasonRankLog.Point(Instant.parse("2026-10-07T11:00:00Z"), 5, 3000, 1)),
-                log.of("#A"));
+                log.of("#A").points());
+    }
+
+    @Test
+    void 最後に受け取った記録に載っている人だけを_今も載っているとする() {
+        SeasonRankLog log = new SeasonRankLog("2026-09");
+        log.add(full("2026-10-09T09:00:00Z", 1200, entry(1, "#A", 1990), entry(2, "#B", 1980)));
+        log.add(full("2026-10-09T10:00:00Z", 1201, entry(1, "#A", 2000)));
+
+        assertTrue(log.of("#A").listedNow());
+        assertFalse(log.of("#B").listedNow());
+        assertFalse(log.of("#NONE").listedNow());
+
+        // 作り直しで崩れた記録は捨てるので、載っていても今の順位は分からない
+        log.add(full("2026-10-09T11:00:00Z", 1000, entry(1, "#A", 2000)));
+        assertFalse(log.of("#A").listedNow());
     }
 
     @Test
@@ -63,7 +78,7 @@ class SeasonRankLogTest {
         SeasonRankLog log = new SeasonRankLog("2026-09");
         log.add(snapshot("2026-10-07T11:00:00Z", "2026-09", entry(1, "#ABC", 3000)));
 
-        assertEquals(1, log.of("abc").size());
+        assertEquals(1, log.of("abc").points().size());
     }
 
     @Test
@@ -72,7 +87,7 @@ class SeasonRankLogTest {
         log.add(snapshot("2026-10-07T12:00:00Z", "2026-09", entry(1, "#B", 1800), entry(2, "#A", 1700)));
         log.add(full("2026-10-09T09:00:00Z", 1200, entry(1, "#A", 1900)));
 
-        List<SeasonRankLog.Point> points = log.of("#A");
+        List<SeasonRankLog.Point> points = log.of("#A").points();
         assertEquals(List.of(2, 1000), points.stream().map(SeasonRankLog.Point::ranked).toList());
         assertTrue(points.get(0).rankingIncomplete());
         assertFalse(points.get(1).rankingIncomplete());
@@ -103,9 +118,9 @@ class SeasonRankLogTest {
         log.add(full("2026-10-15T16:01:00Z", 2025, entry(1, "#TOP", 2682), entry(999, "#ME", 2017)));
         log.add(full("2026-10-15T16:46:00Z", 2029, entry(1, "#TOP", 2682)));
 
-        assertEquals(List.of(), log.of("#ME"));
+        assertEquals(List.of(), log.of("#ME").points());
         assertEquals(List.of(Instant.parse("2026-10-15T07:01:00Z"), Instant.parse("2026-10-15T16:46:00Z")),
-                log.of("#TOP").stream().map(SeasonRankLog.Point::at).toList());
+                log.of("#TOP").points().stream().map(SeasonRankLog.Point::at).toList());
         assertEquals(Instant.parse("2026-10-15T16:46:00Z"), log.lastAt());
     }
 
@@ -117,7 +132,7 @@ class SeasonRankLogTest {
         log.add(full("2026-10-15T07:31:00Z", 2029, entry(11, "#A", 2300)));
 
         assertEquals(List.of(11), ranks(log, "#A"));
-        assertEquals(List.of(), log.of("#B"));
+        assertEquals(List.of(), log.of("#B").points());
     }
 
     @Test

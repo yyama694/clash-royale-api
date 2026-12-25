@@ -121,13 +121,12 @@ public class RankingHistoryService {
      * 今シーズンの、そのプレイヤーの順位とレーティングの推移(1時間ごと、古い順)。
      * 記録が止まっているとき(シーズンの切り替え直後は前のシーズンの記録が最新のまま残る)と、2点に満たないときは空。
      */
-    public List<SeasonRankLog.Point> seasonHistory(String playerTag) {
+    public Optional<SeasonRankLog.History> seasonHistory(String playerTag) {
         SeasonRankLog log = seasonLog;
         if (log == null || log.lastAt() == null || isStale(log.lastAt())) {
-            return List.of();
+            return Optional.empty();
         }
-        List<SeasonRankLog.Point> points = log.of(playerTag);
-        return points.size() < 2 ? List.of() : points;
+        return Optional.of(log.of(playerTag)).filter(history -> history.points().size() >= 2);
     }
 
     /**

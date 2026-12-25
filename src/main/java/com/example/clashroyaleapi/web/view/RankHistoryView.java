@@ -7,10 +7,10 @@ import java.util.List;
  * 線はSVG(0〜1000の座標を縦横に引き伸ばす)、目盛りと最新の点はHTMLで重ねるので、位置は描画域に対する割合(%)で持つ。
  * 位置の文字列は小数点を「.」にしてある(CSSにそのまま書くため。表示言語の書式にしない)。
  *
- * @param segments    線の points 属性。1000位より下にいた間などで記録が途切れたところで分ける
+ * @param segments    線の points 属性。ランキングに載っていなかった間などで記録が途切れたところで分ける
  * @param yTicks      順位の目盛り(上が1位)
  * @param xTicks      日付(UTC)の目盛り
- * @param endLabel    最新の点に添える順位
+ * @param endLabel    最後の点に添える順位。最新の記録に載っていない人は、今の順位に見えないよう最後に載った日付を付ける
  * @param endBelow    最新の点が上端に近く、順位を点の下に出すとき true
  * @param best        今シーズンの最高順位とその日
  * @param pointsJson  ホバーの読み取り用。[[UNIX秒, 順位, レーティング], ...]
