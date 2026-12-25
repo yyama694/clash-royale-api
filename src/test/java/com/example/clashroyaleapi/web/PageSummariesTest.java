@@ -9,6 +9,7 @@ import com.example.clashroyaleapi.config.IcuMessageSource;
 import com.example.clashroyaleapi.domain.ClanWarParticipation;
 import com.example.clashroyaleapi.domain.LeaderHistory;
 import com.example.clashroyaleapi.domain.PlayerBattleStats;
+import com.example.clashroyaleapi.domain.ProPlayer;
 import com.example.clashroyaleapi.domain.RankingMovements;
 import com.example.clashroyaleapi.domain.RankingSnapshot;
 import com.example.clashroyaleapi.domain.WinLoseStreak;
@@ -63,7 +64,18 @@ class PageSummariesTest {
     @Test
     void プレイヤーのタイトルにタグと検索で打たれる語を入れる() {
         assertEquals(FSI + "Taro" + PDI + "(#ABC123)のクラロワ戦績・デッキ",
-                summaries.playerTitle(player(null), "Taro", Locale.JAPANESE));
+                summaries.playerTitle(player(null), "Taro", null, Locale.JAPANESE));
+    }
+
+    @Test
+    void ゲーム内の名前に活動名が入っていないプロは_タイトルに両方の名前を入れる() {
+        ProPlayer lucas = new ProPlayer("#ABC123", "LucasXGamer", ProPlayer.Kind.PRO, "BR", null, null);
+        ProPlayer dominik = new ProPlayer("#ABC123", "Dominik", ProPlayer.Kind.PRO, "DE", null, null);
+
+        assertEquals(FSI + "LucasXGamer / Lucas✨杰克" + PDI + "(#ABC123)のクラロワ戦績・デッキ",
+                summaries.playerTitle(player(null), "Lucas✨杰克", lucas, Locale.JAPANESE));
+        assertEquals(FSI + "SK Dominik" + PDI + "(#ABC123)のクラロワ戦績・デッキ",
+                summaries.playerTitle(player(null), "SK Dominik", dominik, Locale.JAPANESE));
     }
 
     @Test

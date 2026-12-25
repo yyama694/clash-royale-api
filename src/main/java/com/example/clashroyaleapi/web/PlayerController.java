@@ -11,6 +11,7 @@ import com.example.clashroyaleapi.domain.GameText;
 import com.example.clashroyaleapi.domain.PlayerBattleStats;
 import com.example.clashroyaleapi.domain.PlayerNameSearch;
 import com.example.clashroyaleapi.domain.PlayerSearchResult;
+import com.example.clashroyaleapi.domain.ProPlayer;
 import com.example.clashroyaleapi.domain.SeasonRankLog;
 import com.example.clashroyaleapi.domain.WinLoseStreak;
 import com.example.clashroyaleapi.service.CardService;
@@ -89,6 +90,9 @@ public class PlayerController {
                 Map<String, PlayerResponse> details = playerService.candidateDetails(result);
                 int shownTo = result.offset() + result.exact().size();
                 int currentPage = result.offset() / PlayerService.SEARCH_PAGE_SIZE + 1;
+                if (currentPage == 1) {
+                    model.addAttribute("pros", viewMapper.toProMatches(proPlayerService.findByName(q), locale));
+                }
                 model.addAttribute("query", q.strip());
                 model.addAttribute("exact", viewMapper.toPlayerNameMatches(result.exact(), details, locale));
                 model.addAttribute("exactTotal", result.exactTotal());
@@ -101,6 +105,7 @@ public class PlayerController {
                 yield "player-search";
             }
             case PlayerSearchResult.NotFound notFound -> {
+                model.addAttribute("pros", viewMapper.toProMatches(proPlayerService.findByName(q), locale));
                 model.addAttribute("query", notFound.query());
                 yield "player-search";
             }
@@ -125,8 +130,8 @@ public class PlayerController {
         model.addAttribute("isMe", me.filter(playerPathTag::equals).isPresent());
         // 「これは自分」を勧める吹き出しは、まだ誰も登録していない人にだけ出す(出すかどうかの残りはブラウザが決める)。
         model.addAttribute("meSuggest", me.isEmpty());
-        ProBadgeView pro = proPlayerService.find(player.tag()).map(found -> viewMapper.toProBadge(found, locale))
-                .orElse(null);
+        ProPlayer proPlayer = proPlayerService.find(player.tag()).orElse(null);
+        ProBadgeView pro = proPlayer == null ? null : viewMapper.toProBadge(proPlayer, locale);
         model.addAttribute("pro", pro);
         if (player.clan() != null) {
             model.addAttribute("clanName", GameText.stripFormatting(player.clan().name()));
@@ -167,7 +172,7 @@ public class PlayerController {
         }
         model.addAttribute("rankHistory", rankHistoryOf(player, locale));
 
-        model.addAttribute("pageTitle", pageSummaries.playerTitle(player, playerName, locale));
+        model.addAttribute("pageTitle", pageSummaries.playerTitle(player, playerName, proPlayer, locale));
         model.addAttribute("shareText", pageSummaries.playerShareText(player, playerName, streak, locale));
         model.addAttribute("pageDescription", pageSummaries.playerSummary(player, playerName, pro, streak,
                 currentDeck == null ? null : currentDeck.meta().averageElixir(), stats, locale));

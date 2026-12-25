@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProPlayerTest {
 
@@ -68,12 +69,65 @@ class ProPlayerTest {
     }
 
     @Test
+    void 検索語が活動名と同じか先頭からの一部なら_記号や大文字小文字やアクセントが違っても当てる() {
+        for (String query : List.of("Mohamed Light", "mohamed light", "MohamedLight", "Mohamed_Light", " Mohamed ", "moha")) {
+            assertTrue(named("Mohamed Light").matches(query), query);
+        }
+        assertTrue(named("Rubén").matches("ruben"));
+        assertTrue(named("Vitor75").matches("vitor 75"));
+        assertTrue(named("LucasXGamer").matches("Lucas"));
+        assertTrue(named("Sub").matches("sub"));
+    }
+
+    @Test
+    void 二語以上の活動名は_同じ位置の語がどれか同じなら当てる() {
+        // 「Mohamed ligth」「mo light」「light work」は、本番で実際に打たれた検索語(2026-12-25)。
+        for (String query : List.of("Mohamed ligth", "mo light", "Mohammed Light", "mohamed light deck", "light")) {
+            assertTrue(named("Mohamed Light").matches(query), query);
+        }
+        assertFalse(named("Mohamed Light").matches("light work"));
+        assertFalse(named("Leo Vargas").matches("Leo Messi"));
+    }
+
+    @Test
+    void 別の人の名前とみられる検索語には当てない() {
+        assertFalse(named("Pedro").matches("Ped"));
+        assertFalse(named("Pedro").matches("Pedro Silva"));
+        assertFalse(named("BenZer Ridel").matches("Ben"));
+        assertFalse(named("Moon").matches("Moonlight"));
+        assertFalse(named("Moon").matches("❤️"));
+        assertFalse(named("Moon").matches(""));
+    }
+
+    @Test
+    void かっこの中の書き方でも当てる() {
+        for (String query : List.of("Guriko", "ぐりこ", "グリコ")) {
+            assertTrue(named("Guriko (ぐりこ)").matches(query), query);
+        }
+        assertFalse(named("Guriko (ぐりこ)").matches("ぐり"));
+    }
+
+    @Test
+    void ゲーム内の名前に活動名が入っているかは_飾りと記号を除いて比べ_かっこの中の書き方も要る() {
+        assertTrue(named("Dominik").nameAppearsIn("SK Dominik"));
+        assertTrue(named("BenZer Ridel").nameAppearsIn("INA.BenZerRidel"));
+        assertTrue(named("Moon").nameAppearsIn("AK✨MOON"));
+        assertFalse(named("LucasXGamer").nameAppearsIn("Lucas✨杰克"));
+        assertFalse(named("Rubén").nameAppearsIn("RUBIZALEZ"));
+        assertFalse(named("Mugi (むぎ)").nameAppearsIn("むぎったん"));
+    }
+
+    @Test
     void 本番の一覧を読める() throws IOException {
         try (InputStream in = getClass().getClassLoader().getResourceAsStream("pros/players.tsv")) {
             List<ProPlayer> players = ProPlayer.parse(
                     new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList());
             assertFalse(players.isEmpty());
         }
+    }
+
+    private static ProPlayer named(String name) {
+        return ProPlayer.parse(List.of("G9YV9GR8R\t" + name + "\tpro\tEG\t\t\t" + SOURCE)).getFirst();
     }
 
     private static ProPlayer channelOf(String url) {

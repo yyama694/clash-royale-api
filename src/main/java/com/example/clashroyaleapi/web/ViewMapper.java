@@ -1533,7 +1533,15 @@ public class ViewMapper {
                 .map(player -> new PlayerNameMatchView(GameText.stripFormatting(player.name()), player.tag(),
                         Tags.toPathSegment(player.tag()),
                         player.lastSeen() == null ? null : timeFormatter.instant(player.lastSeen(), locale),
-                        Optional.ofNullable(details.get(player.tag())).map(this::toProfile).orElse(null)))
+                        Optional.ofNullable(details.get(player.tag())).map(this::toProfile).orElse(null), null))
+                .toList();
+    }
+
+    /** 名前検索の一番上に出すプロ・クリエイター。名前は、検索語に当たった活動名で出す(ゲーム内の名前は違うことがある)。 */
+    public List<PlayerNameMatchView> toProMatches(List<ProPlayer> pros, Locale locale) {
+        return pros.stream()
+                .map(pro -> new PlayerNameMatchView(pro.name(), pro.tag(), Tags.toPathSegment(pro.tag()), null, null,
+                        toProBadge(pro, locale)))
                 .toList();
     }
 

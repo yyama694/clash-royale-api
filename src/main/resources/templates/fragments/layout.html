@@ -1060,6 +1060,9 @@
         <a class="name" th:href="@{/player/{tag}(tag=${p.pathTag()})}"><bdi th:text="${p.name()}"></bdi></a>
         <span class="tag-pill" th:text="${p.tag()}"></span>
     </div>
+    <div class="result-meta" th:if="${p.pro() != null}">
+        <span th:replace="~{fragments/layout :: proBadge(${p.pro()}, false)}"></span>
+    </div>
     <div class="result-meta result-profile" th:if="${p.profile() != null}" th:with="pr=${p.profile()}">
         <span><span aria-hidden="true">🏆</span><span class="visually-hidden" th:text="#{player.trophies}"></span>
             <span th:text="${#numbers.formatInteger(pr.trophies(), 1, 'DEFAULT')}"></span></span>

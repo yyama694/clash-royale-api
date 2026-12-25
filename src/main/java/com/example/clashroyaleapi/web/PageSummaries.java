@@ -11,6 +11,7 @@ import com.example.clashroyaleapi.domain.GameText;
 import com.example.clashroyaleapi.domain.LeaderHistory;
 import com.example.clashroyaleapi.domain.MemberActivity;
 import com.example.clashroyaleapi.domain.PlayerBattleStats;
+import com.example.clashroyaleapi.domain.ProPlayer;
 import com.example.clashroyaleapi.domain.RankingMovements;
 import com.example.clashroyaleapi.domain.RankingSnapshot;
 import com.example.clashroyaleapi.domain.WinLoseStreak;
@@ -76,8 +77,13 @@ public class PageSummaries {
         this.clock = clock;
     }
 
-    public String playerTitle(PlayerResponse player, String playerName, Locale locale) {
-        return labels.message("player.seo.title", locale, playerName, Tags.toPathSegment(player.tag()));
+    /**
+     * @param pro プロ・クリエイターの一覧に載せている人なら、その人。無ければ null。ゲーム内の名前に活動名が入っていない人は、
+     *            活動名で検索した人が本人の画面だと分かるように両方の名前を入れる
+     */
+    public String playerTitle(PlayerResponse player, String playerName, ProPlayer pro, Locale locale) {
+        String name = pro == null || pro.nameAppearsIn(playerName) ? playerName : pro.name() + " / " + playerName;
+        return labels.message("player.seo.title", locale, name, Tags.toPathSegment(player.tag()));
     }
 
     /**

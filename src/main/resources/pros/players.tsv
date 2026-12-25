@@ -3,6 +3,7 @@
 # 確かめ方: RoyaleAPIのプレイヤー画面の「Esports Information」(活動名・国・所属チーム・本人のSNS)か、本人の発信(動画の説明欄・Xなど)。
 # 種類: pro=所属チームがあるか、Liquipediaに選手のページがあるか、世界一決定戦(CRL World Finals)に出た人。creator=RoyaleAPIでの役割がCreatorか、チームが無くYouTube・Twitchのチャンネルを持つ人。
 # 同じ人が複数のアカウントを持つときは、活動名に近い名前のアカウント(主に使うもの)を1つだけ載せる。
+# 活動名は名前検索とプレイヤー情報画面のタイトルにも使う。別の書き方があれば「Guriko (ぐりこ)」のようにかっこで添える(どちらで検索しても当たる)。
 # タグ(先頭の#なし。#で始まる行はコメントになるため)<TAB>活動名<TAB>種類(pro/creator)<TAB>国(ISO 3166-1 alpha-2)<TAB>所属チーム(無ければ空)<TAB>チャンネル(YouTube>Twitch>Xの順で1つ。無ければ空)<TAB>確かめた所
 G9YV9GR8R	Mohamed Light	pro	EG	SKCalalas	https://www.youtube.com/channel/UCjFrTvMA5zvCnb9EAX9MNVw	https://royaleapi.com/player/G9YV9GR8R
 2Q2QCYLPR	Akaza	pro	FR	Team Psycho Esport	https://www.youtube.com/channel/UCTnk2ZXzxDcr4dnUkZDe7rQ	https://royaleapi.com/player/2Q2QCYLPR

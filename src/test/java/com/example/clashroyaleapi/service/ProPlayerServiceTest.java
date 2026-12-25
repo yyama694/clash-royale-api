@@ -29,6 +29,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class ProPlayerServiceTest {
@@ -48,6 +49,16 @@ class ProPlayerServiceTest {
         proPlayerService = service(pro("#AAA", "Unranked"), pro("#BBB", "Second"), pro("#CCC", "Down"),
                 pro("#DDD", "First"), pro("#EEE", "Unranked2"));
         when(playerService.currentDeckOf(any(), anyList())).thenReturn(Optional.empty());
+    }
+
+    @Test
+    void 活動名が検索語に当たる人を_公式APIを呼ばずに返す() {
+        proPlayerService = service(pro("#AAA", "Mohamed Light"), pro("#BBB", "Moon"));
+
+        assertEquals(List.of("#AAA"),
+                proPlayerService.findByName("mohamed").stream().map(ProPlayer::tag).toList());
+        assertTrue(proPlayerService.findByName("someone").isEmpty());
+        verifyNoInteractions(playerService);
     }
 
     @Test

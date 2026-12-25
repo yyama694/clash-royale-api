@@ -82,6 +82,11 @@ public class ProPlayerService {
         return Optional.ofNullable(byTag.get(Tags.normalize(tag)));
     }
 
+    /** 名前検索の検索語が活動名に当たる人。公式APIは呼ばない。 */
+    public List<ProPlayer> findByName(String query) {
+        return players.stream().filter(player -> player.matches(query)).toList();
+    }
+
     /**
      * @param player 取得できなければ null
      * @param deck   使用中のデッキ。求められなければ null

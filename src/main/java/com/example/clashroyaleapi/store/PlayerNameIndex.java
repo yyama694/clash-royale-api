@@ -17,15 +17,12 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
-import java.text.Normalizer;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.PriorityQueue;
-import java.util.regex.Pattern;
 
 /**
  * 名前検索用の索引 by-name/ を引く(「設計_プレイヤー名検索.md」参照)。索引を作るのは {@link PlayerNameIndexWriter}。
@@ -46,9 +43,6 @@ public class PlayerNameIndex {
      */
     static final int NORMALIZATION_VERSION = 3;
 
-    private static final Pattern SPACES = Pattern.compile("\\s+");
-    // ラテン文字・キリル文字などのアクセント記号。日本語の濁点(U+3099)はこの範囲に無いので「ガ」は「カ」にならない。
-    private static final Pattern COMBINING_DIACRITICS = Pattern.compile("[\\u0300-\\u036f]");
     private static final Comparator<PlayerNameMatch> RECENT_FIRST = Comparator
             .comparing(PlayerNameMatch::lastSeen, Comparator.nullsLast(Comparator.reverseOrder()))
             .thenComparing(PlayerNameMatch::tag);
@@ -65,33 +59,9 @@ public class PlayerNameIndex {
         this.byNameDir = dir.resolve("by-name");
     }
 
-    /**
-     * 索引のキー。保存時と検索時で必ずこれを通す。ルールを変えたら {@link #NORMALIZATION_VERSION} を上げる。
-     * アクセント記号の有無(José/Jose)と、ひらがな・カタカナの違い(ゆうき/ユウキ)は区別しない。
-     * 名前の正確な表記を知らずに探す人が多いため。カード一覧の絞り込み(cards.html)と同じ寄せ方にしている。
-     * トルコ語の点の無い ı も i に寄せる。小文字化で「KILIÇ」は「kilic」になるので、「kılıç」と打った人が見つけられないため。
-     */
+    /** 索引のキー。保存時と検索時で必ずこれを通す。規則を変えたら {@link #NORMALIZATION_VERSION} を上げる。 */
     public static String normalize(String name) {
-        if (name == null) {
-            return "";
-        }
-        String text = Normalizer.normalize(GameText.stripFormatting(name), Normalizer.Form.NFKD);
-        text = Normalizer.normalize(COMBINING_DIACRITICS.matcher(text).replaceAll(""), Normalizer.Form.NFKC)
-                .toLowerCase(Locale.ROOT);
-        return SPACES.matcher(foldLetters(text)).replaceAll(" ").strip();
-    }
-
-    private static String foldLetters(String text) {
-        StringBuilder result = new StringBuilder(text.length());
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (c >= 'ぁ' && c <= 'ゖ') {
-                result.append((char) (c + 0x60));
-            } else {
-                result.append(c == 'ı' ? 'i' : c);
-            }
-        }
-        return result.toString();
+        return GameText.searchKey(name);
     }
 
     /**
