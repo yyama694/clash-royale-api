@@ -6,7 +6,7 @@
 # 活動名は名前検索とプレイヤー情報画面のタイトルにも使う。別の書き方があれば「Guriko (ぐりこ)」のようにかっこで添える(どちらで検索しても当たる)。
 # タグ(先頭の#なし。#で始まる行はコメントになるため)<TAB>活動名<TAB>種類(pro/creator)<TAB>国(ISO 3166-1 alpha-2)<TAB>所属チーム(無ければ空)<TAB>チャンネル(YouTube>Twitch>Xの順で1つ。無ければ空)<TAB>確かめた所
 G9YV9GR8R	Mohamed Light	pro	EG	SKCalalas	https://www.youtube.com/channel/UCjFrTvMA5zvCnb9EAX9MNVw	https://royaleapi.com/player/G9YV9GR8R
-2Q2QCYLPR	Akaza	pro	FR	Team Psycho Esport	https://www.youtube.com/channel/UCTnk2ZXzxDcr4dnUkZDe7rQ	https://royaleapi.com/player/2Q2QCYLPR
+2Q2QCYLPR	Akaza (TEF Yoru)	pro	FR	Team Psycho Esport	https://www.youtube.com/channel/UCTnk2ZXzxDcr4dnUkZDe7rQ	https://royaleapi.com/player/2Q2QCYLPR (ゲーム内の名前は「TEF丨Yoru…」で、本人のXは@YoruCRv1。2026-12-26)
 9CPCC890	Adriel	pro	DO	SKCalalas	https://x.com/AdrielEduardo11	https://royaleapi.com/player/9CPCC890
 GPPYR9JYR	Clown	pro	KR			2026-11-05: ゲーム内の名前がClownで、世界一決定戦2026の出場者の大会用クラン「2026 CRL」(#GJY02VR0)に在籍。10/25に載せたときの「KickAsh」(チームSKCalalas・YouTube「인성」)は、Clownとの関係を確かめられないので外した
 RUQ0JU2P	Asaf	pro	IL	Threat Level	https://www.youtube.com/channel/UCnRI2aOay27ssV6YfCFmIEA	https://royaleapi.com/player/RUQ0JU2P
@@ -37,9 +37,23 @@ Y022GRCJQ	SandBox	pro	KR	SKCalalas	https://www.youtube.com/channel/UCUn9lldIkbsD
 U2YVYGGV2	Woo	pro	KR		https://www.youtube.com/channel/UCOb3GFujSvgKIO0lsx_PjQA	https://royaleapi.com/player/U2YVYGGV2 (世界一決定戦2026に出場。Liquipediaに選手のページは無い)
 CUG8Y9PVV	Midnight	pro	CN		https://x.com/CR_Midnight66	https://royaleapi.com/player/CUG8Y9PVV (世界一決定戦2026に出場。大会用クランのアカウント#220QCCPP9Gはランク戦の記録が無いので、ランク戦をしているこちらを載せる)
 C8CPUGRGP	Hermit	pro	CN			https://royaleapi.com/player/C8CPUGRGP (世界一決定戦2026に出場。大会用クランのアカウント#22PLRYLJRRはランク戦の記録が無いので、ランク戦をしているこちらを載せる。RoyaleAPIのXは本人と確かめられないので載せない)
+Y9R22RQ2	Ian77	pro	US	Vatic Esports	https://www.youtube.com/channel/UCraJG1NiZLjNDBQLhUZqWAg	https://royaleapi.com/player/Y9R22RQ2 と https://liquipedia.net/clashroyale/Ian77 (2026-12-26。別のアカウント#PUQQGVU80もある。RoyaleAPIでCRL 2026の印があり、レーティングが高いこちらを載せる)
+92L9R2JG	Surgical Goblin	pro	NL	Millesime MG	https://www.youtube.com/channel/UCFaV5im11vfhDs1BaaF9a0A	https://royaleapi.com/player/92L9R2JG と https://liquipedia.net/clashroyale/Surgical_Goblin (2026-12-26)
+YJPPGL00	Wallace	pro	BR	SKCalalas	https://www.youtube.com/channel/UCg8wrypT_6dA-8Ja8-tY2aQ	https://royaleapi.com/player/YJPPGL00 と https://liquipedia.net/clashroyale/Wallace (2026-12-26)
+2LQ2YP98	Xopxsam	pro	DE	SK Gaming	https://www.youtube.com/channel/UCdHnTm8u6EIogpnNeS6q4rA	https://royaleapi.com/player/2LQ2YP98 と https://liquipedia.net/clashroyale/Xopxsam (2026-12-26)
+GYUQQCLV	Anaban	pro	MX		https://www.youtube.com/channel/UCLBaJrEYJtMmCQyf7YuaIpw	https://royaleapi.com/player/GYUQQCLV と https://liquipedia.net/clashroyale/Anaban (2026-12-26。RoyaleAPIにあるTribe Gamingは2022年1月までなので空)
+220L9GC2	KaNaRiOoo	pro	ES		https://www.youtube.com/channel/UCMdtKb5s7gY2ER7DyNaE29A	https://royaleapi.com/player/220L9GC2 と https://liquipedia.net/clashroyale/KaNaRiOoo (2026-12-26。RoyaleAPIにあるTeam Liquidは2023年4月までなので空)
+PPV2JUUGU	BossCR	pro	US	Tribe Gaming	https://www.youtube.com/channel/UC2PcZfmy7CYrKmFH2-yx_wQ	https://royaleapi.com/player/PPV2JUUGU と https://liquipedia.net/clashroyale/Boss (2026-12-26。Tribe Gamingには発信者として所属。「Boss」だけだと同じ名前が多いので、XとYouTubeの名前で載せる)
+2YGQVGQ9	DiegoB	pro	US		https://www.twitch.tv/diegob_cr	https://royaleapi.com/player/2YGQVGQ9 と https://liquipedia.net/clashroyale/DiegoB (2026-12-26)
+8QRCJQ9Y	RAD	pro	JP	FAV gaming	https://www.youtube.com/channel/UCQ5eGmKP2LMTOXgfq7NDPIw	https://royaleapi.com/player/8QRCJQ9Y と https://liquipedia.net/clashroyale/RAD (2026-12-26)
+98Q8LPQ9	Raikijones (ライキジョーンズ)	pro	JP	FAV gaming	https://www.youtube.com/channel/UCeA0fcfLVewbuD7H5YsrpdA	https://royaleapi.com/player/98Q8LPQ9 と https://liquipedia.net/clashroyale/Raiki_Jones (2026-12-26。「Raiki Jones」と2語にすると、名前検索の「〇〇 Jones」にも当たるので1語にする)
+PQRR0CG9	Kentsumeshi (けんつめし)	pro	JP		https://www.youtube.com/channel/UCuWd8brzerR9XQr7RgFgpyQ	https://royaleapi.com/player/PQRR0CG9 と https://liquipedia.net/clashroyale/Kent (2026-12-26。所属は、RoyaleAPIがFENNEL、Liquipediaが無所属で食い違うので空)
+2VYJYJ09	Mikanboya (みかん坊や)	pro	JP		https://www.youtube.com/channel/UCQ5_VaRyKndaw4m2gwpdnBA	https://royaleapi.com/player/2VYJYJ09 と https://liquipedia.net/clashroyale/Mikan (2026-12-26)
 YJPLQRR09	Hunter	creator	US		https://www.youtube.com/channel/UCL6PpZ1j5Rnp6Dnc0ozdzjQ	https://royaleapi.com/player/YJPLQRR09
 9VVCQYC9Y	Ekra (エクラ)	creator	JP		https://www.youtube.com/channel/UC_QgIhDVgmRuKhl_n5Fa8-g	https://royaleapi.com/player/9VVCQYC9Y
 PCUP9YLVG	Kimchi	creator	JP		https://www.youtube.com/channel/UC_1mJc6vZyKKsebxtJZ8x_g	https://royaleapi.com/player/PCUP9YLVG
 CL0R8QLR9	Moon	creator	KR		https://www.youtube.com/channel/UCvHP3m9du0a1XOE4miJ8HEw	https://royaleapi.com/player/CL0R8QLR9
 PP2UY0P00	Julian Sosa	creator	MX		https://www.youtube.com/channel/UCa0PCF_HTkIqc0NsfucuvHg	https://royaleapi.com/player/PP2UY0P00
 C89L0002L	Tourist	creator	RU		https://www.youtube.com/channel/UCWfTyFfadnuEQuhPdXQ6L9g	https://royaleapi.com/player/C89L0002L
+PRLGCJGC	Jynxzi	creator	US		https://www.youtube.com/channel/UCjiXtODGCCulmhwypZAWSag	https://royaleapi.com/player/PRLGCJGC (2026-12-26)
+GG829JGY	SirTagCR	creator	US	Tribe Gaming	https://www.youtube.com/channel/UCvje1_OaZUZVZDzxeyOFf6A	https://royaleapi.com/player/GG829JGY と https://liquipedia.net/clashroyale/SirTag (2026-12-26。Tribe Gamingには発信者として所属し、大会には出ていないのでcreator。同じ人の#JJ8GP99Rは最近の対戦が無いので、今使っているこちらを載せる)
