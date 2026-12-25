@@ -96,6 +96,7 @@ public class PlayerController {
                 model.addAttribute("query", q.strip());
                 model.addAttribute("exact", viewMapper.toPlayerNameMatches(result.exact(), details, locale));
                 model.addAttribute("exactTotal", result.exactTotal());
+                model.addAttribute("crowded", result.exactTotal() > PlayerService.SEARCH_PAGE_SIZE);
                 model.addAttribute("exactFrom", result.offset() + 1);
                 model.addAttribute("exactTo", shownTo);
                 model.addAttribute("prevPage", currentPage > 1 ? currentPage - 1 : null);

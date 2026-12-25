@@ -33,11 +33,21 @@
 
             <th:block th:if="${exact != null}">
                 <p th:replace="~{fragments/layout :: notice(#{playerSearch.caveat})}"></p>
-                <p class="notice-box" th:if="${morePrefix}" th:text="#{playerSearch.tooMany(${query})}"></p>
+                <p class="notice-box" th:if="${morePrefix and !crowded}" th:text="#{playerSearch.tooMany(${query})}"></p>
 
                 <section th:if="${exactTotal > 0}" class="search-section">
                     <h2 th:text="#{playerSearch.exactHeading}"></h2>
                     <p class="notice" th:text="#{playerSearch.exactNotice(${exactTotal})}"></p>
+                    <!--/* 同じ名前の人が1ページに収まらないと、めくっても本人に着きにくい(「Lucas」は約6万人)ので、確実な探し方を先に出す。 */-->
+                    <div th:if="${crowded}" class="notice-box search-help">
+                        <h3 th:text="#{playerSearch.help.heading}"></h3>
+                        <ul>
+                            <li th:text="#{playerSearch.help.tag}"></li>
+                            <li th:if="${morePrefix}" th:text="#{playerSearch.tooMany(${query})}"></li>
+                            <li th:text="#{playerSearch.help.clan}"></li>
+                        </ul>
+                        <form th:replace="~{fragments/layout :: clanSearchFormInline(null)}"></form>
+                    </div>
                     <ul class="result-list">
                         <th:block th:each="p : ${exact}"><li th:replace="~{fragments/layout :: playerNameItem(${p})}"></li></th:block>
                     </ul>
