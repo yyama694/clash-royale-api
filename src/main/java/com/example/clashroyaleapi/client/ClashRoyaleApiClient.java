@@ -16,6 +16,7 @@ import com.example.clashroyaleapi.client.exception.ApiMaintenanceException;
 import com.example.clashroyaleapi.client.exception.ApiRateLimitException;
 import com.example.clashroyaleapi.client.exception.ApiUnavailableException;
 import com.example.clashroyaleapi.client.exception.ClashRoyaleApiException;
+import com.example.clashroyaleapi.client.exception.PlayerNotFoundException;
 import com.example.clashroyaleapi.client.exception.ResourceNotFoundException;
 import com.example.clashroyaleapi.config.ClashRoyaleApiProperties;
 import org.springframework.cache.annotation.Cacheable;
@@ -58,11 +59,31 @@ public class ClashRoyaleApiClient {
 
     @Cacheable(cacheNames = "players", key = TAG_KEY)
     public PlayerResponse getPlayer(String tag) {
-        PlayerResponse player = call(() -> restClient.get()
-                .uri("/players/{tag}", Tags.normalize(tag))
-                .retrieve()
-                .body(PlayerResponse.class), ResourceNotFoundException.PLAYER);
-        return requireFound(player, ResourceNotFoundException.PLAYER, "player " + tag);
+        return fetchPlayer(tag);
+    }
+
+    /**
+     * 公式APIにそのプレイヤーがいるか。いないと分かったとき(404)だけ false にし、混雑や通信エラーは例外のまま投げる
+     * (例外はキャッシュに載らないので、次に聞かれたときに確かめ直す)。
+     */
+    @Cacheable(cacheNames = "playerExistence", key = TAG_KEY)
+    public boolean playerExists(String tag) {
+        try {
+            fetchPlayer(tag);
+            return true;
+        } catch (PlayerNotFoundException e) {
+            return false;
+        }
+    }
+
+    private PlayerResponse fetchPlayer(String tag) {
+        return forPlayer(tag, () -> {
+            PlayerResponse player = call(() -> restClient.get()
+                    .uri("/players/{tag}", Tags.normalize(tag))
+                    .retrieve()
+                    .body(PlayerResponse.class));
+            return requireFound(player, ResourceNotFoundException.ANY, "player " + tag);
+        });
     }
 
     @Cacheable(cacheNames = "clans", key = TAG_KEY)
@@ -228,11 +249,11 @@ public class ClashRoyaleApiClient {
     }
 
     private List<BattleLogEntry> fetchBattleLog(String tag) {
-        List<BattleLogEntry> log = call(() -> restClient.get()
+        List<BattleLogEntry> log = forPlayer(tag, () -> call(() -> restClient.get()
                 .uri("/players/{tag}/battlelog", Tags.normalize(tag))
                 .retrieve()
                 .body(new ParameterizedTypeReference<List<BattleLogEntry>>() {
-                }), ResourceNotFoundException.PLAYER);
+                })));
         return log == null ? List.of() : log;
     }
 
@@ -264,6 +285,15 @@ public class ClashRoyaleApiClient {
     private static <R, T> List<T> itemsOf(R response, Function<R, List<T>> items) {
         List<T> list = response == null ? null : items.apply(response);
         return list == null ? List.of() : list;
+    }
+
+    /** 「見つからない」を、どのプレイヤーを探していたかが分かる例外にして投げ直す。 */
+    private static <T> T forPlayer(String tag, Supplier<T> request) {
+        try {
+            return request.get();
+        } catch (ResourceNotFoundException e) {
+            throw new PlayerNotFoundException(tag, e.getMessage(), e.getCause());
+        }
     }
 
     private <T> T call(Supplier<T> request) {

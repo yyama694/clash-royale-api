@@ -1,5 +1,6 @@
 package com.example.clashroyaleapi.web;
 
+import com.example.clashroyaleapi.service.PlayerService;
 import com.example.clashroyaleapi.service.RankingHistoryService;
 import com.example.clashroyaleapi.service.RankingService;
 
@@ -22,12 +23,14 @@ public class RankingMovementController {
     private static final int RECENT_DAYS = 14;
 
     private final RankingHistoryService historyService;
+    private final PlayerService playerService;
     private final ViewMapper viewMapper;
     private final PageSummaries pageSummaries;
 
-    public RankingMovementController(RankingHistoryService historyService, ViewMapper viewMapper,
-            PageSummaries pageSummaries) {
+    public RankingMovementController(RankingHistoryService historyService, PlayerService playerService,
+            ViewMapper viewMapper, PageSummaries pageSummaries) {
         this.historyService = historyService;
+        this.playerService = playerService;
         this.viewMapper = viewMapper;
         this.pageSummaries = pageSummaries;
     }
@@ -60,7 +63,9 @@ public class RankingMovementController {
         model.addAttribute("heading", pageSummaries.movementsHeading(day, locale));
         model.addAttribute("pageTitle", pageSummaries.movementsTitle(reportOrNull, day, locale));
         model.addAttribute("pageDescription", pageSummaries.movementsSummary(reportOrNull, locale));
-        model.addAttribute("report", report.map(found -> viewMapper.toRankingReport(found, locale)).orElse(null));
+        // 公式APIに確かめるのは、ランキングに載らなくなった人(多くても数人)だけ。画面に出る全員は確かめない。
+        model.addAttribute("report", report.map(found -> viewMapper.toRankingReport(found,
+                playerService.missingAmong(found.movements().unlistedTags()), locale)).orElse(null));
         model.addAttribute("stale", report.map(historyService::isStale).orElse(false));
         model.addAttribute("rankingSize", RankingService.MAX_PLAYER_RANKING_SIZE);
         model.addAttribute("topSize", RankingHistoryService.TOP_SIZE);

@@ -59,6 +59,12 @@ class RankingMovementsTest {
     }
 
     @Test
+    void 上位から外れた人のうち今のランキングに載っていない人だけのタグを返す() {
+        assertEquals(List.of("#C"), RankingMovements.between(BEFORE, AFTER, 4, 10).unlistedTags());
+        assertEquals(List.of(), RankingMovements.between(null, AFTER, 4, 10).unlistedTags());
+    }
+
+    @Test
     void 比べる記録が無ければ今の上位だけを出す() {
         RankingMovements movements = RankingMovements.between(null, AFTER, 2, 10);
 

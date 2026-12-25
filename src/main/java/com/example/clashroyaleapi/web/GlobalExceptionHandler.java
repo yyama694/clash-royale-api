@@ -8,7 +8,9 @@ import com.example.clashroyaleapi.client.exception.ApiUnavailableException;
 import com.example.clashroyaleapi.client.exception.BattleNotFoundException;
 import com.example.clashroyaleapi.client.exception.CardNotFoundException;
 import com.example.clashroyaleapi.client.exception.ClashRoyaleApiException;
+import com.example.clashroyaleapi.client.exception.PlayerNotFoundException;
 import com.example.clashroyaleapi.client.exception.ResourceNotFoundException;
+import com.example.clashroyaleapi.service.WorldRankMarkService;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -34,9 +36,14 @@ public class GlobalExceptionHandler {
     // @ExceptionHandler には @ControllerAdvice の @ModelAttribute が適用されないため、
     // 全画面共通の属性(言語切替リンク・hreflang・検索フォームの文言が使う)を GlobalModelAttributes に詰めてもらう。
     private final GlobalModelAttributes modelAttributes;
+    private final WorldRankMarkService worldRankMarkService;
+    private final ViewMapper viewMapper;
 
-    public GlobalExceptionHandler(GlobalModelAttributes modelAttributes) {
+    public GlobalExceptionHandler(GlobalModelAttributes modelAttributes, WorldRankMarkService worldRankMarkService,
+            ViewMapper viewMapper) {
         this.modelAttributes = modelAttributes;
+        this.worldRankMarkService = worldRankMarkService;
+        this.viewMapper = viewMapper;
     }
 
     @ExceptionHandler(ClashRoyaleApiException.class)
@@ -56,6 +63,11 @@ public class GlobalExceptionHandler {
         // 期限切れの対戦詳細は行き止まりにせず、その人の最近の対戦へ案内する(AIの回答のリンクから開かれることが多い)。
         if (e instanceof BattleNotFoundException battle) {
             model.addAttribute("battlePlayerPathTag", Tags.toPathSegment(battle.playerTag()));
+        }
+        // 世界ランキングに載ったことのあるタグは打ち間違いではない(名前のリンクから開かれる)ので、タグの確かめ直しを促さない。
+        if (e instanceof PlayerNotFoundException missing) {
+            worldRankMarkService.markOf(missing.playerTag()).ifPresent(mark -> model.addAttribute("errorMessage",
+                    viewMapper.toMissingPlayerMessage(mark, RequestContextUtils.getLocale(request))));
         }
         return errorView(model, request);
     }

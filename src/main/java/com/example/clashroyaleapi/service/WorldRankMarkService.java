@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
@@ -98,6 +99,11 @@ public class WorldRankMarkService implements InitializingBean, DisposableBean {
                 .flatMap(List::stream)
                 .map(BattleLogEntry.Participant::tag)
                 .toList());
+    }
+
+    /** 1人の印。世界の上位1000人に入ったと分からなければ空。 */
+    public Optional<WorldRankMark> markOf(String tag) {
+        return marksOf(List.of(tag)).values().stream().findFirst();
     }
 
     /** タグ(書き方は問わない)ごとの印。キーは正規化したタグで、世界の上位1000人に入ったと分からない人は入れない。 */

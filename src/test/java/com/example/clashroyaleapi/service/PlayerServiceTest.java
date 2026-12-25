@@ -3,6 +3,7 @@ package com.example.clashroyaleapi.service;
 import com.example.clashroyaleapi.client.ClashRoyaleApiClient;
 import com.example.clashroyaleapi.client.dto.BattleLogEntry;
 import com.example.clashroyaleapi.client.dto.PlayerResponse;
+import com.example.clashroyaleapi.client.exception.ApiUnavailableException;
 import com.example.clashroyaleapi.client.exception.BattleNotFoundException;
 import com.example.clashroyaleapi.client.exception.ResourceNotFoundException;
 import com.example.clashroyaleapi.config.PlayerIndexProperties;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -116,6 +118,16 @@ class PlayerServiceTest {
         when(nameIndex.search("＃てち", 0, 50)).thenReturn(empty);
 
         assertEquals(new PlayerSearchResult.NotFound("＃てち"), playerService.search("＃てち", 1));
+    }
+
+    @Test
+    void 公式APIに見つからないと分かった人だけを返し_確かめられなかった人は入れない() {
+        when(apiClient.playerExists("#GONE")).thenReturn(false);
+        when(apiClient.playerExists("#HERE")).thenReturn(true);
+        when(apiClient.playerExists("#BUSY")).thenThrow(new ApiUnavailableException("busy", null));
+
+        assertEquals(Set.of("#GONE"), playerService.missingAmong(List.of("#GONE", "#HERE", "#BUSY")));
+        assertEquals(Set.of(), playerService.missingAmong(List.of()));
     }
 
     @Test

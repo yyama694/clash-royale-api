@@ -1099,6 +1099,9 @@
     <button type="submit" th:text="#{action.search}"></button>
 </form>
 
+<!--/* 公式APIに見つからない人は、プレイヤー情報画面が開けないので名前だけにする(player は PlayerLinkView)。 */-->
+<th:block th:fragment="playerLink(player)"><a th:if="${player.pathTag() != null}" th:href="@{/player/{tag}(tag=${player.pathTag()})}"><bdi th:text="${player.name()}"></bdi></a><bdi th:unless="${player.pathTag() != null}" th:text="${player.name()}"></bdi></th:block>
+
 <!--/*
   日時。datetime にはUTCのISO形式を入れ、表示文字列はブラウザ側で閲覧者の時刻に書き換わる。
   APIの値を解釈できなかった場合は iso が null になり、datetime 属性ごと出ない(書き換えの対象にもならない)。

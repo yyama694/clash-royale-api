@@ -6,9 +6,8 @@ import java.util.List;
  * ランキングの動き画面の中身。
  *
  * @param comparedWith 比べた記録の日時。比べる記録が無ければ null で、変化の列と欄は出さない
- * @param players      記録に載っていた人数(公式APIが返せるのは1000人まで。シーズンの始めはそれより少ない)
  */
-public record RankingReportView(TimeView recordedAt, TimeView comparedWith, int players, List<TopRow> top,
+public record RankingReportView(TimeView recordedAt, TimeView comparedWith, List<TopRow> top,
         List<LeaderChangeRow> leaderChanges, List<ClimberRow> climbers, List<DropoutRow> dropouts) {
 
     /**
@@ -26,7 +25,12 @@ public record RankingReportView(TimeView recordedAt, TimeView comparedWith, int 
     public record ClimberRow(PlayerLinkView player, int previousRank, int rank, String ratingGain) {
     }
 
-    /** @param rank 今のランキング(上位1000人)にもいなければ null */
+    /** @param rank 今のランキング(上位1000人)に載っていなければ null */
     public record DropoutRow(PlayerLinkView player, int previousRank, Integer rank) {
+    }
+
+    /** 上位から外れた人の中に、今のランキングに載っていない人がいるか(負けて下がったとは限らないと断る)。 */
+    public boolean hasUnlistedDropouts() {
+        return dropouts.stream().anyMatch(dropout -> dropout.rank() == null);
     }
 }

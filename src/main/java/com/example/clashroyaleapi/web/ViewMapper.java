@@ -1362,8 +1362,7 @@ public class ViewMapper {
             case SAME -> new RankChangeView("－", labels.message("playerRanking.change.same", locale),
                     Trend.SAME.cssClass());
             case NEW -> new RankChangeView("NEW",
-                    labels.message("playerRanking.change.new", locale, RankingService.MAX_PLAYER_RANKING_SIZE),
-                    Trend.NEW.cssClass());
+                    labels.message("playerRanking.change.new", locale), Trend.NEW.cssClass());
         };
     }
 
@@ -1375,27 +1374,28 @@ public class ViewMapper {
                 player.clan() == null ? null : Tags.toPathSegment(player.clan().tag()), change);
     }
 
-    public RankingReportView toRankingReport(RankingHistoryService.Report report, Locale locale) {
+    /** missing は公式APIに見つからない人のタグ(PlayerService#missingAmong)。その人の名前にはリンクを付けない。 */
+    public RankingReportView toRankingReport(RankingHistoryService.Report report, Set<String> missing, Locale locale) {
         RankingMovements movements = report.movements();
         RankingSnapshot before = movements.before();
         NumberFormat numbers = NumberFormat.getIntegerInstance(locale);
         return new RankingReportView(
                 timeFormatter.instant(movements.after().takenAt(), locale),
                 before == null ? null : timeFormatter.instant(before.takenAt(), locale),
-                movements.after().entries().size(),
-                movements.top().stream().map(entry -> toTopRow(entry, before != null, numbers, locale)).toList(),
+                movements.top().stream().map(entry -> toTopRow(entry, before != null, missing, numbers, locale))
+                        .toList(),
                 report.leaderChanges().stream()
                         .map(change -> new RankingReportView.LeaderChangeRow(
-                                timeFormatter.instant(change.at(), locale), toLink(change.leader()),
-                                toLink(change.previous())))
+                                timeFormatter.instant(change.at(), locale), toLink(change.leader(), missing),
+                                toLink(change.previous(), missing)))
                         .toList(),
                 movements.climbers().stream()
-                        .map(climber -> new RankingReportView.ClimberRow(toLink(climber.entry()),
+                        .map(climber -> new RankingReportView.ClimberRow(toLink(climber.entry(), missing),
                                 climber.previousRank(), climber.entry().rank(),
                                 signed(climber.ratingGain(), numbers)))
                         .toList(),
                 movements.dropouts().stream()
-                        .map(dropout -> new RankingReportView.DropoutRow(toLink(dropout.previous()),
+                        .map(dropout -> new RankingReportView.DropoutRow(toLink(dropout.previous(), missing),
                                 dropout.previous().rank(),
                                 dropout.current() == null ? null : dropout.current().rank()))
                         .toList());
@@ -1422,7 +1422,7 @@ public class ViewMapper {
                 .toList();
     }
 
-    private RankingReportView.TopRow toTopRow(RankingMovements.TopEntry entry, boolean compared,
+    private RankingReportView.TopRow toTopRow(RankingMovements.TopEntry entry, boolean compared, Set<String> missing,
             NumberFormat numbers, Locale locale) {
         RankingSnapshot.Entry now = entry.entry();
         String change = null;
@@ -1436,13 +1436,14 @@ public class ViewMapper {
             changeClass = Trend.of(moved).cssClass();
         }
         Integer ratingChange = entry.ratingChange();
-        return new RankingReportView.TopRow(now.rank(), toLink(now), now.rating(), change, changeClass,
+        return new RankingReportView.TopRow(now.rank(), toLink(now, missing), now.rating(), change, changeClass,
                 ratingChange == null ? null : signed(ratingChange, numbers),
                 ratingChange == null ? null : Trend.of(ratingChange).cssClass());
     }
 
-    private static PlayerLinkView toLink(RankingSnapshot.Entry entry) {
-        return new PlayerLinkView(entry.name(), Tags.toPathSegment(entry.tag()));
+    private static PlayerLinkView toLink(RankingSnapshot.Entry entry, Set<String> missing) {
+        return new PlayerLinkView(entry.name(),
+                missing.contains(entry.tag()) ? null : Tags.toPathSegment(entry.tag()));
     }
 
     private static String signed(int value, NumberFormat numbers) {
@@ -1605,6 +1606,14 @@ public class ViewMapper {
     }
 
     /** 対戦相手の名前の横の印。今シーズンは最高順位、過去はそのシーズンの最終順位(説明にシーズンを出す)。 */
+    /** 世界ランキングに載ったことのあるプレイヤーが公式APIに見つからないときに、エラー画面に出す文。 */
+    public String toMissingPlayerMessage(WorldRankMark mark, Locale locale) {
+        return mark.currentSeason()
+                ? labels.message("error.playerNotFound.ranked", locale, mark.rank())
+                : labels.message("error.playerNotFound.formerlyRanked", locale, mark.rank(),
+                        IcuDates.month(mark.finalSeason()));
+    }
+
     private WorldRankMarkView toWorldRankMark(String tag, Map<String, WorldRankMark> worldRanks, Locale locale) {
         WorldRankMark mark = tag == null ? null : worldRanks.get(Tags.normalize(tag));
         if (mark == null) {

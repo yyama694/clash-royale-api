@@ -25,8 +25,19 @@ public record RankingMovements(RankingSnapshot before, RankingSnapshot after, Li
     public record Climber(RankingSnapshot.Entry entry, int previousRank, int ratingGain) {
     }
 
-    /** @param current after のランキング(上位1000人)にもいなければ null */
+    /**
+     * @param current after のランキング(上位1000人)に載っていなければ null。負けて1000位より下がったとは限らない
+     *                (公式のランキングから名前が消えることがあり、2026年12月に載らなくなった18人は全員がそうだった)
+     */
     public record Dropout(RankingSnapshot.Entry previous, RankingSnapshot.Entry current) {
+    }
+
+    /** 上位から外れた人のうち、after のランキングに載っていない人のタグ。 */
+    public List<String> unlistedTags() {
+        return dropouts.stream()
+                .filter(dropout -> dropout.current() == null)
+                .map(dropout -> dropout.previous().tag())
+                .toList();
     }
 
     public static RankingMovements between(RankingSnapshot before, RankingSnapshot after, int topSize,

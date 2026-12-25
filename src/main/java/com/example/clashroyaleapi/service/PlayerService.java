@@ -26,6 +26,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 @Service
@@ -123,6 +125,24 @@ public class PlayerService {
             return Optional.of(findPlayer(tag));
         } catch (ClashRoyaleApiException e) {
             return Optional.empty();
+        }
+    }
+
+    /**
+     * tags のうち、公式APIに「見つからない」と言われる人のタグ。公式のランキングから消えた人は、プレイヤー情報画面も
+     * 開けないことが多い。混雑や通信エラーで確かめられなかった人は、いないとは言えないので入れない。
+     */
+    public Set<String> missingAmong(List<String> tags) {
+        return parallelApiCalls.map(tags, tag -> isMissing(tag) ? Optional.of(tag) : Optional.<String>empty()).stream()
+                .flatMap(Optional::stream)
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    private boolean isMissing(String tag) {
+        try {
+            return !apiClient.playerExists(tag);
+        } catch (ClashRoyaleApiException e) {
+            return false;
         }
     }
 

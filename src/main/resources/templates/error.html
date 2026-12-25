@@ -8,13 +8,14 @@
         <a class="back-link" th:href="@{/}">&laquo; <span th:text="#{action.backToTop}"></span></a>
 
         <!--/*
-          errorKey は GlobalExceptionHandler が原因別に設定する。
+          errorKey は GlobalExceptionHandler が原因別に設定する。値を差し込む文は、組み立てたものを errorMessage で渡す。
           存在しないURLや想定外の例外など、Spring Boot 標準のエラー処理でここに来た場合は errorKey が無いため、
           Spring Boot が渡す status で「ページが無い」と「それ以外」を出し分ける。
           「見つからない」は入力の問題でシステム障害ではないので、赤いエラー表示にせず、その場で検索し直せるようにする。
         */-->
         <th:block th:with="isNotFound=${notFound == true or status == 404},
-                           message=${errorKey != null} ? #{${errorKey}} : (${status == 404} ? #{error.pageNotFound} : #{error.generic})">
+                           message=${errorMessage != null} ? ${errorMessage}
+                                   : (${errorKey != null} ? #{${errorKey}} : (${status == 404} ? #{error.pageNotFound} : #{error.generic}))">
             <div th:class="${isNotFound} ? 'notice-box' : 'error-box'" th:text="${message}"></div>
             <p class="notice-next" th:if="${battlePlayerPathTag != null}">
                 <a class="btn" th:href="@{/player/{tag}(tag=${battlePlayerPathTag})}" th:text="#{error.battleNotFound.playerLink}"></a>

@@ -19,7 +19,9 @@ import com.example.clashroyaleapi.domain.ClanWarParticipation;
 import com.example.clashroyaleapi.domain.DailyQuiz;
 import com.example.clashroyaleapi.domain.DeckWinRates;
 import com.example.clashroyaleapi.domain.FavoriteFetch;
+import com.example.clashroyaleapi.domain.LeaderHistory;
 import com.example.clashroyaleapi.domain.QuizQuestion;
+import com.example.clashroyaleapi.domain.RankingMovements;
 import com.example.clashroyaleapi.domain.RankingSnapshot;
 import com.example.clashroyaleapi.domain.SeasonRankLog;
 import com.example.clashroyaleapi.domain.SimilarDecks;
@@ -29,6 +31,7 @@ import com.example.clashroyaleapi.service.CardIcon;
 import com.example.clashroyaleapi.service.CardImageService;
 import com.example.clashroyaleapi.service.CardService;
 import com.example.clashroyaleapi.service.PlayerRanking;
+import com.example.clashroyaleapi.service.RankingHistoryService;
 import com.example.clashroyaleapi.store.ClasspathFiles;
 import com.example.clashroyaleapi.web.view.RankedLeagueView;
 import com.example.clashroyaleapi.web.view.BattleDetailView;
@@ -53,6 +56,7 @@ import com.example.clashroyaleapi.web.view.ParticipantView;
 import com.example.clashroyaleapi.web.view.PlayerLinkView;
 import com.example.clashroyaleapi.web.view.PlayerProgressView;
 import com.example.clashroyaleapi.web.view.PlayerRankingView;
+import com.example.clashroyaleapi.web.view.RankingReportView;
 import com.example.clashroyaleapi.web.view.QuizView;
 import com.example.clashroyaleapi.web.view.RankChangeView;
 import com.example.clashroyaleapi.web.view.TopPlayerDeckView;
@@ -590,7 +594,8 @@ class ViewMapperTest {
         assertEquals(new RankChangeView("▲1", "24時間で1位上がった", "up"), view.rows().get(0).change());
         assertEquals(new RankChangeView("▼1", "24時間で1位下がった", "down"), view.rows().get(1).change());
         assertEquals("same", view.rows().get(2).change().direction());
-        assertEquals(new RankChangeView("NEW", "24時間前は1,000位より下", "new"), view.rows().get(3).change());
+        assertEquals(new RankChangeView("NEW", "24時間前のランキングには載っていません", "new"),
+                view.rows().get(3).change());
         assertEquals("Up 1 place in 24 hours",
                 mapper.toPlayerRanking(PlayerRanking.current(players), dayAgo, Locale.ENGLISH).rows().get(0)
                         .change().label());
@@ -600,6 +605,64 @@ class ViewMapperTest {
         assertFalse(finished.showChange());
         assertNull(finished.rows().get(0).change());
         assertFalse(mapper.toPlayerRanking(PlayerRanking.current(players), Locale.JAPANESE).showChange());
+    }
+
+    @Test
+    void ランキングの動きでは公式APIに見つからない人の名前だけ_どの欄でもリンクを付けない() {
+        RankingSnapshot before = new RankingSnapshot(Instant.EPOCH, "2026-11", List.of(
+                new RankingSnapshot.Entry(1, "#G0NE", "Gone", 3075),
+                new RankingSnapshot.Entry(2, "#HERE", "Here", 2970),
+                new RankingSnapshot.Entry(3, "#D0WN", "Down", 2960),
+                new RankingSnapshot.Entry(4, "#UP", "Up", 2950)));
+        RankingSnapshot after = new RankingSnapshot(Instant.EPOCH.plusSeconds(900), "2026-11", List.of(
+                new RankingSnapshot.Entry(1, "#UP", "Up", 2980),
+                new RankingSnapshot.Entry(2, "#D0WN", "Down", 2930)));
+        RankingHistoryService.Report report = new RankingHistoryService.Report(null,
+                RankingMovements.between(before, after, 3, 10),
+                List.of(new LeaderHistory.Change(Instant.EPOCH, after.entries().get(0), before.entries().get(0))), null);
+
+        RankingReportView view = viewMapper.toRankingReport(report, Set.of("#G0NE"), Locale.JAPANESE);
+
+        assertEquals(new PlayerLinkView("Gone", null), view.leaderChanges().getFirst().previous());
+        assertEquals(new PlayerLinkView("Up", "UP"), view.leaderChanges().getFirst().leader());
+        assertEquals(List.of(
+                new RankingReportView.DropoutRow(new PlayerLinkView("Gone", null), 1, null),
+                new RankingReportView.DropoutRow(new PlayerLinkView("Here", "HERE"), 2, null)), view.dropouts());
+        assertTrue(view.hasUnlistedDropouts());
+    }
+
+    @Test
+    void 上位から外れても今のランキングに載っていれば_載らなくなった人がいるとは扱わない() {
+        RankingSnapshot before = new RankingSnapshot(Instant.EPOCH, "2026-11", List.of(
+                new RankingSnapshot.Entry(1, "#A", "A", 3000), new RankingSnapshot.Entry(2, "#B", "B", 2990)));
+        RankingSnapshot after = new RankingSnapshot(Instant.EPOCH.plusSeconds(900), "2026-11", List.of(
+                new RankingSnapshot.Entry(1, "#B", "B", 3010), new RankingSnapshot.Entry(2, "#A", "A", 3000)));
+
+        RankingReportView view = viewMapper.toRankingReport(new RankingHistoryService.Report(null,
+                RankingMovements.between(before, after, 1, 10), List.of(), null), Set.of(), Locale.JAPANESE);
+
+        assertEquals(List.of(new RankingReportView.DropoutRow(new PlayerLinkView("A", "A"), 1, 2)), view.dropouts());
+        assertFalse(view.hasUnlistedDropouts());
+    }
+
+    @Test
+    void 公式APIに見つからないプレイヤーの文には今シーズンの最高順位か過去の最終順位を添える() {
+        ViewMapper mapper = new ViewMapper(new LabelResolver(IcuMessageSource.forBasename("messages")),
+                mock(CountryNames.class), mock(TimeFormatter.class), mock(CardImageService.class));
+        WorldRankMark current = new WorldRankMark(1, null);
+        WorldRankMark past = new WorldRankMark(45, YearMonth.of(2025, 11));
+
+        assertEquals("このプレイヤーは、公式のデータに見つかりません。今シーズンの世界の最高順位は1位です。",
+                mapper.toMissingPlayerMessage(current, Locale.JAPANESE));
+        assertEquals("このプレイヤーは、公式のデータに見つかりません。2025年11月シーズンの世界の最終順位は45位です。",
+                mapper.toMissingPlayerMessage(past, Locale.JAPANESE));
+        assertEquals("This player can't be found in the official data. Best world rank this season: #1.",
+                mapper.toMissingPlayerMessage(current, Locale.ENGLISH));
+        assertEquals("Ce joueur est introuvable dans les données officielles. Meilleur classement mondial de cette saison : 1er.",
+                mapper.toMissingPlayerMessage(current, Locale.FRENCH));
+        assertEquals("Dieser Spieler ist in den offiziellen Daten nicht zu finden. "
+                        + "Weltweite Endplatzierung in der Saison November 2025: Platz 45.",
+                mapper.toMissingPlayerMessage(past, Locale.GERMAN));
     }
 
     @Test

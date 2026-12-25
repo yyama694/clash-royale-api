@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -59,6 +60,14 @@ class WorldRankMarkServiceTest {
                         "#CUR", new WorldRankMark(50, null),
                         "#PAST", new WorldRankMark(2, YearMonth.of(2024, 3))),
                 service.marksOf(List.of("#cur", "past", "#NIL")));
+    }
+
+    @Test
+    void 一人の印はタグの書き方が違っても引け_世界の上位に入ったと分からなければ空() {
+        when(historyService.seasonBestRanks()).thenReturn(Map.of("#CUR", 50));
+
+        assertEquals(Optional.of(new WorldRankMark(50, null)), service.markOf("cur"));
+        assertEquals(Optional.empty(), service.markOf("#NIL"));
     }
 
     @Test

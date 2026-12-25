@@ -47,12 +47,12 @@ class ClashRoyaleApiClientTranslateTest {
 
     @Test
     void 見つからないときは探していたものに合わせた文言にする() {
-        var player = ClashRoyaleApiClient.translate(clientError(HttpStatus.NOT_FOUND), ResourceNotFoundException.PLAYER);
+        var any = ClashRoyaleApiClient.translate(clientError(HttpStatus.NOT_FOUND), ResourceNotFoundException.ANY);
         // タグとして不正な形式は400で返る。これも「見つからない」として同じ文言にする。
         var clan = ClashRoyaleApiClient.translate(clientError(HttpStatus.BAD_REQUEST), ResourceNotFoundException.CLAN);
 
-        assertInstanceOf(ResourceNotFoundException.class, player);
-        assertEquals("error.playerNotFound", player.messageKey());
+        assertInstanceOf(ResourceNotFoundException.class, any);
+        assertEquals("error.notFound", any.messageKey());
         assertInstanceOf(ResourceNotFoundException.class, clan);
         assertEquals("error.clanNotFound", clan.messageKey());
     }

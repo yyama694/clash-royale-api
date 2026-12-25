@@ -37,6 +37,8 @@ public class CacheConfig {
     static final Map<String, String> SPECS = Map.ofEntries(
             // 1件=プレイヤー1人(所持カード約120枚)。
             Map.entry("players", "maximumSize=300," + TTL),
+            // 1件=真偽値だけ。ランキングから消えた人が公式APIにいるかで、見つからない人は何日もそのままのことが多い。
+            Map.entry("playerExistence", "maximumSize=500,expireAfterWrite=1h"),
             // 1件=クラン1つ(メンバー50人)。
             Map.entry("clans", "maximumSize=200," + TTL),
             // 1件=クラン1つの今週のクラン対戦(参加者は元メンバーを含め最大で数十人)。
