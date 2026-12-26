@@ -6,16 +6,19 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * 1つのシーズンの、世界上位1000人それぞれの順位とレーティングの推移(プレイヤー情報画面のグラフ)。
  * 15分ごとのランキングの記録を、1時間に1つ(その時間の最後の記録)に間引いて持つ。1シーズン(約1か月)で約72万点。
+ * 最高順位だけは間引く前のすべての記録から数える(間の記録でだけ届いた順位を逃さないため)。
  * 記録のバッチが足し、画面のリクエストが読むので、メソッドは同期する。
  * <p>
  * 公式のランキングは一斉に作り直されることがあり(2026-10-15に上位1000人のうち約630人が一度に消え、
@@ -36,7 +39,7 @@ public final class SeasonRankLog {
     /**
      * 1人の推移。
      *
-     * @param points    古い順。一度も上位に入っていなければ空
+     * @param points    古い順。1時間ごとの点に、最高順位だった時点の点を足したもの。一度も上位に入っていなければ空
      * @param listedNow 最後に受け取った記録に載っているか。載っていなければ、最後の点は今の順位ではない
      *                  (作り直しで崩れた記録を捨てている間は、載っているか分からないので false)
      */
@@ -57,7 +60,11 @@ public final class SeasonRankLog {
     private Integer lastFloor;
     private Integer recoveryFloor;
     private Instant distortedSince;
-    /** bestRanks() の結果。記録を足したら作り直す(1シーズンで約72万点あるので、画面を開くたびには数えない)。 */
+    /** 一番良い順位の点(同じ順位なら古い方)。1000人に満たない時点(シーズン開始直後)も含む。 */
+    private final Map<String, Point> best = new HashMap<>();
+    /** 1000人そろった時点だけの最高順位。 */
+    private final Map<String, Integer> bestOfFull = new HashMap<>();
+    /** bestRanks() の結果。記録を足したら作り直す。 */
     private Map<String, Integer> bestRanks;
 
     /** @param season 記録の finishedSeason(終わったシーズンのうち最新のもの)。これが同じ記録を同じシーズンとみなす */
@@ -109,8 +116,12 @@ public final class SeasonRankLog {
         for (RankingSnapshot.Entry entry : snapshot.entries()) {
             String tag = Tags.normalize(entry.tag());
             if (tags.add(tag)) {
-                byTag.computeIfAbsent(tag, key -> new ArrayList<>())
-                        .add(new Point(at, entry.rank(), entry.rating(), ranked));
+                Point point = new Point(at, entry.rank(), entry.rating(), ranked);
+                byTag.computeIfAbsent(tag, key -> new ArrayList<>()).add(point);
+                best.merge(tag, point, (old, now) -> now.rank() < old.rank() ? now : old);
+                if (!point.rankingIncomplete()) {
+                    bestOfFull.merge(tag, point.rank(), Math::min);
+                }
             }
         }
         lastAddedAt = at;
@@ -120,8 +131,15 @@ public final class SeasonRankLog {
     }
 
     public synchronized History of(String tag) {
-        List<Point> points = List.copyOf(byTag.getOrDefault(Tags.normalize(tag), List.of()));
-        return new History(points, !points.isEmpty() && points.getLast().at().equals(lastAt));
+        String normalized = Tags.normalize(tag);
+        List<Point> hourly = byTag.get(normalized);
+        if (hourly == null) {
+            return new History(List.of(), false);
+        }
+        Point peak = best.get(normalized);
+        List<Point> points = hourly.contains(peak) ? List.copyOf(hourly)
+                : Stream.concat(hourly.stream(), Stream.of(peak)).sorted(Comparator.comparing(Point::at)).toList();
+        return new History(points, points.getLast().at().equals(lastAt));
     }
 
     /**
@@ -130,13 +148,7 @@ public final class SeasonRankLog {
      */
     public synchronized Map<String, Integer> bestRanks() {
         if (bestRanks == null) {
-            Map<String, Integer> best = new HashMap<>();
-            byTag.forEach((tag, points) -> points.stream()
-                    .filter(point -> !point.rankingIncomplete())
-                    .mapToInt(Point::rank)
-                    .min()
-                    .ifPresent(rank -> best.put(tag, rank)));
-            bestRanks = Map.copyOf(best);
+            bestRanks = Map.copyOf(bestOfFull);
         }
         return bestRanks;
     }

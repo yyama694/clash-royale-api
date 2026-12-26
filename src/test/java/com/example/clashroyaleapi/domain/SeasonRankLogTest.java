@@ -109,6 +109,32 @@ class SeasonRankLogTest {
     }
 
     @Test
+    void 最高順位は同じ時間の中で置き換えられた記録からも数え_推移にはその時点の点を足す() {
+        SeasonRankLog log = new SeasonRankLog("2026-09");
+        log.add(full("2026-10-09T09:46:00Z", 1200, entry(1, "#B", 1990), entry(2, "#A", 1980)));
+        log.add(full("2026-10-09T10:16:00Z", 1200, entry(1, "#A", 2000), entry(2, "#B", 1990)));
+        log.add(full("2026-10-09T10:46:00Z", 1200, entry(1, "#B", 2010), entry(2, "#C", 2005), entry(3, "#A", 2000)));
+
+        assertEquals(1, log.bestRanks().get("#A"));
+        assertEquals(List.of(2, 1, 3), ranks(log, "#A"));
+        assertEquals(Instant.parse("2026-10-09T10:16:00Z"), log.of("#A").points().get(1).at());
+        assertTrue(log.of("#A").listedNow());
+        // 最高順位の点がもう線に入っている人には足さない
+        assertEquals(List.of(1, 1), ranks(log, "#B"));
+    }
+
+    @Test
+    void 最高順位の後の記録で圏外になっていれば_今も載っているとはしない() {
+        SeasonRankLog log = new SeasonRankLog("2026-09");
+        log.add(full("2026-10-09T09:46:00Z", 1200, entry(1, "#B", 1990), entry(2, "#A", 1980)));
+        log.add(full("2026-10-09T10:16:00Z", 1200, entry(1, "#A", 2000)));
+        log.add(full("2026-10-09T10:31:00Z", 1200, entry(1, "#B", 1990)));
+
+        assertEquals(List.of(2, 1), ranks(log, "#A"));
+        assertFalse(log.of("#A").listedNow());
+    }
+
+    @Test
     void 公式のランキングが作り直されて崩れた記録は_1000位のレーティングが元に戻るまで足さない() {
         // 2026-10-15の実例: 1000位(2,028)より下の人が、上位が消えた間だけ381位に繰り上がった
         SeasonRankLog log = new SeasonRankLog("2026-09");
@@ -127,7 +153,7 @@ class SeasonRankLogTest {
     @Test
     void 崩れた記録を挟んでも_同じ時間の点は最後に足した記録で置き換える() {
         SeasonRankLog log = new SeasonRankLog("2026-09");
-        log.add(full("2026-10-15T07:01:00Z", 2028, entry(10, "#A", 2300), entry(20, "#B", 2200)));
+        log.add(full("2026-10-15T07:01:00Z", 2028, entry(12, "#A", 2300), entry(20, "#B", 2200)));
         log.add(full("2026-10-15T07:16:00Z", 1900, entry(5, "#A", 2300)));
         log.add(full("2026-10-15T07:31:00Z", 2029, entry(11, "#A", 2300)));
 

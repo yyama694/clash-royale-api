@@ -241,6 +241,41 @@ class RankingHistoryServiceTest {
         assertEquals(1000, running.seasonBestRanks().get("#P1000"));
     }
 
+    /** 1000人そろった記録で、1位だけを leader に替えたもの。 */
+    private static RankingSnapshot fullLedBy(String at, String season, String leader) {
+        List<RankingSnapshot.Entry> entries = new ArrayList<>(full(at, season).entries());
+        entries.set(0, new RankingSnapshot.Entry(1, "#" + leader, leader, 3000));
+        return new RankingSnapshot(Instant.parse(at), season, entries);
+    }
+
+    @Test
+    void 起動の後にすべての記録を読み直すと_間の記録でだけ届いた最高順位も分かる() throws IOException {
+        RankingHistoryService service = serviceWith(
+                fullLedBy("2026-10-05T08:46:00Z", "2026-08", "OLD"),
+                full("2026-10-07T09:46:00Z", "2026-09"),
+                fullLedBy("2026-10-07T10:16:00Z", "2026-09", "P500"),
+                full("2026-10-07T10:46:00Z", "2026-09"),
+                full("2026-10-07T11:46:00Z", "2026-09"));
+        assertEquals(500, service.seasonBestRanks().get("#P500"));
+
+        service.loadEveryRecord();
+
+        assertEquals(1, service.seasonBestRanks().get("#P500"));
+        assertNull(service.seasonBestRanks().get("#OLD"));
+        assertEquals(List.of(500, 1, 500, 500),
+                service.seasonHistory("#P500").orElseThrow().points().stream().map(point -> point.rank()).toList());
+    }
+
+    @Test
+    void 読み直しの後に足した記録も数える() throws IOException {
+        RankingHistoryService service = serviceWith(full("2026-10-07T11:01:00Z", "2026-09"));
+        service.loadEveryRecord();
+        service.record(fullLedBy("2026-10-07T11:16:00Z", "2026-09", "P500"));
+        service.record(full("2026-10-07T11:46:00Z", "2026-09"));
+
+        assertEquals(1, service.seasonBestRanks().get("#P500"));
+    }
+
     @Test
     void 記録が止まっていれば今シーズンの最高順位は空() throws IOException {
         RankingHistoryService stopped = serviceWith(full("2026-10-07T10:45:00Z", "2026-09"));

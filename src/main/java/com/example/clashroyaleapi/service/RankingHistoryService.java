@@ -10,6 +10,8 @@ import com.example.clashroyaleapi.store.RankingSnapshotStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -64,7 +66,9 @@ public class RankingHistoryService {
     private final RankingSnapshotStore store;
     private final Clock clock;
     private volatile List<RankingSnapshotStore.Summary> summaries;
+    /** 差し替えは seasonLogLock を持って行う(記録のバッチと、起動の後の読み込みが別のスレッド)。 */
     private volatile SeasonRankLog seasonLog;
+    private final Object seasonLogLock = new Object();
     private final Map<Instant, RankingSnapshot> cache = new LinkedHashMap<>(CACHED_SNAPSHOTS, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<Instant, RankingSnapshot> eldest) {
@@ -95,7 +99,7 @@ public class RankingHistoryService {
 
     /**
      * 最新の記録と同じシーズンの記録を、1時間に1つ(その時間の最後の記録)だけ読む。
-     * 1か月分でも約720ファイル(約30MB)で、起動を数秒延ばす程度。
+     * 1か月分でも約720ファイル(約30MB)で、起動を数秒延ばす程度。残りは起動の後に読む(loadEveryRecord)。
      */
     private SeasonRankLog loadSeasonLog(List<RankingSnapshotStore.Summary> all) {
         if (all.isEmpty()) {
@@ -107,18 +111,59 @@ public class RankingHistoryService {
                 .filter(summary -> sameSeason(summary, last))
                 .forEach(summary -> lastOfHour.put(summary.takenAt().truncatedTo(ChronoUnit.HOURS), summary.takenAt()));
         SeasonRankLog log = new SeasonRankLog(last.finishedSeason());
-        for (Instant takenAt : lastOfHour.values()) {
-            try {
-                store.read(takenAt).ifPresent(log::add);
-            } catch (IOException e) {
-                RankingHistoryService.log.warn("could not read the ranking record at {}: {}", takenAt, e.toString());
-            }
-        }
+        lastOfHour.values().forEach(takenAt -> addRecord(log, takenAt));
         return log;
     }
 
+    private void addRecord(SeasonRankLog seasonLog, Instant takenAt) {
+        try {
+            store.read(takenAt).ifPresent(seasonLog::add);
+        } catch (IOException e) {
+            log.warn("could not read the ranking record at {}: {}", takenAt, e.toString());
+        }
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    void loadEveryRecordInBackground() {
+        Thread.ofPlatform().daemon().name("season-rank-log").start(this::loadEveryRecord);
+    }
+
     /**
-     * 今シーズンの、そのプレイヤーの順位とレーティングの推移(1時間ごと、古い順)。
+     * 今シーズンの記録を15分ごとのものまですべて読み直し、最高順位を間引く前の記録から数えたものに差し替える。
+     * 1か月分で約2,700ファイルになり、起動の間に読むと画面の出ない時間が延びるので、起動の後に読む。
+     * それまでの最高順位は、1時間ごとの記録から数えたもの。
+     */
+    void loadEveryRecord() {
+        SeasonRankLog hourly = seasonLog;
+        if (hourly == null) {
+            return;
+        }
+        long startedAt = System.nanoTime();
+        SeasonRankLog full = new SeasonRankLog(hourly.season());
+        addNewRecords(full);
+        synchronized (seasonLogLock) {
+            if (seasonLog != hourly) {
+                return;
+            }
+            // 読んでいる間に増えた記録
+            addNewRecords(full);
+            seasonLog = full;
+        }
+        log.info("season rank log: read every record of the season in {} ms",
+                Duration.ofNanos(System.nanoTime() - startedAt).toMillis());
+    }
+
+    private void addNewRecords(SeasonRankLog seasonLog) {
+        Instant lastAt = seasonLog.lastAt();
+        summaries.stream()
+                .filter(summary -> Objects.equals(summary.finishedSeason(), seasonLog.season()))
+                .map(RankingSnapshotStore.Summary::takenAt)
+                .filter(takenAt -> lastAt == null || takenAt.isAfter(lastAt))
+                .forEach(takenAt -> addRecord(seasonLog, takenAt));
+    }
+
+    /**
+     * 今シーズンの、そのプレイヤーの順位とレーティングの推移(1時間ごとと、最高順位の時点。古い順)。
      * 記録が止まっているとき(シーズンの切り替え直後は前のシーズンの記録が最新のまま残る)と、2点に満たないときは空。
      */
     public Optional<SeasonRankLog.History> seasonHistory(String playerTag) {
@@ -155,11 +200,13 @@ public class RankingHistoryService {
         synchronized (cache) {
             cache.put(snapshot.takenAt(), snapshot);
         }
-        SeasonRankLog log = seasonLog;
-        if (log == null || !log.add(snapshot)) {
-            SeasonRankLog fresh = new SeasonRankLog(snapshot.finishedSeason());
-            fresh.add(snapshot);
-            seasonLog = fresh;
+        synchronized (seasonLogLock) {
+            SeasonRankLog log = seasonLog;
+            if (log == null || !log.add(snapshot)) {
+                SeasonRankLog fresh = new SeasonRankLog(snapshot.finishedSeason());
+                fresh.add(snapshot);
+                seasonLog = fresh;
+            }
         }
     }
 
