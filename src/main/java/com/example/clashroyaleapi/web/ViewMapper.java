@@ -32,6 +32,7 @@ import com.example.clashroyaleapi.domain.DeckWinRates;
 import com.example.clashroyaleapi.domain.ElixirLeak;
 import com.example.clashroyaleapi.domain.FavoriteFetch;
 import com.example.clashroyaleapi.domain.GameText;
+import com.example.clashroyaleapi.domain.LastWarParticipation;
 import com.example.clashroyaleapi.domain.MemberActivity;
 import com.example.clashroyaleapi.domain.PlayerBattleStats;
 import com.example.clashroyaleapi.domain.PlayerNameMatch;
@@ -86,6 +87,7 @@ import com.example.clashroyaleapi.web.view.ElixirLeakView;
 import com.example.clashroyaleapi.web.view.FavoriteClanView;
 import com.example.clashroyaleapi.web.view.FavoritePlayerView;
 import com.example.clashroyaleapi.web.view.FavoriteRowStatus;
+import com.example.clashroyaleapi.web.view.LastWarView;
 import com.example.clashroyaleapi.web.view.OpponentView;
 import com.example.clashroyaleapi.web.view.ParticipantView;
 import com.example.clashroyaleapi.web.view.PlayerLinkView;
@@ -1298,6 +1300,16 @@ public class ViewMapper {
                 ClanWarParticipation.DECKS_PER_DAY,
                 byAttackedThisWeek.get(true),
                 byAttackedThisWeek.get(false));
+    }
+
+    public LastWarView toLastWar(LastWarParticipation war, Locale locale) {
+        Map<Boolean, List<LastWarView.MemberView>> byAttacked = war.members().stream()
+                .map(m -> new LastWarView.MemberView(Tags.toPathSegment(m.tag()), GameText.stripFormatting(m.name()),
+                        m.decksUsed()))
+                .collect(Collectors.partitioningBy(m -> m.decksUsed() > 0));
+        return new LastWarView(labels.message("clanWar.last.intro", locale, IcuDates.day(war.endedOn())),
+                war.membersBattled(), war.members().size(), war.decksUsed(), war.maxDecks(),
+                LastWarParticipation.DECKS_PER_WEEK, byAttacked.get(true), byAttacked.get(false));
     }
 
     public ClanWarHistoryView toClanWarHistory(ClanWarHistory history, Locale locale) {

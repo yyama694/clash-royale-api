@@ -174,58 +174,141 @@ a {
     gap: 0.25rem;
 }
 
-.site-nav a,
-.lang-menu summary {
+.site-nav > a,
+.header-menu summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
     color: #fff;
     text-decoration: none;
     border-radius: 999px;
     /* スマホで押しやすいよう、見た目の文字より広い範囲を押せるようにする。 */
-    padding: 0.4rem 0.75rem;
+    padding: 0.45rem 0.75rem;
     font-size: 0.9rem;
+    white-space: nowrap;
 }
 
-.site-nav a:hover,
-.lang-menu summary:hover,
-.lang-menu details[open] summary {
+.site-nav > a:hover,
+.header-menu summary:hover,
+.header-menu[open] summary,
+.header-icon:hover {
     background: rgba(255, 255, 255, 0.15);
 }
 
-/* 今いる画面の項目(aria-currentはNavMenuが付ける)。太字にすると幅が変わってPCでメニューの段数が画面ごとに変わるので、色で示す。 */
-.site-nav a[aria-current] {
+/* 今いる画面の項目とその束(NavMenuが決める)。太字にすると幅が変わってメニューの段数が画面ごとに変わるので、色で示す。 */
+.site-nav > a[aria-current],
+.header-menu summary.is-current,
+.header-icon[aria-current] {
     background: #fff;
     color: var(--color-header-to);
 }
 
 /*
-  言語メニュー。言語が増えてもヘッダーの幅が変わらないよう、閉じた状態では現在の言語だけを出す。
-  一覧はヘッダーの下に重ねて出し、言語が多くなったらメニューの中でスクロールさせる。
+  ヘッダーの開閉するメニュー(ランキングなどの束と言語)。項目が増えてもヘッダーの幅が変わらないよう、閉じた状態では名前だけを出す。
+  一覧はヘッダーの下に重ねて出し、長くなったらメニューの中でスクロールさせる。
 */
-.lang-menu details {
+.header-menu {
     position: relative;
 }
 
-.lang-menu summary {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
+.header-menu summary {
     cursor: pointer;
     list-style: none;
-    font-size: 0.85rem;
-    border: 1px solid rgba(255, 255, 255, 0.4);
 }
 
-.lang-menu summary::-webkit-details-marker {
+.header-menu summary::-webkit-details-marker {
     display: none;
+}
+
+.lang-menu summary {
+    font-size: 0.85rem;
+    border: 1px solid rgba(255, 255, 255, 0.4);
 }
 
 .lang-menu-icon::before {
     content: "\1F310" / "";
 }
 
+.lang-menu-code {
+    display: none;
+}
+
+/* ヘッダーの🔍(スマホ幅だけ)と☆。 */
+.header-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border-radius: 50%;
+    background: none;
+    color: #fff;
+}
+
+.header-icon svg,
+.header-search svg {
+    width: 1.35rem;
+    height: 1.35rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.header-search-toggle {
+    display: none;
+}
+
+.header-search {
+    display: flex;
+    /* 折り返しは基準の幅で決まるので、小さい幅を基準にして、空いていれば広げる。 */
+    flex: 1 1 9rem;
+    min-width: 0;
+    max-width: 15rem;
+}
+
+.header-search input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0.4rem 0.4rem 0.4rem 0.85rem;
+    border: none;
+    border-radius: 999px 0 0 999px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-family: inherit;
+    font-size: 0.9rem;
+}
+
+.header-search button,
+.header-search button:hover {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 0.7rem 0 0.5rem;
+    border-radius: 0 999px 999px 0;
+    background: var(--color-surface);
+    color: var(--color-link);
+}
+
+/* 入力欄とボタンは白い背景の上なので、フォーカス枠を通常の色に戻して内側に出す。 */
+.header-search :focus-visible {
+    outline-color: var(--color-focus);
+    outline-offset: -2px;
+}
+
+/* ヘッダーに検索欄が出ている幅では、プレイヤー情報画面の1行の検索欄を重ねて出さない(スマホ幅では今までどおり出す)。
+   検索エンジンから来た人には、すぐ下に「ここから名前で探せます」の案内を出すので、欄も残す。 */
+@media (min-width: 601px) {
+    .search-form.search-bar:not(:has(+ .search-bar-hint:not([hidden]))) {
+        display: none;
+    }
+}
+
 /* 着地した言語がブラウザの言語と違うときの「〇〇語で表示」。ヘッダーの最後の段に1行で出す。 */
 .lang-suggestion {
     flex: 1 0 100%;
-    order: 2;
+    order: 3;
     margin: 0;
     font-size: 0.9rem;
 }
@@ -236,21 +319,23 @@ a {
 }
 
 /* 開閉できることが分かるよう、閉じているときは下向き、開いているときは上向きの矢印を出す。 */
-.lang-menu summary::after {
+.header-menu summary::after {
     content: "\25BE" / "";
     font-size: 0.75rem;
 }
 
-.lang-menu details[open] summary::after {
+.header-menu[open] summary::after {
     content: "\25B4" / "";
 }
 
-.lang-menu ul {
+.header-menu ul {
     position: absolute;
-    right: 0;
+    left: 0;
     top: calc(100% + 0.35rem);
     z-index: 10;
     min-width: 10rem;
+    width: max-content;
+    max-width: min(22rem, 90vw);
     /* 10言語(1項目およそ41px)が一度に見える高さ。画面が低い端末のときだけ一覧の中でスクロールさせる。 */
     max-height: min(80vh, 30rem);
     overflow-y: auto;
@@ -263,7 +348,13 @@ a {
     box-shadow: var(--shadow);
 }
 
-.lang-menu li a {
+/* 右端にあるので、一覧も右にそろえる。 */
+.lang-menu ul {
+    left: auto;
+    right: 0;
+}
+
+.header-menu li a {
     display: block;
     padding: 0.55rem 0.75rem;
     border-radius: 6px;
@@ -272,16 +363,16 @@ a {
     font-size: 0.9rem;
 }
 
-.lang-menu li a:hover {
+.header-menu li a:hover {
     background: var(--color-bg);
 }
 
 /* ヘッダー内のフォーカス枠は白だが、一覧は明るい背景の上にあるため通常の色に戻す。 */
-.lang-menu li a:focus-visible {
+.header-menu li a:focus-visible {
     outline-color: var(--color-focus);
 }
 
-.lang-menu li a[aria-current="true"] {
+.header-menu li a[aria-current] {
     font-weight: 700;
     color: var(--color-link);
 }
@@ -536,6 +627,13 @@ button:hover, .btn:hover {
     padding: 0.25rem 0.75rem;
     font-size: 0.85rem;
     white-space: nowrap;
+}
+
+.section-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1rem;
 }
 
 .stat-grid {
@@ -2409,59 +2507,91 @@ td.cell-action {
     }
 }
 
+/* メニューと検索欄が1段に収まらない幅では、メニューを2段目に回す(折り返しに任せると、言語によって並びが変わる)。 */
+@media (max-width: 1000px) {
+    .site-nav {
+        order: 2;
+        flex: 1 0 100%;
+    }
+}
+
 /* スマートフォン。横スクロールしていた表を1行=1カードの積み上げに切り替える。 */
 @media (max-width: 600px) {
     .site-header {
         padding: 0.5rem 1rem 0.35rem;
     }
 
-    /*
-      メニューを折り返すとヘッダーが4段(約180px)になり、最初に見える範囲の4分の1を占めていた。
-      1段目にロゴと言語、2段目にメニューを1行で並べ、入りきらない分は横にスクロールさせる。
-    */
+    /* 1段目にロゴ・🔍・☆・言語、2段目にメニューを置く。言語のボタンは「JA」などの記号だけにして、1段目に収める。 */
+    .site-header {
+        gap: 0.35rem;
+    }
+
     .site-nav {
+        gap: 0;
+        justify-content: space-between;
+        margin: 0 -0.5rem;
+    }
+
+    .site-nav > a,
+    .site-nav .header-menu summary {
+        padding: 0.55rem 0.6rem;
+    }
+
+    .lang-menu summary {
+        padding: 0.45rem 0.6rem;
+    }
+
+    .lang-menu-name {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+
+    .lang-menu-code {
+        display: inline;
+    }
+
+    .header-search-toggle {
+        display: inline-flex;
+    }
+
+    .header-search {
+        display: none;
         order: 1;
         flex: 1 0 100%;
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        overflow-y: hidden;
-        scrollbar-width: none;
-        margin: 0 -1rem;
-        padding: 0.15rem 0.75rem;
+        max-width: none;
     }
 
-    .site-nav::-webkit-scrollbar {
-        display: none;
+    .header-search.is-open {
+        display: flex;
     }
 
-    /* マウスでは横にスワイプできないので、つかめるスクロールバーを出す(ホイールで動かすのはlayout.htmlのスクリプト)。 */
-    @media (hover: hover) and (pointer: fine) {
-        .site-nav {
-            scrollbar-width: thin;
-            scrollbar-color: rgba(255, 255, 255, 0.55) transparent;
+    /* 幅の狭いスマホでも、ロゴ・🔍・☆・言語を1段に、メニューの4つをもう1段に収める。 */
+    @media (max-width: 400px) {
+        .site-header {
+            padding-inline: 0.75rem;
+            column-gap: 0.15rem;
         }
 
-        .site-nav::-webkit-scrollbar {
-            display: block;
-            height: 6px;
+        .site-header .brand {
+            font-size: 1.1rem;
         }
 
-        .site-nav::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.55);
-            border-radius: 3px;
+        .site-nav > a,
+        .site-nav .header-menu summary {
+            gap: 0.2rem;
+            padding-inline: 0.4rem;
+            font-size: 0.85rem;
         }
     }
 
-    /* 右に続きがあるときだけ右端を薄くし、横にスクロールできることを示す(has-moreはlayout.htmlのスクリプトが付ける)。 */
-    .site-nav.has-more {
-        -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
-        mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
-    }
-
-    .site-nav a {
-        flex-shrink: 0;
-        white-space: nowrap;
-        padding: 0.35rem 0.65rem;
+    /* 16pxより小さいと、iPhoneのSafariが入力のときに画面を拡大する。 */
+    .header-search input {
+        padding-block: 0.55rem;
+        font-size: 1rem;
     }
 
     .page-intro h1 {
@@ -2513,22 +2643,21 @@ td.cell-action {
         line-height: 1;
     }
 
-    /*
-      スマホ幅ではヘッダーの折り返し方次第で言語メニューが左端に来るため、ボタンに右揃えの一覧だと画面の左外にはみ出す。
-      一覧はヘッダーの左右いっぱいに広げる(topを指定しないので、縦位置はボタンの直下のまま)。
-    */
+    /* 開いた一覧はヘッダーの左右いっぱいに広げる(ボタンの幅に合わせると画面の外にはみ出す。topを指定しないので、縦位置はボタンの直下のまま)。 */
     .site-header {
         position: relative;
     }
 
-    .lang-menu details {
+    .header-menu {
         position: static;
     }
 
-    .lang-menu ul {
+    .header-menu ul {
         top: auto;
         left: 1rem;
         right: 1rem;
+        width: auto;
+        max-width: none;
         margin-top: 0.35rem;
     }
 

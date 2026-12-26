@@ -8,6 +8,7 @@ import com.example.clashroyaleapi.client.exception.ResourceNotFoundException;
 import com.example.clashroyaleapi.domain.ClanSearchResult;
 import com.example.clashroyaleapi.domain.ClanWarHistory;
 import com.example.clashroyaleapi.domain.ClanWarParticipation;
+import com.example.clashroyaleapi.domain.LastWarParticipation;
 import com.example.clashroyaleapi.domain.MemberSortKey;
 import com.example.clashroyaleapi.domain.PlayerSighting;
 import com.example.clashroyaleapi.domain.SortDirection;
@@ -16,6 +17,7 @@ import com.example.clashroyaleapi.store.PlayerSightingLog;
 
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -55,6 +57,19 @@ public class ClanService {
             return ClanWarHistory.of(clan.tag(), apiClient.getRiverRaceHistory(clan.tag()));
         } catch (ResourceNotFoundException e) {
             return new ClanWarHistory(List.of());
+        }
+    }
+
+    /**
+     * 先週のクラン対戦の参加状況。先週対戦していないクランは空。それ以外の取得失敗は例外のまま投げる。
+     * クラン対戦成績(findWarHistory)と同じ応答(キャッシュ)から作るので、公式APIの呼び出しは増えない。
+     */
+    public Optional<LastWarParticipation> findLastWarParticipation(ClanResponse clan) {
+        try {
+            return LastWarParticipation.of(clan.tag(), clan.memberList(), apiClient.getRiverRaceHistory(clan.tag()),
+                    Instant.now());
+        } catch (ResourceNotFoundException e) {
+            return Optional.empty();
         }
     }
 

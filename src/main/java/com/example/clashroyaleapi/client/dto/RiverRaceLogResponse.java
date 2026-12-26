@@ -22,7 +22,8 @@ public record RiverRaceLogResponse(List<RiverRace> items) {
     public record Clan(String tag, String name, int fame, List<Participant> participants) {
     }
 
+    /** decksUsed はその週の合計(最大16)。1回も攻撃しなかったメンバーも0で入る。 */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Participant(String tag, String name) {
+    public record Participant(String tag, String name, int decksUsed) {
     }
 }

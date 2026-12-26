@@ -9,6 +9,7 @@ import com.example.clashroyaleapi.client.exception.ResourceNotFoundException;
 import com.example.clashroyaleapi.domain.ClanSearchResult;
 import com.example.clashroyaleapi.domain.ClanWarHistory;
 import com.example.clashroyaleapi.domain.ClanWarParticipation;
+import com.example.clashroyaleapi.domain.LastWarParticipation;
 import com.example.clashroyaleapi.domain.MemberSortKey;
 import com.example.clashroyaleapi.domain.SortDirection;
 import com.example.clashroyaleapi.store.PlayerSightingLog;
@@ -17,6 +18,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -316,6 +321,31 @@ class ClanServiceTest {
         when(apiClient.getRiverRaceHistory(anyString())).thenThrow(new ResourceNotFoundException("not found", null));
 
         assertTrue(clanService.findWarHistory(clan("#2XYZ456", "Royals")).weeks().isEmpty());
+    }
+
+    @Test
+    void 先週の参加状況は公式APIの履歴の一番新しい週から作る() {
+        String yesterday = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'.000Z'").withZone(ZoneOffset.UTC)
+                .format(Instant.now().minus(Duration.ofDays(1)));
+        ClanResponse clan = new ClanResponse("#2XYZ456", "Royals", "", 100, 0, 1,
+                List.of(member("Alice", "member", 5000), member("Bob", "member", 4000)), null, 0, 0, null);
+        when(apiClient.getRiverRaceHistory("#2XYZ456")).thenReturn(new RiverRaceLogResponse(List.of(
+                new RiverRaceLogResponse.RiverRace(yesterday, List.of(
+                        new RiverRaceLogResponse.Standing(1, 20, new RiverRaceLogResponse.Clan("#2XYZ456", "Royals", 10000,
+                                List.of(new RiverRaceLogResponse.Participant("#Alice", "Alice", 16),
+                                        new RiverRaceLogResponse.Participant("#Bob", "Bob", 0)))))))));
+
+        LastWarParticipation war = clanService.findLastWarParticipation(clan).orElseThrow();
+
+        assertEquals(List.of(new LastWarParticipation.Member("#Bob", "Bob", 0),
+                new LastWarParticipation.Member("#Alice", "Alice", 16)), war.members());
+    }
+
+    @Test
+    void クラン対戦の履歴が見つからないクランは先週の参加状況も空() {
+        when(apiClient.getRiverRaceHistory(anyString())).thenThrow(new ResourceNotFoundException("not found", null));
+
+        assertTrue(clanService.findLastWarParticipation(clan("#2XYZ456", "Royals")).isEmpty());
     }
 
     private static ClanResponse clan(String tag, String name) {

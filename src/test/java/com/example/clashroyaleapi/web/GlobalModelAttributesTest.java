@@ -122,7 +122,8 @@ class GlobalModelAttributesTest {
         MockHttpServletRequest request = request("/error", "card=x");
         request.setAttribute(RequestDispatcher.ERROR_REQUEST_URI, "/decks/popular");
 
-        assertEquals(List.of("decks"), attributes.navItems(request).stream()
+        assertEquals(List.of("popularDecks"), attributes.navMenu(request).groups().stream()
+                .flatMap(group -> group.items().stream())
                 .filter(item -> item.ariaCurrent() != null)
                 .map(NavItemView::key)
                 .toList());

@@ -114,6 +114,10 @@ public class ClanController {
         }
         try {
             model.addAttribute("warHistory", viewMapper.toClanWarHistory(clanService.findWarHistory(clan), locale));
+            if (war != null && !war.battleDay()) {
+                clanService.findLastWarParticipation(clan)
+                        .ifPresent(last -> model.addAttribute("lastWar", viewMapper.toLastWar(last, locale)));
+            }
         } catch (ClashRoyaleApiException e) {
             model.addAttribute("warHistoryErrorKey", e.messageKey());
         }

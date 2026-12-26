@@ -596,14 +596,14 @@ echo
 
 # 上部のメニュー(ヘッダー)のどの項目から移ってきた表示か(ビーコンの nav=。2026-12-19追加)。押したときに行き先と項目を
 # ブラウザに残し、行き先の画面のビーコンに付けている(layout.html)。ページの表示ごとに1件で、PVの中の内訳になる。
-# 名前は NavMenu の key と、ロゴの brand。スマホの横スクロールで後ろの項目まで押されているかを見るため、ビーコンのUAが
-# iPhone・Androidのものを「スマホ」として分ける(iPadはMacを名乗るのでPCに入る)。
+# 名前は NavMenu の key と、ロゴの brand、ヘッダーの検索欄の headerSearch。ビーコンのUAがiPhone・Androidのものを「スマホ」として
+# 分ける(iPadはMacを名乗るのでPCに入る)。search は、メニューを束にする前(2026-12-26まで)にあった「検索」の項目。
 # 行頭が @nav の行は、ローカル側でhistory/nav.csvに書き、画面には出さない。
 echo "== メニューから移った表示(ビーコンの nav=。* の送信元を除く。件数 / 人=ユニークIP。並びはメニューの順) =="
 awk -F'"' '
 BEGIN {
-    n = split("brand|search|playerRanking|movements|decks|pros|clanRanking|cards|balance|quiz|favorites", order, "|");
-    split("ロゴ|検索|個人ランキング|ランキングの動き|デッキ|プロ・クリエイター|クランランキング|カード|バランス調整|クイズ|お気に入り", names, "|");
+    n = split("brand|headerSearch|playerRanking|movements|clanRanking|seasons|decks|popularDecks|winRates|pros|cards|cardUsage|balance|quiz|favorites|search", order, "|");
+    split("ロゴ|ヘッダーの検索欄|個人ランキング|ランキングの動き|クランランキング|過去のシーズン|デッキ|人気のデッキ|デッキの勝率|プロ・クリエイター|カード|使用率ランキング|バランス調整|クイズ|お気に入り|検索(12/26まで)", names, "|");
     for (i = 1; i <= n; i++) label[order[i]] = names[i];
 }
 FILENAME == ARGV[1] {real[$1]; next}

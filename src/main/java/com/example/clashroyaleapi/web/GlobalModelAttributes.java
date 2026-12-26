@@ -1,7 +1,7 @@
 package com.example.clashroyaleapi.web;
 
 import com.example.clashroyaleapi.config.PlayerIndexProperties;
-import com.example.clashroyaleapi.web.view.NavItemView;
+import com.example.clashroyaleapi.web.view.NavMenuView;
 
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
@@ -110,9 +110,9 @@ public class GlobalModelAttributes {
     }
 
     /** 上部メニューの項目と、今いる画面の項目の印(aria-current)。 */
-    @ModelAttribute("navItems")
-    public List<NavItemView> navItems(HttpServletRequest request) {
-        return NavMenu.items(requestPath(request));
+    @ModelAttribute("navMenu")
+    public NavMenuView navMenu(HttpServletRequest request) {
+        return NavMenu.menu(requestPath(request), request.getParameter("sort"));
     }
 
     /**
@@ -136,7 +136,7 @@ public class GlobalModelAttributes {
         model.addAttribute("ogLocale", ogLocale(locale));
         model.addAttribute("ogLocaleAlternates", ogLocaleAlternates(locale));
         model.addAttribute("languageCodes", languageCodes());
-        model.addAttribute("navItems", navItems(request));
+        model.addAttribute("navMenu", navMenu(request));
         model.addAttribute("siteBaseUrl", siteBaseUrl(request));
     }
 

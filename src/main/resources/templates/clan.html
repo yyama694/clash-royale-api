@@ -26,6 +26,12 @@
                 <li th:if="${join.locationName()}"><span class="label"><span aria-hidden="true">📍</span> <span th:text="#{clan.location}"></span></span><span class="value" th:text="${join.locationName()}"></span></li>
                 <li><span class="label"><span aria-hidden="true">🎁</span> <span th:text="#{clan.donationsPerWeek}"></span></span><span class="value" th:text="${#numbers.formatInteger(join.donationsPerWeek(), 1, 'DEFAULT')}"></span></li>
             </ul>
+            <!--/* スマホ幅ではメンバー一覧だけで約7,000pxあり、その下のクラン対戦まで遠い */-->
+            <div class="section-links">
+                <a class="btn btn-secondary btn-small" href="#members" th:text="#{clan.memberList.heading}"></a>
+                <a class="btn btn-secondary btn-small" href="#war-history" th:text="#{clanWarLog.heading}"></a>
+                <a class="btn btn-secondary btn-small" href="#war" th:text="#{clanWar.heading}"></a>
+            </div>
         </div>
 
         <div class="card" id="members">
@@ -109,7 +115,38 @@
             <h2 th:text="#{clanWar.heading}"></h2>
             <p th:if="${warErrorKey}" class="error-box" th:text="#{${warErrorKey}}"></p>
             <p th:if="${warNotParticipating}" class="empty-state" th:text="#{clanWar.notParticipating}"></p>
-            <p th:if="${war != null and not war.battleDay()}" class="empty-state" th:text="#{clanWar.noBattleDay}"></p>
+            <p th:if="${war != null and not war.battleDay() and lastWar == null}" class="empty-state" th:text="#{clanWar.noBattleDay}"></p>
+            <!--/* 攻撃できない日(月曜〜木曜)は先週の結果を出す。次の対戦の前に、参加しなかった人を確かめられるように */-->
+            <th:block th:if="${lastWar != null}">
+                <p th:text="${lastWar.intro()}"></p>
+                <ul class="stat-grid">
+                    <li><span class="label" th:text="#{clanWar.last.members}"></span><span class="value" th:text="#{clanWar.ratio(${lastWar.membersBattled()}, ${lastWar.memberCount()})}"></span></li>
+                    <li><span class="label" th:text="#{clanWar.last.decks}"></span><span class="value" th:text="#{clanWar.ratio(${lastWar.decksUsed()}, ${lastWar.maxDecks()})}"></span></li>
+                </ul>
+                <p th:replace="~{fragments/layout :: notice(#{clanWar.last.notice})}"></p>
+                <th:block th:unless="${#lists.isEmpty(lastWar.notAttacked())}">
+                    <h3 th:text="#{clanWar.last.notAttacked(${#lists.size(lastWar.notAttacked())})}"></h3>
+                    <p class="name-list war-not-attacked">
+                        <a th:each="m : ${lastWar.notAttacked()}" th:href="@{/player/{tag}(tag=${m.pathTag()})}"><bdi th:text="${m.name()}"></bdi></a>
+                    </p>
+                </th:block>
+                <div class="table-scroll" th:unless="${#lists.isEmpty(lastWar.members())}">
+                    <table class="table-compact">
+                        <thead>
+                            <tr>
+                                <th th:text="#{clan.col.name}"></th>
+                                <th class="num" th:text="#{clanWar.last.col}"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="m : ${lastWar.members()}">
+                                <td><a th:href="@{/player/{tag}(tag=${m.pathTag()})}"><bdi th:text="${m.name()}"></bdi></a></td>
+                                <td class="num" th:text="#{clanWar.ratio(${m.decksUsed()}, ${lastWar.decksPerWeek()})}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </th:block>
             <th:block th:if="${war != null and war.battleDay()}">
                 <ul class="stat-grid">
                     <li><span class="label" th:text="#{clanWar.today.members}"></span><span class="value" th:text="#{clanWar.ratio(${war.membersBattledToday()}, ${war.memberCount()})}"></span></li>

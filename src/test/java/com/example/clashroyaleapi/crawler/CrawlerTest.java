@@ -145,7 +145,7 @@ class CrawlerTest {
 
     private static RiverRaceLogResponse.Clan clan(String tag, String... participantTags) {
         return new RiverRaceLogResponse.Clan(tag, "clan", 0, List.of(participantTags).stream()
-                .map(p -> new RiverRaceLogResponse.Participant(p, "name"))
+                .map(p -> new RiverRaceLogResponse.Participant(p, "name", 0))
                 .toList());
     }
 
