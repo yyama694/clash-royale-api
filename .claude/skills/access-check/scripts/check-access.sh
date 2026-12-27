@@ -4,7 +4,7 @@
 # Apacheのログ自体はUTC基準のため、JSTの1日はUTC2日にまたがる(前日15:00〜当日15:00)。
 # そのため単純な「UTC日付でgrep」ではJSTの実態とずれる。ここではJST日付から
 # UTCの開始・終了epoch秒を計算し、リモート側でその範囲だけを集計する。
-# 既知のスキャナー・ユーザー本人IP(references/known_noise.md参照)も除外する。
+# 既知のスキャナー・ユーザー本人のIP(noise-ips.sh)も除外する。
 set -euo pipefail
 
 SSH_KEY="$HOME/.ssh/oci_clash_royale_api"
@@ -15,16 +15,11 @@ JST_TZ="JST-9"
 JST_DATE="${1:-$(TZ=$JST_TZ date +%Y-%m-%d)}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-NOISE_FILE="$SCRIPT_DIR/../references/known_noise.md"
 
-# known_noise.mdの`- \`IP\``行からIP一覧を拾う。ここに追記するだけで除外対象が増える。
 # sshはリモートに渡す複数引数を1本の文字列に連結してリモートのシェルへ再度渡すため、
 # 空白や`|`を含む値をそのまま引数で渡すと引数の境目やパイプ演算子として誤解釈される。
 # base64にしてから渡し、リモート側でデコードすることでこれを避ける。
-NOISE_IPS_B64=$(grep -oE '^\- `[0-9.]+`' "$NOISE_FILE" | grep -oE '[0-9.]+' | paste -sd '|' - | base64 -w0)
-if [ -z "$NOISE_IPS_B64" ]; then
-    NOISE_IPS_B64=$(printf '0.0.0.0' | base64 -w0)
-fi
+NOISE_IPS_B64=$(bash "$SCRIPT_DIR/noise-ips.sh" | base64 -w0)
 
 # JST日付の00:00:00〜23:59:59(現在時刻がその前ならそこまで)をUTC epoch秒に変換する。
 START_EPOCH=$(TZ=$JST_TZ date -d "$JST_DATE 00:00:00" +%s)
@@ -40,14 +35,17 @@ fi
 
 # 同じ人が同じ画面を10秒未満でもう一度表示した分を1回と数える処理。flow-check.shと同じファイルを、base64にして渡す。
 SAME_VIEW_B64=$(base64 -w0 < "$SCRIPT_DIR/same-view.awk")
+# 残していた画面がそのまま出た表示を数える処理。これもflow-check.shと同じファイル。
+KEPT_VIEW_B64=$(base64 -w0 < "$SCRIPT_DIR/kept-view.awk")
 
 REMOTE_OUT=$(mktemp)
 trap 'rm -f "$REMOTE_OUT"' EXIT
 SSH_STATUS=0
-ssh -i "$SSH_KEY" -o ConnectTimeout=10 "$HOST" bash -s -- "$JST_DATE" "$START_EPOCH" "$END_EPOCH" "$NOISE_IPS_B64" "$SAME_VIEW_B64" > "$REMOTE_OUT" <<'REMOTE' || SSH_STATUS=$?
+ssh -i "$SSH_KEY" -o ConnectTimeout=10 "$HOST" bash -s -- "$JST_DATE" "$START_EPOCH" "$END_EPOCH" "$NOISE_IPS_B64" "$SAME_VIEW_B64" "$KEPT_VIEW_B64" > "$REMOTE_OUT" <<'REMOTE' || SSH_STATUS=$?
 set -euo pipefail
 JST_DATE="$1"; START_EPOCH="$2"; END_EPOCH="$3"; NOISE_REGEX=$(echo "$4" | base64 -d)
 echo "$5" | base64 -d > /tmp/access-check-same-view.awk
+echo "$6" | base64 -d > /tmp/access-check-kept-view.awk
 
 # ボットのリクエストでログにNUL等の制御文字が混ざると、grepはそれ以降を「binary file matches」として
 # 1行も出さなくなる(2026-11-13に11/11が12件になって判明)。ログを読むgrepはすべてテキストとして扱わせる。
@@ -284,7 +282,7 @@ echo "ユニークIP数: $(awk '{print $1}' /tmp/access-check-clean.log | sort -
 # HTMLを取得するだけのクローラーはここに現れないため、ログのUA/IPによる推定と違って
 # 「本当にブラウザで表示された回数」を直接数えられる。
 # ユーザー本人の開発用IPや既知スキャナーの分まで数えると意味が無いので、ここでも
-# known_noise.md のIPは落とす(ビーコン自体はJSを実行した本物のブラウザからしか来ないが、
+# 除外するIP(noise-ips.sh)は落とす(ビーコン自体はJSを実行した本物のブラウザからしか来ないが、
 # ユーザー本人の動作確認アクセスは「実訪問者」ではないため)。
 # sendBeaconは必ずPOSTで送る。GETはクローラーがJS内のURLを拾って叩いたもの(GoogleOtherで実例あり)。
 # JSを実行して描画するクローラーもビーコンを送るので、ページの集計と同じBOT_REGEXでも落とす
@@ -633,6 +631,11 @@ END {
     printf "  合計: %d件 / %d人(うちスマホ %d件)\n", total, npeople, mobile;
     for (k in c) printf "@nav\t%s\t%d\t%d\t%d\n", k, c[k], u[k], m[k];
 }' /tmp/access-check-beacon-real-ips.txt /tmp/access-check-beacon.log
+echo
+
+# 12/27 18:29(日本時間)に入れた、古い画面の自動の読み直しが効いているかを見る(進捗ログ1.319)。
+echo "== 残していた画面がそのまま出た表示(* の送信元を除く。端末: 表示 / うちサーバーに取りに来なかった表示) =="
+awk -F'"' -f /tmp/access-check-kept-view.awk /tmp/access-check-beacon-real-ips.txt /tmp/access-check-clean.log /tmp/access-check-beacon.log
 echo
 
 # 再訪(前日以前にも来た人。2026-10-15追加)。目印は2つあり、どちらか一方でも当たれば再訪の候補とする。

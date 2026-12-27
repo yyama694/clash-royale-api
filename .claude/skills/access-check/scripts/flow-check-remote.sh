@@ -1,8 +1,8 @@
 #!/bin/bash
 # 訪問ごとの流れの集計の本体(VMで動く。読むだけ)。手元からは flow-check.sh で呼ぶ(週1回。2026-12-22から。PV向上72b)。
 # VMのビーコンの記録を送信元ごとに時刻順に並べ、30分以上あいたら別の訪問として、着地した画面・ページ数・次に移った画面を数える。
-# 後半は同じ期間のアクセスログから、AIの回答のリンクから来たページと、「これは自分」・お気に入りの操作、サーバーに取りに来ないで出た画面を数える。
-# 一時ファイルは終わったら消す。引数: 開始日・終了日(UTCの日付)・除外するIPのbase64・same-view.awkのbase64。
+# 後半は同じ期間のアクセスログから、AIの回答のリンクから来たページと、「これは自分」・お気に入りの操作、残していた画面がそのまま出た表示を数える。
+# 一時ファイルは終わったら消す。引数: 開始日・終了日(UTCの日付)・除外するIP・same-view.awk・kept-view.awkのそれぞれbase64。
 set -euo pipefail
 export LC_ALL=C TZ=UTC
 renice -n 19 -p $$ > /dev/null
@@ -52,7 +52,7 @@ printf '%s\n' "$NOISE" | tr '|' '\n' > "$W/noise.txt"
 cat "$W/host.txt" "$W/stale.txt" "$W/noise.txt" | sort -u > "$W/excl.txt"
 echo "送信元: $(wc -l < "$W/ips.txt") IP、うち除外(ホスティング事業者・古いUA・本人など): $(wc -l < "$W/excl.txt") IP"
 
-# 1行 = 1表示: IP, 時刻(epoch), パス, from, 再訪の印, 端末, ページのlang, nav, 端末の種類
+# 1行 = 1表示: IP, 時刻(epoch), パス, from, 再訪の印, 端末, ページのlang, nav
 awk -F'"' -v bot="$BOT_REGEX" '
 BEGIN { bot = tolower(bot); split("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", m, " "); for (i = 1; i <= 12; i++) mon[m[i]] = i }
 FILENAME == ARGV[1] { ex[$1]; next }
@@ -69,9 +69,8 @@ FILENAME == ARGV[1] { ex[$1]; next }
     rv = (url ~ /[?&]r=1/) ? 1 : 0;
     ref = $4; lang = "-"; if (match(ref, /[?&]lang=[a-z][a-z]/)) lang = substr(ref, RSTART + 6, 2);
     dev = (ua ~ /iPhone|iPad|Android/) ? "スマホ" : "PC";
-    os = (ua ~ /iPhone|iPad/) ? "iPhone" : (ua ~ /Android/) ? "Android" : "PC";
     if (p == "") next;
-    printf "%s\t%d\t%s\t%s\t%d\t%s\t%s\t%s\t%s\n", ip, ep, p, (fr == "" ? "-" : fr), rv, dev, lang, (nv == "" ? "-" : nv), os;
+    printf "%s\t%d\t%s\t%s\t%d\t%s\t%s\t%s\n", ip, ep, p, (fr == "" ? "-" : fr), rv, dev, lang, (nv == "" ? "-" : nv);
 }' "$W/excl.txt" "$W/b.log" | sort -t "$(printf '\t')" -k1,1 -k2,2n > "$W/ev.tsv"
 echo "人のブラウザとみた表示: $(wc -l < "$W/ev.tsv")件 / $(cut -f1 "$W/ev.tsv" | sort -u | wc -l) IP"
 echo
@@ -268,28 +267,8 @@ END {
 }'
 
 echo
-echo "== サーバーに取りに来ないで出た画面($FROM 〜 $TO。端末: 表示 / うち取りに来なかった表示) =="
-# スマホのブラウザは、しまっていたタブを開き直すとき、残していた画面をそのまま出し直す(ハマりどころ.md)。表示の45秒前から、同じ画面の取得(GETの200)が無いものを数える。
-# 12/27 18:29(日本時間)からは、5分以上前の画面が出たら画面の側で読み直し、読み直した後だけを数えるので、減るはず(1.319)。
-# 読み直しが止まらなくなっていないかも見る(同じ画面を30秒に4回以上取った送信元。手で続けて更新した人も入る)。
-awk -F'"' '
-BEGIN { split("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", m, " "); for (i = 1; i <= 12; i++) mon[m[i]] = i }
-{
-    split($2, r, " "); split($3, sb, " "); if (r[1] != "GET" || sb[1] != "200") next;
-    split($1, a, " "); t = a[4]; sub(/^\[/, "", t); split(t, tt, /[\/:]/); path = r[2]; sub(/\?.*/, "", path);
-    printf "%s\t%s\t%d\n", a[1], path, mktime(tt[3] " " mon[tt[2]] " " tt[1] " " tt[4] " " tt[5] " " tt[6]);
-}' "$W/acc.log" | sort -t "$(printf '\t')" -k3,3n > "$W/get.tsv"
-awk -F'\t' '
-FNR == NR { k = $1 SUBSEP $2; g[k, ++n[k]] = $3; next }
-{
-    k = $1 SUBSEP $3; v[$9]++; hit = 0;
-    for (i = n[k]; i > 0; i--) { d = $2 - g[k, i]; if (d < 0) continue; hit = (d <= 45); break }
-    if (!hit) { c[$9]++; u[$9, $1] } else ip[$1];
-    if (!(k in seen)) { seen[k]; for (i = 4; i <= n[k]; i++) if (g[k, i] - g[k, i - 3] < 30) { loop[$1]; break } }
-}
-END {
-    for (x in u) { split(x, xx, SUBSEP); w[xx[1]]++ }
-    for (o in v) { V += v[o]; C += c[o]; printf "  %-8s %5d / %4d (%.1f%%。%d IP)\n", o, v[o], c[o], c[o] * 100 / v[o], w[o] | "sort" }
-    close("sort"); L = 0; for (x in loop) L++;
-    printf "  合計     %5d / %4d (%.1f%%)\n  同じ画面を30秒に4回以上取った送信元: %d IP\n", V, C, V ? C * 100 / V : 0, L;
-}' "$W/get.tsv" "$W/ev.tsv"
+echo "== 残していた画面がそのまま出た表示($FROM 〜 $TO。端末: 表示 / うちサーバーに取りに来なかった表示) =="
+cut -f1 "$W/ev.tsv" | sort -u > "$W/human.txt"
+printf '%s' "$5" | base64 -d > "$W/kept-view.awk"
+grep -viE "$BOT_REGEX" "$W/b.log" > "$W/b-human.log" || true
+awk -F'"' -f "$W/kept-view.awk" "$W/human.txt" "$W/acc.log" "$W/b-human.log"

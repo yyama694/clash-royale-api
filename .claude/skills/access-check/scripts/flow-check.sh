@@ -9,20 +9,17 @@ set -euo pipefail
 SSH_KEY="$HOME/.ssh/oci_clash_royale_api"
 HOST="opc@161.33.136.175"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-NOISE_FILE="$SCRIPT_DIR/../references/known_noise.md"
 
 # `date -d "2026-12-21 -6 days"`は"-6"を時差と読むことがある(check-access.shで1日が32時間になった)ので、秒で引く。
 TO="${2:-$(date -u -d "@$(( $(date -u +%s) - 86400 ))" +%Y-%m-%d)}"
 FROM="${1:-$(date -u -d "@$(( $(date -u -d "$TO" +%s) - 6 * 86400 ))" +%Y-%m-%d)}"
 
-# 除外するIP(既知のスキャナー・本人)はcheck-access.shと同じく known_noise.md から拾い、base64にして渡す。
-NOISE_IPS_B64=$(grep -oE '^\- `[0-9.]+`' "$NOISE_FILE" | grep -oE '[0-9.]+' | paste -sd '|' - | base64 -w0)
-if [ -z "$NOISE_IPS_B64" ]; then
-    NOISE_IPS_B64=$(printf '0.0.0.0' | base64 -w0)
-fi
+# 除外するIP(既知のスキャナー・本人)はcheck-access.shと同じ noise-ips.sh で集め、base64にして渡す。
+NOISE_IPS_B64=$(bash "$SCRIPT_DIR/noise-ips.sh" | base64 -w0)
 
-# 同じ人が同じ画面を10秒未満でもう一度表示した分を1回と数える処理。check-access.shと同じファイルを渡す。
+# 同じ人が同じ画面を10秒未満でもう一度表示した分を1回と数える処理と、残していた画面がそのまま出た表示を数える処理。check-access.shと同じファイルを渡す。
 SAME_VIEW_B64=$(base64 -w0 < "$SCRIPT_DIR/same-view.awk")
+KEPT_VIEW_B64=$(base64 -w0 < "$SCRIPT_DIR/kept-view.awk")
 
 echo "訪問ごとの流れ: $FROM 〜 $TO(UTCの日付。ビーコンの記録の日ごとのファイルで区切る)"
-ssh -i "$SSH_KEY" -o ConnectTimeout=10 "$HOST" bash -s -- "$FROM" "$TO" "$NOISE_IPS_B64" "$SAME_VIEW_B64" < "$SCRIPT_DIR/flow-check-remote.sh"
+ssh -i "$SSH_KEY" -o ConnectTimeout=10 "$HOST" bash -s -- "$FROM" "$TO" "$NOISE_IPS_B64" "$SAME_VIEW_B64" "$KEPT_VIEW_B64" < "$SCRIPT_DIR/flow-check-remote.sh"

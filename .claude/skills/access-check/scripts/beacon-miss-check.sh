@@ -12,9 +12,8 @@ START_EPOCH=$(date -u -d "${1:-2026-09-22 00:00}" +%s)
 END_EPOCH=$(date -u -d "${2:-now}" +%s)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-NOISE_FILE="$SCRIPT_DIR/../references/known_noise.md"
 # 空白や`|`をsshの引数でそのまま渡すと誤解釈されるため、check-access.shと同じくbase64で渡す。
-NOISE_IPS_B64=$(grep -oE '^\- `[0-9.]+`' "$NOISE_FILE" | grep -oE '[0-9.]+' | paste -sd '|' - | base64 -w0)
+NOISE_IPS_B64=$(bash "$SCRIPT_DIR/noise-ips.sh" | base64 -w0)
 
 ssh -i "$SSH_KEY" -o ConnectTimeout=10 "$HOST" bash -s -- "$START_EPOCH" "$END_EPOCH" "$NOISE_IPS_B64" <<'REMOTE'
 set -euo pipefail
