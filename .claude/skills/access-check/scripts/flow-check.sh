@@ -21,5 +21,8 @@ if [ -z "$NOISE_IPS_B64" ]; then
     NOISE_IPS_B64=$(printf '0.0.0.0' | base64 -w0)
 fi
 
+# 同じ人が同じ画面を10秒未満でもう一度表示した分を1回と数える処理。check-access.shと同じファイルを渡す。
+SAME_VIEW_B64=$(base64 -w0 < "$SCRIPT_DIR/same-view.awk")
+
 echo "訪問ごとの流れ: $FROM 〜 $TO(UTCの日付。ビーコンの記録の日ごとのファイルで区切る)"
-ssh -i "$SSH_KEY" -o ConnectTimeout=10 "$HOST" bash -s -- "$FROM" "$TO" "$NOISE_IPS_B64" < "$SCRIPT_DIR/flow-check-remote.sh"
+ssh -i "$SSH_KEY" -o ConnectTimeout=10 "$HOST" bash -s -- "$FROM" "$TO" "$NOISE_IPS_B64" "$SAME_VIEW_B64" < "$SCRIPT_DIR/flow-check-remote.sh"

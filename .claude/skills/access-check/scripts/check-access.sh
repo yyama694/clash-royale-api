@@ -38,12 +38,16 @@ else
     END_EPOCH=$END_EPOCH_FULLDAY
 fi
 
+# 同じ人が同じ画面を10秒未満でもう一度表示した分を1回と数える処理。flow-check.shと同じファイルを、base64にして渡す。
+SAME_VIEW_B64=$(base64 -w0 < "$SCRIPT_DIR/same-view.awk")
+
 REMOTE_OUT=$(mktemp)
 trap 'rm -f "$REMOTE_OUT"' EXIT
 SSH_STATUS=0
-ssh -i "$SSH_KEY" -o ConnectTimeout=10 "$HOST" bash -s -- "$JST_DATE" "$START_EPOCH" "$END_EPOCH" "$NOISE_IPS_B64" > "$REMOTE_OUT" <<'REMOTE' || SSH_STATUS=$?
+ssh -i "$SSH_KEY" -o ConnectTimeout=10 "$HOST" bash -s -- "$JST_DATE" "$START_EPOCH" "$END_EPOCH" "$NOISE_IPS_B64" "$SAME_VIEW_B64" > "$REMOTE_OUT" <<'REMOTE' || SSH_STATUS=$?
 set -euo pipefail
 JST_DATE="$1"; START_EPOCH="$2"; END_EPOCH="$3"; NOISE_REGEX=$(echo "$4" | base64 -d)
+echo "$5" | base64 -d > /tmp/access-check-same-view.awk
 
 # ボットのリクエストでログにNUL等の制御文字が混ざると、grepはそれ以降を「binary file matches」として
 # 1行も出さなくなる(2026-11-13に11/11が12件になって判明)。ログを読むgrepはすべてテキストとして扱わせる。
@@ -315,6 +319,9 @@ awk -F'"' "$SOLVER_FN"' !solver()' /tmp/access-check-beacon.log > /tmp/access-ch
 mv /tmp/access-check-beacon-human.log /tmp/access-check-beacon.log
 awk -F'"' "$SOLVER_FN"' !solver()' /tmp/access-check-quiz-events.log > /tmp/access-check-quiz-human.log || true
 mv /tmp/access-check-quiz-human.log /tmp/access-check-quiz-events.log
+# 同じ人が同じ画面を10秒未満でもう一度表示した分は1回と数える(2026-12-27から。数え方はsame-view.awk)。
+awk -F'"' -v dropped=/tmp/access-check-beacon-repeat.log -f /tmp/access-check-same-view.awk /tmp/access-check-beacon.log > /tmp/access-check-beacon-once.log
+mv /tmp/access-check-beacon-once.log /tmp/access-check-beacon.log
 
 # 検索エンジンから来た訪問(2026-10-04追加、TODO.mdの「ページビュー向上」12)。検索対策の効果はこれで測る。
 # リファラが検索エンジンのページ表示を拾い、同じIPからビーコンが来ていれば「実訪問」とする。
@@ -426,6 +433,7 @@ echo "== 実ブラウザ表示(ビーコン /beacon) =="
 # 除外後が0件でも「仕組みが動いていない」のか「本人の分しか無かった」のかを見分けられるよう、除外前の件数も出す。
 echo "除外前(ボットのUA・本人・既知ノイズ込み): $(wc -l < /tmp/access-check-beacon-all.log)件 / ユニーク$(awk '{print $1}' /tmp/access-check-beacon-all.log | sort -u | wc -l) IP"
 echo "解くボット(11/17 16:29より前の、ビーコンのUAがLinuxのChromeのもの。下の件数・画面別・再訪から外した):ビーコン$(wc -l < /tmp/access-check-solver-beacon.log)件 / $(awk '{print $1}' /tmp/access-check-solver-beacon.log | sort -u | wc -l) IP(/human-checkの送り元 $(wc -l < /tmp/access-check-solver-ips.txt) IP)"
+echo "10秒未満でもう一度表示した同じ画面(1回と数えたので、下の件数・画面別に入っていない): $(wc -l < /tmp/access-check-beacon-repeat.log)件 / $(awk '{print $1}' /tmp/access-check-beacon-repeat.log | sort -u | wc -l) IP"
 : > /tmp/access-check-beacon-senders.txt
 if [ -s /tmp/access-check-beacon.log ]; then
     echo "件数: $(wc -l < /tmp/access-check-beacon.log)"

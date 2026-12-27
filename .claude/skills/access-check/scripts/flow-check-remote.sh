@@ -1,8 +1,8 @@
 #!/bin/bash
 # 訪問ごとの流れの集計の本体(VMで動く。読むだけ)。手元からは flow-check.sh で呼ぶ(週1回。2026-12-22から。PV向上72b)。
 # VMのビーコンの記録を送信元ごとに時刻順に並べ、30分以上あいたら別の訪問として、着地した画面・ページ数・次に移った画面を数える。
-# 後半は同じ期間のアクセスログから、AIの回答のリンクから来たページと、「これは自分」・お気に入りの操作を数える。
-# 一時ファイルは終わったら消す。引数: 開始日・終了日(UTCの日付)・除外するIPのbase64。
+# 後半は同じ期間のアクセスログから、AIの回答のリンクから来たページと、「これは自分」・お気に入りの操作、サーバーに取りに来ないで出た画面を数える。
+# 一時ファイルは終わったら消す。引数: 開始日・終了日(UTCの日付)・除外するIPのbase64・same-view.awkのbase64。
 set -euo pipefail
 export LC_ALL=C TZ=UTC
 renice -n 19 -p $$ > /dev/null
@@ -23,8 +23,11 @@ mapfile -t BF < <(sudo find "$BD" -maxdepth 1 -name 'beacon-*.log' | sort)
 for f in "${BF[@]}"; do
     d=${f##*/beacon-}; d=${d%.log}
     if [[ ! "$d" < "$FROM" && ! "$d" > "$TO" ]]; then sudo cat "$f"; fi
-done > "$W/b.log"
-echo "対象のビーコンの記録: $FROM 〜 $TO (UTC) / $(wc -l < "$W/b.log")行"
+done > "$W/raw.log"
+# 同じ人が同じ画面を10秒未満でもう一度表示した分は1回と数える(2026-12-27から)。
+printf '%s' "$4" | base64 -d > "$W/same-view.awk"
+awk -F'"' -v dropped="$W/repeat.log" -f "$W/same-view.awk" "$W/raw.log" > "$W/b.log"
+echo "対象のビーコンの記録: $FROM 〜 $TO (UTC) / $(wc -l < "$W/b.log")行(ほかに、10秒未満でもう一度表示した同じ画面 $(wc -l < "$W/repeat.log")行は1回と数えて外した。$(awk -F'"' '{ k = ($6 ~ /iPhone|iPad/) ? "iPhone" : ($6 ~ /Android/) ? "Android" : "PC"; c[k]++ } END { printf "iPhone %d・Android %d・PC %d", c["iPhone"], c["Android"], c["PC"] }' "$W/repeat.log"))"
 
 awk '{print $1}' "$W/b.log" | sort -u > "$W/ips.txt"
 # 回線の事業者の表は check-access.sh が7日ごとに取り直している。無ければ事業者での除外をせずに続ける。
@@ -49,7 +52,7 @@ printf '%s\n' "$NOISE" | tr '|' '\n' > "$W/noise.txt"
 cat "$W/host.txt" "$W/stale.txt" "$W/noise.txt" | sort -u > "$W/excl.txt"
 echo "送信元: $(wc -l < "$W/ips.txt") IP、うち除外(ホスティング事業者・古いUA・本人など): $(wc -l < "$W/excl.txt") IP"
 
-# 1行 = 1表示: IP, 時刻(epoch), パス, from, 再訪の印, 端末, ページのlang, nav
+# 1行 = 1表示: IP, 時刻(epoch), パス, from, 再訪の印, 端末, ページのlang, nav, 端末の種類
 awk -F'"' -v bot="$BOT_REGEX" '
 BEGIN { bot = tolower(bot); split("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", m, " "); for (i = 1; i <= 12; i++) mon[m[i]] = i }
 FILENAME == ARGV[1] { ex[$1]; next }
@@ -66,8 +69,9 @@ FILENAME == ARGV[1] { ex[$1]; next }
     rv = (url ~ /[?&]r=1/) ? 1 : 0;
     ref = $4; lang = "-"; if (match(ref, /[?&]lang=[a-z][a-z]/)) lang = substr(ref, RSTART + 6, 2);
     dev = (ua ~ /iPhone|iPad|Android/) ? "スマホ" : "PC";
+    os = (ua ~ /iPhone|iPad/) ? "iPhone" : (ua ~ /Android/) ? "Android" : "PC";
     if (p == "") next;
-    printf "%s\t%d\t%s\t%s\t%d\t%s\t%s\t%s\n", ip, ep, p, (fr == "" ? "-" : fr), rv, dev, lang, (nv == "" ? "-" : nv);
+    printf "%s\t%d\t%s\t%s\t%d\t%s\t%s\t%s\t%s\n", ip, ep, p, (fr == "" ? "-" : fr), rv, dev, lang, (nv == "" ? "-" : nv), os;
 }' "$W/excl.txt" "$W/b.log" | sort -t "$(printf '\t')" -k1,1 -k2,2n > "$W/ev.tsv"
 echo "人のブラウザとみた表示: $(wc -l < "$W/ev.tsv")件 / $(cut -f1 "$W/ev.tsv" | sort -u | wc -l) IP"
 echo
@@ -168,7 +172,7 @@ END {
     }
     close("sort -rn");
     # PV向上74・75の予想(TODO.md)と比べる数字。74は対戦相手の印で、プレイヤーからプレイヤーへ移る割合が上がるはず。
-    # 75は「これは自分」で再訪が増えるはず。どちらも12/22のデプロイの前は、11/24〜12/21で29%・23%。
+    # 75は「これは自分」で再訪が増えるはず。どちらも12/22のデプロイの前は、11/24〜12/21で33%・23%(同じ画面の10秒未満の繰り返しを1回と数えた値)。
     printf "\n-- 効果を見る数字 --\n";
     printf "  プレイヤー情報画面の表示 %d のうち、次に別のプレイヤーを開いた %d(%.1f%%。PV向上74)\n", vw["プレイヤー"], tr["プレイヤー → プレイヤー"], vw["プレイヤー"] ? tr["プレイヤー → プレイヤー"] * 100 / vw["プレイヤー"] : 0;
     printf "  訪問 %d のうち、再訪の印のある訪問 %d(%.1f%%。PV向上75)\n", S, sg["再訪の印あり"], sg["再訪の印あり"] * 100 / S;
@@ -186,10 +190,11 @@ END {
 
 echo
 echo "== AIの回答のリンクから来たページ($FROM 〜 $TO のアクセスログ。GETの画面だけ) =="
-# 期間より後に書かれたログのファイルを読み、行の日付(UTC)で期間に絞る。「これは自分」・お気に入りの操作もここから数える。
+# 期間より後に書かれたログのファイルを読み、行の日付(UTC)で期間に絞る。「これは自分」・お気に入りの操作と、人とみた送信元の画面の取得(最後の節)もここから数える。
 mapfile -t LF < <(sudo find /var/log/httpd -maxdepth 1 -name 'access_log*' -newermt "$FROM" | sort)
 AIRE='"https?://([a-z0-9-]+\.)*(chatgpt\.com|perplexity\.ai|gemini\.google\.com|copilot\.microsoft\.com|claude\.ai)[^"]*"|utm_source=chatgpt'
-for f in "${LF[@]}"; do sudo zcat -f "$f" | grep -a -E "$AIRE|\"POST /(me|favorites)/" || true; done \
+HUMAN_IPS=$(cut -f1 "$W/ev.tsv" | sort -u | sed 's/\./\\./g' | paste -sd '|' -)
+for f in "${LF[@]}"; do sudo zcat -f "$f" | grep -a -E "$AIRE|\"POST /(me|favorites)/|^(${HUMAN_IPS:-none}) " || true; done \
     | awk -v from="$FROM" -v to="$TO" '
     BEGIN { split("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", m, " "); for (i = 1; i <= 12; i++) mon[m[i]] = sprintf("%02d", i) }
     match($0, /\[([0-9]{2})\/([A-Za-z]{3})\/([0-9]{4}):/, d) { k = d[3] "-" mon[d[2]] "-" d[1]; if (k >= from && k <= to) print }' > "$W/acc.log"
@@ -261,3 +266,30 @@ END {
     for (k in n) printf "  %s\t%d件 / %d IP\n", k, n[k], ip[k] | "sort"; close("sort");
     printf "  「これは自分」の操作(成功。登録と外すの合計): %d件、1日あたり %.1f件(%d日)。うち登録 %d件\n", set + rm, (set + rm) / days, days, set;
 }'
+
+echo
+echo "== サーバーに取りに来ないで出た画面($FROM 〜 $TO。端末: 表示 / うち取りに来なかった表示) =="
+# スマホのブラウザは、しまっていたタブを開き直すとき、残していた画面をそのまま出し直す(ハマりどころ.md)。表示の45秒前から、同じ画面の取得(GETの200)が無いものを数える。
+# 12/27 18:29(日本時間)からは、5分以上前の画面が出たら画面の側で読み直し、読み直した後だけを数えるので、減るはず(1.319)。
+# 読み直しが止まらなくなっていないかも見る(同じ画面を30秒に4回以上取った送信元。手で続けて更新した人も入る)。
+awk -F'"' '
+BEGIN { split("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", m, " "); for (i = 1; i <= 12; i++) mon[m[i]] = i }
+{
+    split($2, r, " "); split($3, sb, " "); if (r[1] != "GET" || sb[1] != "200") next;
+    split($1, a, " "); t = a[4]; sub(/^\[/, "", t); split(t, tt, /[\/:]/); path = r[2]; sub(/\?.*/, "", path);
+    printf "%s\t%s\t%d\n", a[1], path, mktime(tt[3] " " mon[tt[2]] " " tt[1] " " tt[4] " " tt[5] " " tt[6]);
+}' "$W/acc.log" | sort -t "$(printf '\t')" -k3,3n > "$W/get.tsv"
+awk -F'\t' '
+FNR == NR { k = $1 SUBSEP $2; g[k, ++n[k]] = $3; next }
+{
+    k = $1 SUBSEP $3; v[$9]++; hit = 0;
+    for (i = n[k]; i > 0; i--) { d = $2 - g[k, i]; if (d < 0) continue; hit = (d <= 45); break }
+    if (!hit) { c[$9]++; u[$9, $1] } else ip[$1];
+    if (!(k in seen)) { seen[k]; for (i = 4; i <= n[k]; i++) if (g[k, i] - g[k, i - 3] < 30) { loop[$1]; break } }
+}
+END {
+    for (x in u) { split(x, xx, SUBSEP); w[xx[1]]++ }
+    for (o in v) { V += v[o]; C += c[o]; printf "  %-8s %5d / %4d (%.1f%%。%d IP)\n", o, v[o], c[o], c[o] * 100 / v[o], w[o] | "sort" }
+    close("sort"); L = 0; for (x in loop) L++;
+    printf "  合計     %5d / %4d (%.1f%%)\n  同じ画面を30秒に4回以上取った送信元: %d IP\n", V, C, V ? C * 100 / V : 0, L;
+}' "$W/get.tsv" "$W/ev.tsv"
