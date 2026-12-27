@@ -7,7 +7,7 @@
 # 既知のスキャナー・ユーザー本人IP(references/known_noise.md参照)も除外する。
 set -euo pipefail
 
-SSH_KEY="C:\\Users\\Norio Fukuchi\\.ssh\\oci_clash_royale_api"
+SSH_KEY="$HOME/.ssh/oci_clash_royale_api"
 HOST="opc@161.33.136.175"
 # Git Bash(Windows)はtzdataを持たず`TZ=Asia/Tokyo`を黙ってUTC扱いにするため(日本時間0〜9時の分が
 # 集計から漏れていた)、tzdata不要なPOSIX形式で書く。ローカル側で計算する箇所はすべてこれを使う。

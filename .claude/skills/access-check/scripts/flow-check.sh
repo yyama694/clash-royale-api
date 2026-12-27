@@ -6,7 +6,7 @@
 # 使い方: bash flow-check.sh [開始日 [終了日]](UTCの日付 YYYY-MM-DD)。省略すると、昨日までの7日。
 set -euo pipefail
 
-SSH_KEY="C:\\Users\\Norio Fukuchi\\.ssh\\oci_clash_royale_api"
+SSH_KEY="$HOME/.ssh/oci_clash_royale_api"
 HOST="opc@161.33.136.175"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 NOISE_FILE="$SCRIPT_DIR/../references/known_noise.md"

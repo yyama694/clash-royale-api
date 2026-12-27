@@ -61,7 +61,7 @@ PYTHONIOENCODING=utf-8 python .claude/skills/fact-check/scripts/compare_pages.py
   - 個人ランキングの「24時間」の列は、画面の順位(今のランキング)と、最新の記録の24時間前以降で最も古い記録の順位の差。確かめるときは、その記録をVMから取って比べる(10/19は1000行で一致)
 - `compare_files.py`: VMのデッキ集計のファイルで、使用率ランキングの約1週間前からの増減、デッキの勝率画面の載せる条件(1人の対戦が3割以下を含む)と数えた対戦の数、カード詳細の「〇〇入りのデッキが得意なカード」「〇〇入りのデッキが苦手なカード」を数え直す。先にファイルを作業ディレクトリへ取る(`<日付>/<時刻>`はカード一覧画面の注記の日の`history/`の中を見る)。デッキ集計の途中(本番ログに`top deck collector: started`があって`collected`がまだ)なら、画面とファイルは前の回のままなので、そのまま比べてよい
   ```bash
-  K="/c/Users/Norio Fukuchi/.ssh/oci_clash_royale_api"; D=/var/lib/clash-royale-api/player-index/card-usage; W=<作業ディレクトリ>
+  K="$HOME/.ssh/oci_clash_royale_api"; D=/var/lib/clash-royale-api/player-index/card-usage; W=<作業ディレクトリ>
   for f in top-decks.tsv deck-win-rates.tsv; do ssh -i "$K" opc@161.33.136.175 "sudo cat $D/$f" > "$W/$f"; done
   ssh -i "$K" opc@161.33.136.175 "sudo cat $D/history/<日付>/<時刻>.tsv" > "$W/week-ago.tsv"
   mkdir -p "$W/top-battles"; ssh -i "$K" opc@161.33.136.175 "cd $D/top-battles && sudo tar cf - *.tsv" | (cd "$W/top-battles" && tar xf -)
@@ -80,7 +80,7 @@ PYTHONIOENCODING=utf-8 python .claude/skills/fact-check/scripts/compare_pages.py
 - 注記の説明(「公式APIでは〜できない」「毎週〜にリセット」など): 手順1のデータや実測で確かめる
 - **訳の無いカード名・モード名**: 本番のログに`LabelResolver`の警告が出ている(辞書に無い値に初めて出会ったときに1回)。毎回数える。カード一覧に無いイベント専用カードは`MessagesConsistencyTest`では気づけない
   ```bash
-  ssh -i "/c/Users/Norio Fukuchi/.ssh/oci_clash_royale_api" opc@161.33.136.175 \
+  ssh -i "$HOME/.ssh/oci_clash_royale_api" opc@161.33.136.175 \
     'sudo journalctl -u clash-royale-api --since "7 days ago" --no-pager -o cat | grep -oE "No ([a-z]{2} translation for card|label for game mode).*$" | sort -u'
   ```
   - 見つかったら`texts.csv`で訳を裏付けて足す。モード名は`game_modes.csv`の`Name`→`TID`→`texts.csv`の順に引く(フェーズ1.123)。ゲームデータに無いもの(2026年の新モードなど)は、今の「その他」のままにして記録する

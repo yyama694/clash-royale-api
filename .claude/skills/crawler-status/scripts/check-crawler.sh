@@ -2,7 +2,7 @@
 # ユーザタグ収集の巡回バッチ(クラン/プレイヤーのクロール、名前検索インデックスの整理)の稼働状況をVMで確認する。
 set -euo pipefail
 
-SSH_KEY="C:\\Users\\Norio Fukuchi\\.ssh\\oci_clash_royale_api"
+SSH_KEY="$HOME/.ssh/oci_clash_royale_api"
 VM_HOST="opc@161.33.136.175"
 SSH_OPTS=(-i "$SSH_KEY" -o ConnectTimeout=10)
 

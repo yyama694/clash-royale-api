@@ -26,3 +26,6 @@ application-*.properties
 
 # SNS投稿用の未投稿下書き画像(X運用記録.md参照)。
 /sns-drafts/
+
+# この端末だけの情報(フォルダの場所など)
+CLAUDE.local.md

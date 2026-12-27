@@ -6,7 +6,7 @@
 # 使い方: beacon-miss-check.sh [開始(UTC) 例: "2026-09-30 12:00"] [終了(UTC)]
 set -euo pipefail
 
-SSH_KEY="C:\\Users\\Norio Fukuchi\\.ssh\\oci_clash_royale_api"
+SSH_KEY="$HOME/.ssh/oci_clash_royale_api"
 HOST="opc@161.33.136.175"
 START_EPOCH=$(date -u -d "${1:-2026-09-22 00:00}" +%s)
 END_EPOCH=$(date -u -d "${2:-now}" +%s)
