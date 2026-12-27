@@ -10,7 +10,7 @@
         Unregister-ScheduledTask -TaskName 'clash-royale-api-backup' -Confirm:$false
 
     結果の確認:
-        Get-Content ..\backup\clash-royale-api\backup.log -Tail 10
+        Get-Content ..\03_backup\clash-royale-api\backup.log -Tail 10
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File scripts\register-backup-task.ps1
@@ -29,10 +29,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# 既定の保存先は、リポジトリの隣の backup\clash-royale-api。worktreeから呼ばれても本体の隣を指すようにする。
+# 既定の保存先は、リポジトリの隣の 03_backup\clash-royale-api。worktreeから呼ばれても本体の隣を指すようにする。
 if (-not $BackupDir) {
     $repoRoot = $PSScriptRoot -replace '[\\/](\.claude[\\/]worktrees[\\/].*|scripts)$'
-    $BackupDir = Join-Path (Split-Path $repoRoot) 'backup\clash-royale-api'
+    $BackupDir = Join-Path (Split-Path $repoRoot) '03_backup\clash-royale-api'
 }
 
 $scriptPath = Join-Path $PSScriptRoot 'backup-player-index.ps1'

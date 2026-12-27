@@ -1,6 +1,6 @@
 param([int]$X, [int]$Y, [string]$Name, [string]$OutDir, [switch]$NoClose, [switch]$Champion, [switch]$Page3, [int]$Back = 3)
 $ErrorActionPreference = "Stop"
-if (-not $OutDir) { $OutDir = Join-Path (Split-Path ($PSScriptRoot -replace '[\\/]\.claude[\\/].*$')) 'card-stats-shots\2026-11-08' }
+if (-not $OutDir) { $OutDir = Join-Path (Split-Path ($PSScriptRoot -replace '[\\/]\.claude[\\/].*$')) '04_card-stats-shots\2026-11-08' }
 $s = $PSScriptRoot
 $p = (Get-Process crosvm | Where-Object { $_.MainWindowTitle -match 'Clash Royale' }).Id
 Add-Type -AssemblyName System.Drawing
