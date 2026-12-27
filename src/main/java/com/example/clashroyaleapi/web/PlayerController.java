@@ -7,6 +7,7 @@ import com.example.clashroyaleapi.client.exception.ClashRoyaleApiException;
 import com.example.clashroyaleapi.domain.BattleInLog;
 import com.example.clashroyaleapi.domain.CardCollection;
 import com.example.clashroyaleapi.domain.CurrentDeck;
+import com.example.clashroyaleapi.domain.DailyBattles;
 import com.example.clashroyaleapi.domain.GameText;
 import com.example.clashroyaleapi.domain.PlayerBattleStats;
 import com.example.clashroyaleapi.domain.PlayerNameSearch;
@@ -121,7 +122,7 @@ public class PlayerController {
         model.addAttribute("player", player);
         model.addAttribute("kingTowerLevel", viewMapper.kingTowerLevel(player));
         model.addAttribute("progress", viewMapper.toPlayerProgress(player));
-        model.addAttribute("rankedLeague", viewMapper.toCurrentRankedLeague(player, locale));
+        model.addAttribute("ranked", viewMapper.toCurrentRanked(player, locale));
         model.addAttribute("playerName", playerName);
         model.addAttribute("playerPathTag", playerPathTag);
         favoriteCookies.addButtonState(model, request, response, FavoriteKind.PLAYER, playerPathTag, playerName,
@@ -148,6 +149,8 @@ public class PlayerController {
             battleLog = playerService.findBattleLog(tag);
             model.addAttribute("battles", viewMapper.toBattleSummaries(battleLog, player.tag(),
                     worldRankMarkService.marksOfOpponents(battleLog), locale));
+            model.addAttribute("dailyRecord",
+                    DailyBattles.from(battleLog, player.tag()).map(viewMapper::toDailyRecord).orElse(null));
             if (!battleLog.isEmpty()) {
                 stats = playerService.statsOf(battleLog);
                 model.addAttribute("battleStats",

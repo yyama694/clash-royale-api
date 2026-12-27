@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -45,7 +46,7 @@ public class FavoriteController {
     }
 
     @GetMapping
-    public String favorites(Model model, HttpServletRequest request, HttpServletResponse response) {
+    public String favorites(Model model, Locale locale, HttpServletRequest request, HttpServletResponse response) {
         Favorites players = favoriteCookies.read(request, FavoriteKind.PLAYER);
         Favorites clans = favoriteCookies.read(request, FavoriteKind.CLAN);
 
@@ -57,7 +58,7 @@ public class FavoriteController {
         favoriteCookies.writeIfChanged(request, response, FavoriteKind.CLAN, clans,
                 favoriteService.refreshClanNames(clans, clanResults));
 
-        model.addAttribute("favoritePlayers", viewMapper.toFavoritePlayerRows(playerResults));
+        model.addAttribute("favoritePlayers", viewMapper.toFavoritePlayerRows(playerResults, locale));
         model.addAttribute("favoriteClans", viewMapper.toFavoriteClanRows(clanResults));
         return "favorites";
     }

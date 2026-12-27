@@ -63,7 +63,7 @@ public class HomeController {
         model.addAttribute("favoritePlayers", favoriteCookies.read(request, FavoriteKind.PLAYER).entries());
         model.addAttribute("favoriteClans", favoriteCookies.read(request, FavoriteKind.CLAN).entries());
         model.addAttribute("quizRound", viewMapper.toQuizRound(quizService.todayRound(), locale));
-        meCookie.read(request).ifPresent(tag -> addMe(tag, model));
+        meCookie.read(request).ifPresent(tag -> addMe(tag, model, locale));
         return "index";
     }
 
@@ -71,12 +71,13 @@ public class HomeController {
      * 「これは自分」で登録した人の今の成績。トップページの一番上に出し、再訪したときに最初に目に入るようにする。
      * 公式APIを1回呼ぶ(プレイヤー情報画面と同じキャッシュ)。取れなくてもトップページの他の部分は出す。
      */
-    private void addMe(String tag, Model model) {
+    private void addMe(String tag, Model model, Locale locale) {
         model.addAttribute("meTag", tag);
         try {
             PlayerResponse player = playerService.findPlayer(tag);
             model.addAttribute("me", player);
             model.addAttribute("meName", GameText.stripFormatting(player.name()));
+            model.addAttribute("meRanked", viewMapper.toCurrentRanked(player, locale));
             model.addAttribute("meProgress", viewMapper.toPlayerProgress(player));
         } catch (ClashRoyaleApiException e) {
             model.addAttribute("meErrorKey", e.messageKey());

@@ -672,6 +672,13 @@ button:hover, .btn:hover {
     text-decoration: underline;
 }
 
+/* お気に入り画面のランク戦の列の、順位やリーグに添えるレーティング。 */
+.ranked-rating {
+    color: var(--color-text-muted);
+    font-size: 0.85em;
+    white-space: nowrap;
+}
+
 /* 順位の下に添えるレーティングなど、値の補足。 */
 .stat-grid .sub,
 .stat-highlights .sub {
@@ -753,7 +760,9 @@ button:hover, .btn:hover {
 }
 
 .me-remove,
-.me-remove:hover {
+.me-remove:hover,
+.daily-more,
+.daily-more:hover {
     background: none;
     border: none;
     padding: 0;
@@ -828,6 +837,77 @@ button:hover, .btn:hover {
 
 .since-last-items .down .delta {
     color: var(--color-lose);
+}
+
+/*
+  プレイヤー情報画面の「日ごとの記録」。勝敗の文言は言語によって長さが違うので、subgridで全行の列をそろえる。
+  たまにしか出ないもの(引き分け・一部)は、折り返せる右の列に入れる。勝敗の列に入れると、その1行のために全行の右の列が狭くなる。
+*/
+.daily-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    grid-template-columns: max-content max-content minmax(0, 1fr);
+    gap: 0.15rem 0.6rem;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 幅320pxでは、勝敗の文言が長いスペイン語などで増減の列が足りず、「Valoración」と「+46」が2行に割れた。 */
+@media (max-width: 359px) {
+    .daily-list {
+        column-gap: 0.4rem;
+        font-size: 0.8rem;
+    }
+}
+
+.daily-list li {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: baseline;
+}
+
+.daily-list li[hidden] {
+    display: none;
+}
+
+.daily-date {
+    color: var(--color-text-muted);
+}
+
+.daily-score {
+    font-weight: 700;
+}
+
+.daily-partial {
+    padding: 0 0.4rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+}
+
+.daily-changes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
+}
+
+.daily-more {
+    display: block;
+    margin-top: 0.35rem;
+    font-family: inherit;
+}
+
+.daily-more[hidden] {
+    display: none;
+}
+
+.daily-notice {
+    margin: 0.4rem 0 0;
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
 }
 
 /* カードコレクション。割合はバーで見せ、正確な数は文言で添える。 */

@@ -26,6 +26,7 @@ import com.example.clashroyaleapi.domain.ClanWarHistory;
 import com.example.clashroyaleapi.domain.ClanWarParticipation;
 import com.example.clashroyaleapi.domain.Country;
 import com.example.clashroyaleapi.domain.CurrentDeck;
+import com.example.clashroyaleapi.domain.DailyBattles;
 import com.example.clashroyaleapi.domain.DailyQuiz;
 import com.example.clashroyaleapi.domain.Deck;
 import com.example.clashroyaleapi.domain.DeckWinRates;
@@ -79,6 +80,7 @@ import com.example.clashroyaleapi.web.view.ClanWarHistoryView;
 import com.example.clashroyaleapi.web.view.ClanWarView;
 import com.example.clashroyaleapi.web.view.CountryOptionView;
 import com.example.clashroyaleapi.web.view.CurrentDeckView;
+import com.example.clashroyaleapi.web.view.DailyRecordView;
 import com.example.clashroyaleapi.web.view.DayLinkView;
 import com.example.clashroyaleapi.web.view.DeckFilterRowView;
 import com.example.clashroyaleapi.web.view.DeckMetaView;
@@ -101,7 +103,7 @@ import com.example.clashroyaleapi.web.view.PlayerRankingView;
 import com.example.clashroyaleapi.web.view.PopularDeckView;
 import com.example.clashroyaleapi.web.view.QuizView;
 import com.example.clashroyaleapi.web.view.RankChangeView;
-import com.example.clashroyaleapi.web.view.RankedLeagueView;
+import com.example.clashroyaleapi.web.view.RankedStandingView;
 import com.example.clashroyaleapi.web.view.RoundView;
 import com.example.clashroyaleapi.web.view.RankHistoryView;
 import com.example.clashroyaleapi.web.view.RankingReportView;
@@ -1092,6 +1094,22 @@ public class ViewMapper {
                 player.currentRank(), player.currentRankedRating(), season);
     }
 
+    public DailyRecordView toDailyRecord(DailyBattles daily) {
+        String battles = daily.battles().stream()
+                .map(battle -> "[" + battle.at().getEpochSecond() + "," + switch (battle.result()) {
+                    case WIN -> 1;
+                    case LOSE -> -1;
+                    case DRAW -> 0;
+                } + "," + amountOf(battle.change(), TrophyChange.Kind.TROPHIES)
+                        + "," + amountOf(battle.change(), TrophyChange.Kind.RATING) + "]")
+                .collect(Collectors.joining(",", "[", "]"));
+        return new DailyRecordView(daily.logFrom().getEpochSecond(), daily.playedTo().getEpochSecond(), battles);
+    }
+
+    private static Integer amountOf(TrophyChange change, TrophyChange.Kind kind) {
+        return change != null && change.kind() == kind ? change.amount() : null;
+    }
+
     public String toStreakLabel(WinLoseStreak streak, Locale locale) {
         return labels.message("player.streak." + streak.code(), locale, streak.count());
     }
@@ -1490,17 +1508,17 @@ public class ViewMapper {
                 pro.team(), countryNames.countryName(pro.country(), pro.country(), locale));
     }
 
-    public List<FavoritePlayerView> toFavoritePlayerRows(List<FavoriteFetch<PlayerResponse>> results) {
-        return results.stream().map(this::toFavoritePlayerRow).toList();
+    public List<FavoritePlayerView> toFavoritePlayerRows(List<FavoriteFetch<PlayerResponse>> results, Locale locale) {
+        return results.stream().map(result -> toFavoritePlayerRow(result, locale)).toList();
     }
 
-    private FavoritePlayerView toFavoritePlayerRow(FavoriteFetch<PlayerResponse> result) {
+    private FavoritePlayerView toFavoritePlayerRow(FavoriteFetch<PlayerResponse> result, Locale locale) {
         String pathTag = result.tag();
         String tag = Tags.normalize(pathTag);
         if (result instanceof FavoriteFetch.Found<PlayerResponse> found) {
             PlayerResponse player = found.value();
             return new FavoritePlayerView(FavoriteRowStatus.FOUND, pathTag, tag,
-                    GameText.stripFormatting(player.name()), player.trophies(), player.currentRankedRating(),
+                    GameText.stripFormatting(player.name()), player.trophies(), toCurrentRanked(player, locale),
                     player.clan() == null ? null : GameText.stripFormatting(player.clan().name()),
                     player.clan() == null ? null : Tags.toPathSegment(player.clan().tag()));
         }
@@ -1784,11 +1802,14 @@ public class ViewMapper {
         return labels.message("ranked.league." + league, locale);
     }
 
-    /** 世界の順位がある人(上の段に順位とレーティングを出す)と、リーグを出せない人は null。 */
-    public RankedLeagueView toCurrentRankedLeague(PlayerResponse player, Locale locale) {
+    /** 今シーズンのランク戦の成績。世界の順位のある人は順位、無い人はリーグ。どちらも出せない人(ランク戦に入れない人など)は null。 */
+    public RankedStandingView toCurrentRanked(PlayerResponse player, Locale locale) {
         PlayerResponse.RankedSeasonResult ranked = player.currentPathOfLegendSeasonResult();
-        if (ranked == null || ranked.hasRank()) {
+        if (ranked == null) {
             return null;
+        }
+        if (ranked.hasRank()) {
+            return new RankedStandingView(labels.message("player.ranked.rank", locale, ranked.rank()), ranked.trophies());
         }
         OptionalInt league = RankedLeague.currentOf(ranked.leagueNumber(), player.trophies());
         if (league.isEmpty()) {
@@ -1796,6 +1817,6 @@ public class ViewMapper {
         }
         Integer rating = league.getAsInt() == RankedLeague.TOP && ranked.trophies() != null && ranked.trophies() > 0
                 ? ranked.trophies() : null;
-        return new RankedLeagueView(leagueName(league.getAsInt(), locale), rating);
+        return new RankedStandingView(leagueName(league.getAsInt(), locale), rating);
     }
 }

@@ -22,7 +22,7 @@
                     <span class="tag-pill" th:text="${me.tag()}"></span></p>
                 <ul class="stat-highlights">
                     <li><span class="label"><span aria-hidden="true">🏆</span> <span th:text="#{player.trophies}"></span></span><span class="value" th:text="${#numbers.formatInteger(me.trophies(), 1, 'DEFAULT')}"></span></li>
-                    <th:block th:with="r=${me.currentPathOfLegendSeasonResult()}"><li th:if="${r != null and r.hasRank()}"><span class="label"><span aria-hidden="true">🏅</span> <span th:text="#{player.ranked.current}"></span></span><span class="value" th:text="#{player.ranked.rank(${r.rank()})}"></span><span class="sub" th:text="#{player.ranked.rating(${r.trophies()})}"></span></li></th:block>
+                    <th:block th:replace="~{fragments/layout :: rankedHighlight(${meRanked})}"></th:block>
                     <li><span class="label"><span aria-hidden="true">⚔️</span> <span th:text="#{player.wins}"></span></span><span class="value" th:text="${#numbers.formatInteger(me.wins(), 1, 'DEFAULT')}"></span></li>
                 </ul>
                 <div th:replace="~{fragments/layout :: sinceLast(${meTag}, ${meProgress})}"></div>

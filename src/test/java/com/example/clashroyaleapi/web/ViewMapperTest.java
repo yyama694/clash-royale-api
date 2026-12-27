@@ -16,6 +16,7 @@ import com.example.clashroyaleapi.domain.CardGuide;
 import com.example.clashroyaleapi.domain.CardStats;
 import com.example.clashroyaleapi.domain.CardUsage;
 import com.example.clashroyaleapi.domain.ClanWarParticipation;
+import com.example.clashroyaleapi.domain.DailyBattles;
 import com.example.clashroyaleapi.domain.DailyQuiz;
 import com.example.clashroyaleapi.domain.DeckWinRates;
 import com.example.clashroyaleapi.domain.FavoriteFetch;
@@ -26,6 +27,7 @@ import com.example.clashroyaleapi.domain.RankingSnapshot;
 import com.example.clashroyaleapi.domain.SeasonRankLog;
 import com.example.clashroyaleapi.domain.SimilarDecks;
 import com.example.clashroyaleapi.domain.TopDecks;
+import com.example.clashroyaleapi.domain.TrophyChange;
 import com.example.clashroyaleapi.domain.WorldRankMark;
 import com.example.clashroyaleapi.service.CardIcon;
 import com.example.clashroyaleapi.service.CardImageService;
@@ -33,7 +35,7 @@ import com.example.clashroyaleapi.service.CardService;
 import com.example.clashroyaleapi.service.PlayerRanking;
 import com.example.clashroyaleapi.service.RankingHistoryService;
 import com.example.clashroyaleapi.store.ClasspathFiles;
-import com.example.clashroyaleapi.web.view.RankedLeagueView;
+import com.example.clashroyaleapi.web.view.RankedStandingView;
 import com.example.clashroyaleapi.web.view.BattleDetailView;
 import com.example.clashroyaleapi.web.view.CardCatalogGroupView;
 import com.example.clashroyaleapi.web.view.CardCatalogItemView;
@@ -48,6 +50,7 @@ import com.example.clashroyaleapi.web.view.CardView;
 import com.example.clashroyaleapi.web.view.ClanJoinView;
 import com.example.clashroyaleapi.web.view.ClanRankingRowView;
 import com.example.clashroyaleapi.web.view.BattleSummaryView;
+import com.example.clashroyaleapi.web.view.DailyRecordView;
 import com.example.clashroyaleapi.web.view.DeckFilterRowView;
 import com.example.clashroyaleapi.web.view.FavoriteClanView;
 import com.example.clashroyaleapi.web.view.FavoritePlayerView;
@@ -446,13 +449,13 @@ class ViewMapperTest {
                 new FavoriteFetch.Found<>("AAA", "太郎(旧)", found),
                 new FavoriteFetch.Found<>("BBB", "次郎", noRank),
                 new FavoriteFetch.NotFound<>("CCC", "三郎"),
-                new FavoriteFetch.Unavailable<>("DDD", "四郎")));
+                new FavoriteFetch.Unavailable<>("DDD", "四郎")), Locale.JAPANESE);
 
         assertTrue(rows.get(0).found());
-        assertEquals(4500, rows.get(0).rankedRating());
+        assertEquals(4500, rows.get(0).ranked().rating());
         assertEquals("償い", rows.get(0).clanName());
         assertTrue(rows.get(1).found());
-        assertNull(rows.get(1).rankedRating());
+        assertNull(rows.get(1).ranked());
         assertFalse(rows.get(2).found());
         assertTrue(rows.get(2).notFound());
         assertEquals("三郎", rows.get(2).name());
@@ -876,21 +879,39 @@ class ViewMapperTest {
     }
 
     @Test
-    void 世界の順位の無い人には今シーズンのリーグを出し_天界ならレーティングも添える() {
+    void 日ごとの記録の材料は時刻と勝敗と増減の数字だけにする() {
+        DailyBattles daily = new DailyBattles(Instant.ofEpochSecond(1000), Instant.ofEpochSecond(5000), List.of(
+                new DailyBattles.Battle(Instant.ofEpochSecond(2000), BattleResult.WIN,
+                        new TrophyChange(TrophyChange.Kind.TROPHIES, 30)),
+                new DailyBattles.Battle(Instant.ofEpochSecond(3000), BattleResult.LOSE,
+                        new TrophyChange(TrophyChange.Kind.RATING, -21)),
+                new DailyBattles.Battle(Instant.ofEpochSecond(4000), BattleResult.DRAW, null)));
+
+        assertEquals(new DailyRecordView(1000, 5000, "[[2000,1,30,null],[3000,-1,null,-21],[4000,0,null,null]]"),
+                viewMapper.toDailyRecord(daily));
+        assertEquals("[]", viewMapper.toDailyRecord(
+                new DailyBattles(Instant.ofEpochSecond(1000), Instant.ofEpochSecond(5000), List.of())).battlesJson());
+    }
+
+    @Test
+    void 今シーズンのランク戦は世界の順位を出し_順位の無い人にはリーグを出す() {
         ViewMapper mapper = new ViewMapper(new LabelResolver(IcuMessageSource.forBasename("messages")),
                 mock(CountryNames.class), mock(TimeFormatter.class), mock(CardImageService.class));
 
-        assertEquals(new RankedLeagueView("マスターIII", null), mapper.toCurrentRankedLeague(
-                rankedPlayer(14000, new PlayerResponse.RankedSeasonResult(3, 0, null)), Locale.JAPANESE));
-        assertEquals(new RankedLeagueView("天界", 1650), mapper.toCurrentRankedLeague(
-                rankedPlayer(14000, new PlayerResponse.RankedSeasonResult(7, 1650, null)), Locale.JAPANESE));
-        assertEquals(new RankedLeagueView("マスターI", null), mapper.toCurrentRankedLeague(
-                rankedPlayer(14000, new PlayerResponse.RankedSeasonResult(1, 0, null)), Locale.JAPANESE));
-        assertNull(mapper.toCurrentRankedLeague(
-                rankedPlayer(9000, new PlayerResponse.RankedSeasonResult(1, 0, null)), Locale.JAPANESE));
-        assertNull(mapper.toCurrentRankedLeague(
+        assertEquals(new RankedStandingView("世界25位", 3100), mapper.toCurrentRanked(
                 rankedPlayer(14000, new PlayerResponse.RankedSeasonResult(7, 3100, 25)), Locale.JAPANESE));
-        assertNull(mapper.toCurrentRankedLeague(rankedPlayer(14000, null), Locale.JAPANESE));
+        assertEquals(new RankedStandingView("マスターIII", null), mapper.toCurrentRanked(
+                rankedPlayer(14000, new PlayerResponse.RankedSeasonResult(3, 0, null)), Locale.JAPANESE));
+        assertEquals(new RankedStandingView("天界", 1650), mapper.toCurrentRanked(
+                rankedPlayer(14000, new PlayerResponse.RankedSeasonResult(7, 1650, null)), Locale.JAPANESE));
+        assertEquals(new RankedStandingView("マスターI", null), mapper.toCurrentRanked(
+                rankedPlayer(14000, new PlayerResponse.RankedSeasonResult(1, 0, null)), Locale.JAPANESE));
+        // シーズンの切り替え直後は、レーティングが0に戻っても前のシーズンの順位が残る。
+        assertEquals(new RankedStandingView("マスターI", null), mapper.toCurrentRanked(
+                rankedPlayer(14000, new PlayerResponse.RankedSeasonResult(1, 0, 25)), Locale.JAPANESE));
+        assertNull(mapper.toCurrentRanked(
+                rankedPlayer(9000, new PlayerResponse.RankedSeasonResult(1, 0, null)), Locale.JAPANESE));
+        assertNull(mapper.toCurrentRanked(rankedPlayer(14000, null), Locale.JAPANESE));
     }
 
     private static PlayerResponse rankedPlayer(int trophies, PlayerResponse.RankedSeasonResult current) {
