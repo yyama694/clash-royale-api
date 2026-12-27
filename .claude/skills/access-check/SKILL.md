@@ -13,7 +13,7 @@ description: 本番VM(princess-tower.duckdns.org、旧clashroyale-api.duckdns.or
 
 1. `scripts/check-access.sh`をBashツールで実行する(引数は日本時間の日付`YYYY-MM-DD`。省略時は今日。その日の日本時間0:00〜24:00を集計する)。
    ```
-   bash "C:\dev\clash-royale-api\.claude\skills\access-check\scripts\check-access.sh"
+   bash .claude/skills/access-check/scripts/check-access.sh
    ```
    **複数の日付を集計するときも、1本ずつ順番に実行する**(同時に走らせない)。VM側の一時ファイル(`/tmp/access-check-*`)が共通なので、並行すると互いに上書きし、後半の数字が別の日のものになる(2026-10-23に今日分の出力が10/22の中身になった)。
    **別のセッションも同じスクリプトを流す**(Xの投稿の「来た人」を数えるため)。2026-11-27に途中で重なり、送信元の一覧の`{ }`が全員空になった。`{ }`が全員空なら重なった兆しなので、VMで`pgrep -af "bash -s -- 20[2]6-"`を見て、ほかの実行が終わってから取り直す。
@@ -96,7 +96,7 @@ description: 本番VM(princess-tower.duckdns.org、旧clashroyale-api.duckdns.or
 6.5. **訪問ごとの流れを週1回見る(2026-12-22追加。PV向上72)**。
    月曜(日本時間)の確認のときに`scripts/flow-check.sh`を実行する。引数を省くと昨日までの7日(UTCの日付)で、`flow-check.sh 2026-12-15 2026-12-21`のように範囲も渡せる。VMで読むだけで、一時ファイルは実行ごとに別なので、check-access.shと重なっても数字は混ざらない。
    ```
-   bash "C:\dev\clash-royale-api\.claude\skills\access-check\scripts\flow-check.sh"
+   bash .claude/skills/access-check/scripts/flow-check.sh
    ```
    - ビーコンの記録を送信元ごとに時刻順に並べ、30分以上あいたら別の訪問として、入口の種類・端末・着地した画面ごとの訪問数・1ページで帰った割合・1訪問あたりのページと、着地の次に開いた画面を出す(日ごとの集計はページの表示を数えるだけで、着地した画面で帰ったのか、どこへ移ったのかが分からないため)
    - 「効果を見る数字」: プレイヤー情報画面の表示のうち、次に別のプレイヤーを開いた割合(PV向上74。対戦相手の世界順位の印)と、訪問のうち再訪の印がある割合(PV向上75。「これは自分」の案内)。74・75を出す前の12/15〜12/21は23.8%(106/445)と23.0%(56/244)

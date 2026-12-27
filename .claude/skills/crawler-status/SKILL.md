@@ -17,7 +17,7 @@ description: ユーザタグ収集の巡回バッチ(クラン/プレイヤー�
 
 1. `scripts/check-crawler.sh`をBashツールで実行する(引数なし)。
    ```
-   bash "C:\dev\clash-royale-api\.claude\skills\crawler-status\scripts\check-crawler.sh"
+   bash .claude/skills/crawler-status/scripts/check-crawler.sh
    ```
    サービス状態・設定、保存済みタグ数(by-tag全行数)、inbox未整理行数、直近の巡回進捗ログ、
    直近1時間のクロール関連エラー、現在時刻(UTC)をまとめて取得する。
