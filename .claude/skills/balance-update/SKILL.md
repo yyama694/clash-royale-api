@@ -48,7 +48,7 @@ description: クラロワの新しいバランス調整を、サイトのバラ�
 ## 4. 確かめてデプロイ
 
 1. `mvn test`(全件)。
-2. ローカルで起動して実描画を確かめる。集計データが無いと使用率は出ないが、項目名・単位・画像・リンクは確かめられる。使用率の表示も見たいときは、手元の毎週のバックアップ(`C:\dev\backup\clash-royale-api\player-index-*.tar.gz`の`card-usage/`)をscratchpadに取り出して`PLAYER_INDEX_DIR`に渡す。起動は`CARD_USAGE_ENABLED=false RANKING_HISTORY_ENABLED=false SERVER_PORT=18080 mvn -q spring-boot:run`(集計で公式APIを1000回呼ばないように止める)。止めるときはmvnだけでなく子のjavaも止める。ローカルにAPIキーの設定が無いときは`CLASHROYALE_API_TOKEN`にダミーの値を入れれば起動でき、転送・404など公式APIを呼ばない部分だけ確かめられる(描画は本番で確かめる。`PLAYER_INDEX_DIR`はscratchpadに)。
+2. ローカルで起動して実描画を確かめる。集計データが無いと使用率は出ないが、項目名・単位・画像・リンクは確かめられる。使用率の表示も見たいときは、手元の毎週のバックアップ(`..\backup\clash-royale-api\player-index-*.tar.gz`の`card-usage/`)をscratchpadに取り出して`PLAYER_INDEX_DIR`に渡す。起動は`CARD_USAGE_ENABLED=false RANKING_HISTORY_ENABLED=false SERVER_PORT=18080 mvn -q spring-boot:run`(集計で公式APIを1000回呼ばないように止める)。止めるときはmvnだけでなく子のjavaも止める。ローカルにAPIキーの設定が無いときは`CLASHROYALE_API_TOKEN`にダミーの値を入れれば起動でき、転送・404など公式APIを呼ばない部分だけ確かめられる(描画は本番で確かめる。`PLAYER_INDEX_DIR`はscratchpadに)。
 3. masterにマージ → masterで`mvn clean package` → push → デプロイ(CLAUDE.mdの手順。デッキ集計が動いていないことをログで確かめる)。
 4. 本番の`/balance/<実施日>`を数言語(日・英・独・土など)で開き、項目名・単位・秒の書き方が公式の記事と同じか、「公式の発表」がその言語版へのリンクか、使用率(調整前と今)が出ているかを確かめる。調整の当日は「今」の集計がまだ調整前のことがあり、その場合は使用率の行が出ない(次の集計で出る)。実施日がずれたときは予定の日のURLが301で転送されるかも見る。カード詳細画面の「バランス調整」にも出る。
 

@@ -1,5 +1,6 @@
-param([string]$Lang, [int]$LangY, [int]$LangWheel = 0, [string]$Root = "C:\dev\card-stats-shots\2026-11-08", [switch]$SkipSwitch, [int]$From = 0)
+param([string]$Lang, [int]$LangY, [int]$LangWheel = 0, [string]$Root, [switch]$SkipSwitch, [int]$From = 0)
 $ErrorActionPreference = "Stop"
+if (-not $Root) { $Root = Join-Path (Split-Path ($PSScriptRoot -replace '[\\/]\.claude[\\/].*$')) 'card-stats-shots\2026-11-08' }
 $s = $PSScriptRoot
 $sp = $PSScriptRoot
 $d = "$Root\$Lang"

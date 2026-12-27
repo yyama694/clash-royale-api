@@ -21,11 +21,17 @@
     powershell -ExecutionPolicy Bypass -File scripts\backup-player-index.ps1 -BackupDir D:\backup -Keep 5
 #>
 param(
-    [string]$BackupDir = 'C:\dev\backup\clash-royale-api',
+    [string]$BackupDir,
     [int]$Keep = 3
 )
 
 $ErrorActionPreference = 'Stop'
+
+# 既定の保存先は、リポジトリの隣の backup\clash-royale-api。worktreeから呼ばれても本体の隣を指すようにする。
+if (-not $BackupDir) {
+    $repoRoot = $PSScriptRoot -replace '[\\/](\.claude[\\/]worktrees[\\/].*|scripts)$'
+    $BackupDir = Join-Path (Split-Path $repoRoot) 'backup\clash-royale-api'
+}
 
 $VmHost         = 'opc@161.33.136.175'
 $KeyPath        = Join-Path $env:USERPROFILE '.ssh\oci_clash_royale_api'
