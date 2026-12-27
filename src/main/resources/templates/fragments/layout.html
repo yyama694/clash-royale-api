@@ -103,7 +103,13 @@
       正規URL・巡回・共有されたURLに混ざるので、押したときに行き先と項目をsessionStorageに残し、行き先の画面で1回だけ読む。
     */-->
     <script>
+        // 残していた古い画面を、新しいものに替えている途中か(下の「戻った先」の処理が立てる)。
+        var replacingOldPage = false;
         document.addEventListener('DOMContentLoaded', function () {
+            // 替わった後の画面だけを数える(両方を数えると、1回見ただけで2回になる)。
+            if (replacingOldPage) {
+                return;
+            }
             // ?from= はX等に出したURLに付けている。どの宣伝から来た表示かをここでも拾う。
             var from = new URLSearchParams(location.search).get('from');
             var nav = takeNavClick();
@@ -368,11 +374,29 @@
                 withSessionStorage(function (s) { s.setItem(languageKey, s.getItem('languageChangedAt') || ''); });
             }
             var navigation = performance.getEntriesByType('navigation')[0];
-            if (navigation && navigation.type === 'back_forward' && languageChanged()) {
+            var restored = navigation && navigation.type === 'back_forward';
+            if (restored && languageChanged()) {
+                replacingOldPage = true;
                 reloadWithoutLangParam();
                 return;
             }
             rememberLanguage();
+
+            // スマホのブラウザは、しまっていたタブを開き直すときも、サーバーに取りに来ないで残していた画面を出し直す。
+            // 1日に何度も成績を見に来る人が、数時間前の成績を見て帰ったり、毎回自分で更新したりしていた(進捗ログ1.318)ので、
+            // 作ってから5分以上たった画面が出たら読み直す(公式APIの応答を2分使い回すので、それより短くしても変わらない)。
+            // - 読み直した画面は restored にならないので、端末の時計がずれていても繰り返さない。
+            // - 圏外では読み直さない(読めている画面が、ブラウザのエラー画面に替わってしまう)。
+            // - 見ていた位置に戻るのを待ってから読み直す(先に読み直すと、画面の一番上から出てしまう)。
+            var renderedAt = /*[[${#dates.createNow().time}]]*/ 0;
+            if (restored && navigator.onLine !== false && Date.now() - renderedAt >= 5 * 60 * 1000) {
+                replacingOldPage = true;
+                document.addEventListener('DOMContentLoaded', function () {
+                    requestAnimationFrame(function () {
+                        setTimeout(function () { location.reload(); });
+                    });
+                });
+            }
             window.addEventListener('pageshow', function (event) {
                 if (event.persisted && languageChanged()) {
                     reloadWithoutLangParam();
