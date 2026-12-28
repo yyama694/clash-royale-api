@@ -8,9 +8,6 @@ Claudeからユーザーにお願いしていることを、ここにまとめ�
 
 **Reddit**(1/4(月)の夜か1/5(火)に出す最初の投稿の準備。アカウントは12/28に、決めた名前で作り直した。理由と手順は`reddit-post`スキル。ClaudeはRedditを開けないので、見たものは文章かスクリーンショットで貼ってもらう。スクリーンショットは、`Win+Shift+S`で撮り、Claude Codeの入力欄で`Alt+V`)
 
-- [ ] プロフィールの自己紹介が入っているかを見る(表示名とアイコンは12/28に画面で確かめた。自己紹介は、自分のプロフィールの右の列に出る。無ければ、同じ列の「プロフィール」の「更新」で入れる)
-  - 自己紹介(About): `I run Princess Tower, a free fan-made site with Clash Royale player stats, decks and leaderboards. Not affiliated with Supercell.`
-  - サイトへのリンクは、まだ入れない(最初の投稿が消されずに見えると確かめてから。理由は`reddit-post`スキルの1)
 - [ ] `r/ClashRoyale`の規約を読んで貼る(PCで<https://www.reddit.com/r/ClashRoyale/>を開いた右の列。日本語の画面なら「ルール」か「規則」、英語なら「Rules」。名前の似た`r/Clash_Royale`(下線つき)は別のコミュニティ)
 - [ ] `r/ClashRoyale`の画面で「作成」(英語なら「Create Post」)を押し、投稿の条件が足りない表示が出ないかを見る(投稿はしない)。出たら内容を伝える
 - [ ] 最初の投稿まで、サイトのリンクを付けない普段のコメントを1日2〜3件する。日本語で書けばClaudeが英語に直す
