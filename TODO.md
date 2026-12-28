@@ -14,8 +14,8 @@ Claudeからユーザーにお願いしていることを、ここにまとめ�
   - 自己紹介(About): `I run Princess Tower, a free fan-made site with Clash Royale player stats, decks and leaderboards. Not affiliated with Supercell.`
   - アイコン: サイトと同じ`src/main/resources/static/images/icon-512.png`
   - サイトへのリンクは、まだ入れない(最初の投稿が消されずに見えると確かめてから。理由は`reddit-post`スキルの1)
-- [ ] `r/ClashRoyale`の規約を読んで貼る(PCで<https://www.reddit.com/r/ClashRoyale/>を開いた右の列の「Rules」)
-- [ ] `r/ClashRoyale`で「Create Post」を押し、投稿の条件が足りない表示が出ないかを見る(投稿はしない)。出たら内容を伝える
+- [ ] `r/ClashRoyale`の規約を読んで貼る(PCで<https://www.reddit.com/r/ClashRoyale/>を開いた右の列。日本語の画面なら「ルール」か「規則」、英語なら「Rules」。名前の似た`r/Clash_Royale`(下線つき)は別のコミュニティ)
+- [ ] `r/ClashRoyale`の画面で「作成」(英語なら「Create Post」)を押し、投稿の条件が足りない表示が出ないかを見る(投稿はしない)。出たら内容を伝える
 - [ ] 最初の投稿まで、サイトのリンクを付けない普段のコメントを1日2〜3件する。日本語で書けばClaudeが英語に直す
 - [ ] 最初の投稿の題材を「トロフィーは上位何%か」にしてよいかを決める。決まれば、Claudeが本番のクラン情報画面を無作為に2,000クラン分読み(約4分。サイトは変えない)、グラフ画像と英文の下書きを作る
 
