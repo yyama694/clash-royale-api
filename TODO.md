@@ -8,8 +8,7 @@ Claudeからユーザーにお願いしていることを、ここにまとめ�
 
 **Reddit**(1/4(月)の夜か1/5(火)に出す最初の投稿の準備。アカウントは12/28に作成済み。理由と手順は`reddit-post`スキル。ClaudeはRedditを開けないので、見たものは文章かスクリーンショットで貼ってもらう。スクリーンショットは、`Win+Shift+S`で撮り、Claude Codeの入力欄で`Alt+V`)
 
-- [ ] ユーザー名に「Clash Royale」などの商標が入っていないかを見る。後から変えられないので、入っていたら今のうちに作り直す
-- [ ] プロフィールを登録する(まだ何も入れていない。PCは設定の「Profile」、アプリは自分のプロフィールの「Edit」)
+- [ ] プロフィールを登録する(まだ何も入れていない。PCは右上の自分のアイコン →「設定」→「プロフィール」)
   - 表示名(Display name): `Princess Tower`
   - 自己紹介(About): `I run Princess Tower, a free fan-made site with Clash Royale player stats, decks and leaderboards. Not affiliated with Supercell.`
   - アイコン: サイトと同じ`src/main/resources/static/images/icon-512.png`
