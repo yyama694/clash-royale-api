@@ -414,7 +414,8 @@ awk '{print $7}' /tmp/access-check-clean.log \
 
 echo
 echo "== X(Twitter)経由のリファラ =="
-grep -iE 't\.co|x\.com' /tmp/access-check-clean.log || echo "(なし)"
+# Refererの欄のホスト名だけを見る(行全体で探すと、chatgpt.comの中の「t.co」にも当たる)
+grep -iE '" [0-9]+ [0-9-]+ "https?://([a-z0-9-]+\.)?(t\.co|x\.com|twitter\.com)[/"]' /tmp/access-check-clean.log || echo "(なし)"
 
 # X等に出すURLには ?from=x を付けている(2026-09-21、フェーズ1.55)。
 # リファラが付かない流入でもこれで数えられる。クエリの先頭(?from=)にも
