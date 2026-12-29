@@ -108,6 +108,7 @@ import com.example.clashroyaleapi.web.view.RoundView;
 import com.example.clashroyaleapi.web.view.RankHistoryView;
 import com.example.clashroyaleapi.web.view.RankingReportView;
 import com.example.clashroyaleapi.web.view.SeasonLinkView;
+import com.example.clashroyaleapi.web.view.SeasonScheduleView;
 import com.example.clashroyaleapi.web.view.SimilarDecksView;
 import com.example.clashroyaleapi.web.view.TopPlayerDeckView;
 import com.example.clashroyaleapi.web.view.Trend;
@@ -149,6 +150,7 @@ import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * APIのDTOを、表示用に解決済みのViewModelへ変換する。
@@ -1089,7 +1091,7 @@ public class ViewMapper {
     }
 
     PlayerProgressView toPlayerProgress(PlayerResponse player, Instant now) {
-        String season = YearMonth.from(SeasonCalendar.currentSeasonStart(now).atOffset(ZoneOffset.UTC)).toString();
+        String season = SeasonCalendar.currentSeason(now).toString();
         return new PlayerProgressView(player.trophies(), player.wins(), player.losses(),
                 player.currentRank(), player.currentRankedRating(), season);
     }
@@ -1439,7 +1441,38 @@ public class ViewMapper {
     }
 
     public SeasonLinkView toSeasonLink(YearMonth season, Locale locale) {
-        return new SeasonLinkView(season.toString(), labels.message("season.name", locale, IcuDates.month(season)));
+        return new SeasonLinkView(season.toString(), seasonName(season, locale));
+    }
+
+    private String seasonName(YearMonth season, Locale locale) {
+        return labels.message("season.name", locale, IcuDates.month(season), SeasonCalendar.number(season));
+    }
+
+    /** 今のシーズンの残り時間(「シーズン90の終わりまで あと5日21時間」)。ランキングの画面では、日程の画面へのリンクにする。 */
+    public String seasonEndsIn(Instant now, Locale locale) {
+        YearMonth season = SeasonCalendar.currentSeason(now);
+        return labels.message("seasonSchedule.endsIn", locale, SeasonCalendar.number(season),
+                timeFormatter.remaining(Duration.between(now, SeasonCalendar.seasonEnd(season)), locale));
+    }
+
+    /** @param upcoming 今のシーズンの後に並べるシーズンの数 */
+    public SeasonScheduleView toSeasonSchedule(Instant now, int upcoming, Locale locale) {
+        YearMonth current = SeasonCalendar.currentSeason(now);
+        int number = SeasonCalendar.number(current);
+        Instant end = SeasonCalendar.seasonEnd(current);
+        String endText = timeFormatter.zoned(end, locale);
+        List<SeasonScheduleView.Row> seasons = Stream.iterate(current, season -> season.plusMonths(1))
+                .limit(upcoming + 1)
+                .map(season -> new SeasonScheduleView.Row(seasonName(season, locale),
+                        timeFormatter.zonedDay(SeasonCalendar.seasonStart(season), locale),
+                        timeFormatter.zonedDay(SeasonCalendar.seasonEnd(season), locale),
+                        season.equals(current)))
+                .toList();
+        return new SeasonScheduleView(number, endText, end.toString(), timeFormatter.zoneOffsetMinutes(end, locale),
+                labels.message("seasonSchedule.lead", locale, number, IcuDates.month(current), endText, number + 1),
+                seasonEndsIn(now, locale),
+                // 「Master I」の途中で折り返すと、次の行の頭の I が別の語(英語の「私」)に見える。
+                labels.message("ranked.league.1", locale).replace(' ', '\u00A0'), seasons);
     }
 
     /** 終わったシーズンの最終順位の表。断り書きも24時間の変化も無い。 */

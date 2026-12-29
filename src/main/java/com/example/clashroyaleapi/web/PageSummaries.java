@@ -14,6 +14,7 @@ import com.example.clashroyaleapi.domain.PlayerBattleStats;
 import com.example.clashroyaleapi.domain.ProPlayer;
 import com.example.clashroyaleapi.domain.RankingMovements;
 import com.example.clashroyaleapi.domain.RankingSnapshot;
+import com.example.clashroyaleapi.domain.SeasonCalendar;
 import com.example.clashroyaleapi.domain.WinLoseStreak;
 import com.example.clashroyaleapi.service.CardService;
 import com.example.clashroyaleapi.service.DeckWinRateService;
@@ -29,6 +30,7 @@ import com.example.clashroyaleapi.web.view.ClanJoinView;
 import com.example.clashroyaleapi.web.view.ParticipantView;
 import com.example.clashroyaleapi.web.view.ProBadgeView;
 import com.example.clashroyaleapi.web.view.ProPlayerView;
+import com.example.clashroyaleapi.web.view.SeasonScheduleView;
 
 import com.ibm.icu.text.ListFormatter;
 import com.ibm.icu.util.ULocale;
@@ -494,19 +496,30 @@ public class PageSummaries {
                 withTopThree(IcuDates.month(latest.finishedSeason()), latest.players()));
     }
 
+    /** 「クラロワ シーズン いつまで」「clash royale temporada 90」のような検索で拾われるよう、聞き方と番号を入れる。 */
+    public String seasonScheduleTitle(SeasonScheduleView schedule, Locale locale) {
+        return labels.message("seasonSchedule.seo.title", locale, schedule.number());
+    }
+
+    /** 残り時間は検索結果に載っている間に古くなるので、終わる日時だけを書く。 */
+    public String seasonScheduleSummary(SeasonScheduleView schedule, Locale locale) {
+        return labels.message("seasonSchedule.summary", locale, schedule.number(), schedule.end(),
+                schedule.number() + 1);
+    }
+
     // 日付は言語ごとにICUに書かせる(引数は日時)。サーバーのタイムゾーンで前後の日にずれないよう、その日の正午(UTC)にする。
     public String seasonHeading(YearMonth season, Locale locale) {
-        return labels.message("season.heading", locale, IcuDates.month(season));
+        return labels.message("season.heading", locale, IcuDates.month(season), SeasonCalendar.number(season));
     }
 
     public String seasonLead(YearMonth season, int players, Locale locale) {
         return labels.message("season.lead", locale, IcuDates.month(season), players);
     }
 
-    /** 「クラロワ 〇月 シーズン 最終順位」「〇〇 世界1位」のような検索で拾われるよう、月と1位の名前を入れる。 */
+    /** 「クラロワ 〇月 シーズン 最終順位」「〇〇 世界1位」のような検索で拾われるよう、月と番号と1位の名前を入れる。 */
     public String seasonTitle(YearMonth season, List<PlayerRankingResponse.RankedPlayer> players, Locale locale) {
         return labels.message("season.seo.title", locale, IcuDates.month(season),
-                GameText.stripFormatting(players.getFirst().name()));
+                GameText.stripFormatting(players.getFirst().name()), SeasonCalendar.number(season));
     }
 
     /** 上位3人の名前とレーティング。3人そろわなければ本文の導入と同じ文にする。 */

@@ -1432,6 +1432,24 @@ td.cell-action {
     gap: 0.4rem 1.25rem;
 }
 
+/* シーズンの日程画面 */
+.season-ends-in {
+    font-size: 1.35rem;
+    font-weight: 700;
+    /* 日本語でも「まで」と「あと」の間の空白で折り返す(「5日」と「21時間」の間で割れると読みにくい)。 */
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+.season-date {
+    white-space: nowrap;
+}
+
+.season-current {
+    color: var(--color-hero);
+    background: var(--color-hero-bg);
+}
+
 @media (max-width: 600px) {
     .top-deck .deck-grid {
         grid-template-columns: repeat(4, minmax(0, 1fr));

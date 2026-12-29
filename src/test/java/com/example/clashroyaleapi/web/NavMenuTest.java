@@ -24,6 +24,7 @@ class NavMenuTest {
         assertEquals(Optional.of(NavMenu.SEASONS), NavMenu.current("/ranking/players/seasons", null));
         assertEquals(Optional.of(NavMenu.SEASONS), NavMenu.current("/ranking/players/seasons/2026-11", null));
         assertEquals(Optional.of(NavMenu.CLAN_RANKING), NavMenu.current("/ranking", null));
+        assertEquals(Optional.of(NavMenu.SEASON_SCHEDULE), NavMenu.current("/season", null));
     }
 
     @Test
@@ -79,7 +80,7 @@ class NavMenuTest {
 
         assertEquals(List.of("nav.ranking", "nav.decks", "nav.cards"),
                 menu.groups().stream().map(NavGroupView::labelKey).toList());
-        assertEquals(List.of("playerRanking", "movements", "clanRanking", "seasons",
+        assertEquals(List.of("playerRanking", "movements", "clanRanking", "seasonEnd", "seasons",
                 "decks", "popularDecks", "winRates", "pros",
                 "cards", "cardUsage", "balance", "quiz", "favorites"), items(menu).map(NavItemView::key).toList());
         assertEquals("/cards?sort=usage", menu.groups().get(2).items().get(1).path());

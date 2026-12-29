@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.LocalTime;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.Collection;
 
@@ -17,6 +18,12 @@ import java.util.Collection;
 public final class SeasonCalendar {
 
     private static final LocalTime SWITCH_TIME = LocalTime.of(9, 0);
+
+    /**
+     * シーズン1の月。公式APIは番号を返さないので、ここから数える(公式ブログの「シーズン22」が2021年4月で、
+     * プレイヤーの間の「シーズン90」=2026年12月とも合う)。
+     */
+    private static final YearMonth FIRST_NUMBERED_SEASON = YearMonth.of(2019, 7);
 
     /**
      * シーズン開始直後として扱う期間(2026-10-07にユーザーが決定)。この間だけ、世界のランキングが1000人に満たなければ
@@ -42,9 +49,19 @@ public final class SeasonCalendar {
         return now.isBefore(newSeasonPeriodEnd(now));
     }
 
+    /** 今のシーズン。公式APIのシーズンのID("2026-10")と同じ月で表す。 */
+    public static YearMonth currentSeason(Instant now) {
+        return YearMonth.from(currentSeasonStart(now).atOffset(ZoneOffset.UTC));
+    }
+
     /** 直前に終わったシーズン。公式APIのシーズンのID("2026-09")と同じ月で表す。 */
     public static YearMonth lastFinishedSeason(Instant now) {
-        return YearMonth.from(currentSeasonStart(now).atOffset(ZoneOffset.UTC)).minusMonths(1);
+        return currentSeason(now).minusMonths(1);
+    }
+
+    /** 「シーズン90」の番号。 */
+    public static int number(YearMonth season) {
+        return (int) FIRST_NUMBERED_SEASON.until(season, ChronoUnit.MONTHS) + 1;
     }
 
     /**
@@ -55,7 +72,12 @@ public final class SeasonCalendar {
         return inNewSeasonPeriod(now) && !finishedSeasonIds.contains(lastFinishedSeason(now).toString());
     }
 
-    /** そのシーズン(公式APIのIDと同じ月)が終わった時刻。次のシーズンの始まり。 */
+    /** そのシーズン(公式APIのIDと同じ月)が始まる時刻。 */
+    public static Instant seasonStart(YearMonth season) {
+        return startIn(season);
+    }
+
+    /** そのシーズン(公式APIのIDと同じ月)が終わる時刻。次のシーズンの始まり。 */
     public static Instant seasonEnd(YearMonth season) {
         return startIn(season.plusMonths(1));
     }

@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Locale;
@@ -36,6 +37,7 @@ public class SeasonRankingController {
     public String seasons(Model model, Locale locale) {
         model.addAttribute("seasons", viewMapper.toSeasonLinks(rankingService.finishedSeasons(), locale));
         model.addAttribute("rankingSize", RankingService.MAX_PLAYER_RANKING_SIZE);
+        model.addAttribute("seasonEndsIn", viewMapper.seasonEndsIn(Instant.now(), locale));
         model.addAttribute("pageTitle", pageSummaries.seasonsTitle(locale));
         model.addAttribute("pageDescription", pageSummaries.seasonsSummary(
                 rankingService.latestFinishedSeason(3), RankingService.MAX_PLAYER_RANKING_SIZE, locale));

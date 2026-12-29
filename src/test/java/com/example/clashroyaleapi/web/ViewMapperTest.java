@@ -62,6 +62,7 @@ import com.example.clashroyaleapi.web.view.PlayerRankingView;
 import com.example.clashroyaleapi.web.view.RankingReportView;
 import com.example.clashroyaleapi.web.view.QuizView;
 import com.example.clashroyaleapi.web.view.RankChangeView;
+import com.example.clashroyaleapi.web.view.SeasonScheduleView;
 import com.example.clashroyaleapi.web.view.TopPlayerDeckView;
 import com.example.clashroyaleapi.web.view.TrophyChangeView;
 import com.example.clashroyaleapi.web.view.WinRateDeckView;
@@ -112,6 +113,27 @@ class ViewMapperTest {
 
     private static CardIcon icon(String url) {
         return url == null ? null : new CardIcon(url, url, url);
+    }
+
+    @Test
+    void シーズンの日程は今のシーズンの終わりと残り時間とその先のシーズンを出す() {
+        IcuMessageSource messages = IcuMessageSource.forBasename("messages");
+        ViewMapper mapper = new ViewMapper(new LabelResolver(messages), mock(CountryNames.class),
+                new TimeFormatter(messages), cardImages);
+
+        SeasonScheduleView schedule = mapper.toSeasonSchedule(Instant.parse("2026-12-29T12:00:00Z"), 2, Locale.JAPANESE);
+
+        assertEquals(90, schedule.number());
+        assertEquals("2027-01-04T09:00:00Z", schedule.endIso());
+        assertEquals("今のシーズンはシーズン90(2026年12月)です。2027年1月4日(月) 18:00(日本時間)に終わり、"
+                + "続けてシーズン91が始まります。", schedule.lead());
+        assertEquals("シーズン90の終わりまで あと5日21時間", schedule.endsIn());
+        assertEquals("マスターI", schedule.firstLeague());
+        assertEquals(List.of(
+                new SeasonScheduleView.Row("シーズン90(2026年12月)", "12月7日", "1月4日", true),
+                new SeasonScheduleView.Row("シーズン91(2027年1月)", "1月4日", "2月1日", false),
+                new SeasonScheduleView.Row("シーズン92(2027年2月)", "2月1日", "3月1日", false)),
+                schedule.seasons());
     }
 
     @Test

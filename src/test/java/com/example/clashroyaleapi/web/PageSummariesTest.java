@@ -25,6 +25,7 @@ import com.example.clashroyaleapi.web.view.ClanJoinView;
 import com.example.clashroyaleapi.web.view.ParticipantView;
 import com.example.clashroyaleapi.web.view.ProBadgeView;
 import com.example.clashroyaleapi.web.view.ProPlayerView;
+import com.example.clashroyaleapi.web.view.SeasonScheduleView;
 
 import org.junit.jupiter.api.Test;
 
@@ -537,6 +538,29 @@ class PageSummariesTest {
                 summaries.clanRankingSummary(topThreeClans(), 1000, Locale.JAPANESE));
         assertEquals("クラロワの世界のクランランキング。クランスコアの上位1,000クランと、国・地域別の順位を見られます。",
                 summaries.clanRankingSummary(List.of(), 1000, Locale.JAPANESE));
+    }
+
+    @Test
+    void 過去のシーズンの見出しとタイトルに番号と月を入れる() {
+        YearMonth season = YearMonth.of(2026, 11);
+
+        assertEquals("シーズン89(2026年11月)の最終順位", summaries.seasonHeading(season, Locale.JAPANESE));
+        assertEquals("ランク戦 シーズン89(2026年11月) 最終順位(1位 Taro)【クラロワ】",
+                summaries.seasonTitle(season, topThreePlayers(), Locale.JAPANESE));
+        assertEquals("Clash Royale Season 89 (November 2026) Rank Battle final standings (#1 Taro)",
+                summaries.seasonTitle(season, topThreePlayers(), Locale.ENGLISH));
+    }
+
+    @Test
+    void シーズンの日程のタイトルと説明文に番号と終わる日時を入れ残り時間は入れない() {
+        SeasonScheduleView schedule = new SeasonScheduleView(90, "2027年1月4日(月) 18:00(日本時間)",
+                "2027-01-04T09:00:00Z", 540, "導入の文", "シーズン90の終わりまで あと5日21時間", "マスターI", List.of());
+
+        assertEquals("クラロワのシーズン90はいつまで? 終了日時と次のシーズンの日程",
+                summaries.seasonScheduleTitle(schedule, Locale.JAPANESE));
+        assertEquals("クラロワのシーズン90は、2027年1月4日(月) 18:00(日本時間)に終わります。"
+                        + "残り時間と、シーズン91から先の日程、シーズンが終わるとリセットされるものをまとめています。",
+                summaries.seasonScheduleSummary(schedule, Locale.JAPANESE));
     }
 
     @Test

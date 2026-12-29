@@ -10,6 +10,7 @@
         <div class="card">
             <h1 th:text="#{seasons.heading}"></h1>
             <p th:text="#{seasons.lead(${rankingSize})}"></p>
+            <p><a th:href="@{/season}"><span th:text="${seasonEndsIn}"></span> &raquo;</a></p>
             <!--/* 日ごとのランキングの動きの一覧と同じ見た目にする。 */-->
             <ul class="movements-days">
                 <li th:each="s : ${seasons}">

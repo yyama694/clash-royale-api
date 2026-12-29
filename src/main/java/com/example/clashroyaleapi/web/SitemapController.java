@@ -231,6 +231,8 @@ public class SitemapController {
                   rating gains of the last 24 hours; recorded every 15 minutes, with a page for each day): {base}/ranking/players/movements
                 - Final Rank Battle standings of each finished season (global top 1000, since October 2022):
                   {base}/ranking/players/seasons
+                - Current season (its number, when it ends and the time left, the dates of the next seasons, and what
+                  is reset when a season ends): {base}/season
                 - Clan rankings: {base}/ranking
                 - Card list: {base}/cards
                 - Card usage rankings (share of the global top players using each card, updated daily): {base}/cards?sort=usage

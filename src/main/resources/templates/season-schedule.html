@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body>
+    <header th:replace="~{fragments/layout :: header}"></header>
+
+    <main class="container">
+        <a class="back-link" th:href="@{/ranking/players}">&laquo; <span th:text="#{action.backToPlayerRanking}"></span></a>
+
+        <div class="card">
+            <h1 th:text="#{seasonSchedule.heading}"></h1>
+            <p th:text="${schedule.lead()}"></p>
+            <p class="season-ends-in" th:text="${schedule.endsIn()}"></p>
+            <!--/*
+              本文の日時は、どこの時刻かまで書いた文字のままにし、ほかの画面の localTime のように書き換えない。検索エンジンも
+              スクリプトを動かして読むので、書き換えると、日本語の画面が検索エンジンの時間帯(日本時間でない時刻)で登録される。
+              閲覧者の時間帯が違うときだけ、その人の時刻をこの行に足す(下のスクリプト)。
+            */-->
+            <p id="season-end-local" class="notice" hidden th:data-shown-offset="${schedule.endOffsetMinutes()}">
+                <span th:text="#{seasonSchedule.localTime}"></span>
+                <time th:datetime="${schedule.endIso()}" th:text="${schedule.end()}"></time></p>
+        </div>
+
+        <section class="card">
+            <h2 th:text="#{seasonSchedule.reset.heading}"></h2>
+            <ul>
+                <li th:text="#{seasonSchedule.reset.trophyRoad}"></li>
+                <li th:text="#{seasonSchedule.reset.ranked(${schedule.firstLeague()})}"></li>
+                <li th:text="#{seasonSchedule.reset.standings(${finalStandingsSize})}"></li>
+            </ul>
+            <a class="btn btn-secondary card-action" th:href="@{/ranking/players/seasons}" th:text="#{seasons.link}"></a>
+        </section>
+
+        <section class="card">
+            <h2 th:text="#{seasonSchedule.upcoming.heading}"></h2>
+            <div class="table-scroll">
+                <table class="table-compact">
+                    <thead>
+                        <tr>
+                            <th th:text="#{seasonSchedule.col.season}"></th>
+                            <th th:text="#{seasonSchedule.col.start}"></th>
+                            <th th:text="#{seasonSchedule.col.end}"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="s : ${schedule.seasons()}">
+                            <td><span th:text="${s.name()}"></span>
+                                <span th:if="${s.current()}" class="badge season-current" th:text="#{seasonSchedule.current}"></span></td>
+                            <td class="season-date" th:text="${s.start()}"></td>
+                            <td class="season-date" th:text="${s.end()}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p th:replace="~{fragments/layout :: notice(#{seasonSchedule.upcoming.notice})}"></p>
+        </section>
+
+        <section class="card">
+            <h2 th:text="#{playerRanking.heading}"></h2>
+            <p th:text="#{playerRanking.lead(${rankingSize})}"></p>
+            <div th:replace="~{fragments/layout :: playerRankingTable(${ranking}, false)}"></div>
+            <a class="btn btn-secondary card-action" th:href="@{/ranking/players}" th:text="#{playerRanking.link}"></a>
+        </section>
+    </main>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+
+    <script>
+        (function () {
+            var row = document.getElementById('season-end-local');
+            var time = row.querySelector('time');
+            var end = new Date(time.getAttribute('datetime'));
+            if (-end.getTimezoneOffset() === Number(row.getAttribute('data-shown-offset'))) {
+                return;
+            }
+            time.textContent = new Intl.DateTimeFormat(document.documentElement.lang, {
+                weekday: 'short', year: 'numeric', month: 'short', day: 'numeric',
+                hour: 'numeric', minute: '2-digit', timeZoneName: 'short'
+            }).format(end);
+            row.hidden = false;
+        })();
+    </script>
+</body>
+</html>

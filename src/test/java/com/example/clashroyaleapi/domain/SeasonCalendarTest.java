@@ -44,6 +44,21 @@ class SeasonCalendarTest {
     }
 
     @Test
+    void 今のシーズンは切り替えの時刻から新しい月になる() {
+        assertEquals(YearMonth.of(2026, 12), SeasonCalendar.currentSeason(Instant.parse("2027-01-04T08:59:59Z")));
+        assertEquals(YearMonth.of(2027, 1), SeasonCalendar.currentSeason(Instant.parse("2027-01-04T09:00:00Z")));
+    }
+
+    @Test
+    void シーズンの番号は2019年7月を1として月ごとに数える() {
+        assertEquals(1, SeasonCalendar.number(YearMonth.of(2019, 7)));
+        assertEquals(22, SeasonCalendar.number(YearMonth.of(2021, 4)));
+        assertEquals(40, SeasonCalendar.number(YearMonth.of(2022, 10)));
+        assertEquals(90, SeasonCalendar.number(YearMonth.of(2026, 12)));
+        assertEquals(91, SeasonCalendar.number(YearMonth.of(2027, 1)));
+    }
+
+    @Test
     void 切り替え直後に一覧へ終わったばかりのシーズンが無ければ待っている扱い() {
         Instant justAfter = Instant.parse("2026-11-02T09:01:00Z");
 
@@ -59,5 +74,6 @@ class SeasonCalendarTest {
     void シーズンの終わりは翌月の第1月曜9時UTC() {
         assertEquals(Instant.parse("2026-12-07T09:00:00Z"), SeasonCalendar.seasonEnd(YearMonth.of(2026, 11)));
         assertEquals(Instant.parse("2027-01-04T09:00:00Z"), SeasonCalendar.seasonEnd(YearMonth.of(2026, 12)));
+        assertEquals(Instant.parse("2027-01-04T09:00:00Z"), SeasonCalendar.seasonStart(YearMonth.of(2027, 1)));
     }
 }

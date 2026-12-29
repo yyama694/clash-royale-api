@@ -14,6 +14,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -137,6 +138,7 @@ public class RankingController {
                     pageSummaries.playerRankingSummary(ranking, PLAYER_RANKING_SIZE, locale));
         }
         model.addAttribute("playerRankingSize", PLAYER_RANKING_SIZE);
+        model.addAttribute("seasonEndsIn", viewMapper.seasonEndsIn(Instant.now(), locale));
         return "player-ranking";
     }
 
