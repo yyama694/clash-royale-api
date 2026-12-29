@@ -313,9 +313,15 @@ a {
     font-size: 0.9rem;
 }
 
-.lang-suggestion a {
+.lang-suggestion a,
+.lang-suggestion button,
+.lang-suggestion button:hover {
+    padding: 0;
+    background: none;
     color: #fff;
+    font: inherit;
     font-weight: 700;
+    text-decoration: underline;
 }
 
 /* 開閉できることが分かるよう、閉じているときは下向き、開いているときは上向きの矢印を出す。 */
@@ -354,30 +360,40 @@ a {
     right: 0;
 }
 
-.header-menu li a {
+/* 言語の選択は、プレイヤー・クランの画面ではボタンになる(languageChoice)。どちらも同じ見た目にする。 */
+.header-menu li a,
+.header-menu li button {
     display: block;
+    width: 100%;
     padding: 0.55rem 0.75rem;
     border-radius: 6px;
+    background: none;
     color: var(--color-text);
-    text-decoration: none;
+    font: inherit;
     font-size: 0.9rem;
+    text-align: start;
+    text-decoration: none;
 }
 
-.header-menu li a:hover {
+.header-menu li a:hover,
+.header-menu li button:hover {
     background: var(--color-bg);
 }
 
 /* ヘッダー内のフォーカス枠は白だが、一覧は明るい背景の上にあるため通常の色に戻す。 */
-.header-menu li a:focus-visible {
+.header-menu li a:focus-visible,
+.header-menu li button:focus-visible {
     outline-color: var(--color-focus);
 }
 
-.header-menu li a[aria-current] {
+.header-menu li a[aria-current],
+.header-menu li button[aria-current] {
     font-weight: 700;
     color: var(--color-link);
 }
 
-.lang-menu li a[aria-current="true"]::after {
+.lang-menu li a[aria-current="true"]::after,
+.lang-menu li button[aria-current="true"]::after {
     content: " \2713" / "";
 }
 

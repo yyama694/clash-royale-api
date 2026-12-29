@@ -25,8 +25,9 @@
       同じURLでもCookieやAccept-Languageで返す言語が変わるため、検索エンジンには言語ごとのURLを明示する。
       hreflangは絶対URLでないと解釈されないので、アクセスされたホストを付ける。
       正規URLと同じく、並べ替えなどの見せ方のクエリを除いたURL(pageUri)で示す。
+      プレイヤー・クランの画面(singleUrl)では、言語の付かないURLだけを見せるので出さない(SiteSection.Treatment.SINGLE_URL)。
     */-->
-    <th:block th:if="${siteBaseUrl != null and pageUri != null}" th:with="pageUrl=${siteBaseUrl + pageUri}">
+    <th:block th:if="${siteBaseUrl != null and pageUri != null and singleUrl != true}" th:with="pageUrl=${siteBaseUrl + pageUri}">
         <link rel="alternate" th:each="code : ${languageCodes}" th:hreflang="${code}"
               th:href="@{${pageUrl}(lang=${code})}">
         <link rel="alternate" hreflang="x-default" th:href="@{${pageUrl}}">
@@ -39,8 +40,8 @@
     <!--/*
       SNSでリンクを貼ったときのカード表示用(OGP)。titleと説明文は<title>・meta descriptionと同じものを使う。
       画像は正方形(630x630)なので、1.91:1を前提とするtwitter:cardは"summary"(正方形サムネイル)にする。
-      og:urlは正規URLと同じにする(?lang=ja のページで言語の無いURLを示すと、カードが英語版で作られるため)。
-      ただしカードの版(?v=)だけは残す(GlobalModelAttributes#ogUrl)。
+      og:urlには ?lang= を残す(?lang=ja のページで言語の無いURLを示すと、カードが英語版で作られるため)。
+      カードの版(?v=)も残す(GlobalModelAttributes#ogUrl)。
     */-->
     <meta property="og:type" content="website">
     <meta property="og:site_name" th:content="#{app.name}">
@@ -368,7 +369,12 @@
             function reloadWithoutLangParam() {
                 var url = new URL(location.href);
                 url.searchParams.delete('lang');
-                location.replace(url.href);
+                // 「#」の付いた同じURLへの replace は、ページの中を移るだけで読み直されない。
+                if (url.href === location.href) {
+                    location.reload();
+                } else {
+                    location.replace(url.href);
+                }
             }
             function rememberLanguage() {
                 withSessionStorage(function (s) { s.setItem(languageKey, s.getItem('languageChangedAt') || ''); });
@@ -402,34 +408,46 @@
                     reloadWithoutLangParam();
                 }
             });
-            // 言語メニューと言語の提案は ?lang= のリンクで、選んだ言語の保存はサーバーに頼む(言語のCookieは HttpOnly で、
-            // ここからは書けないため)。保存の前に開くと、開いた画面に「〇〇語で表示」の提案が出てしまうので、
-            // 保存を待ってから開く(待つのは2秒まで。保存に失敗しても、その画面は選んだ言語で開く)。
+            // 言語メニューと言語の提案で選んだ言語の保存はサーバーに頼む(言語のCookieは HttpOnly で、ここからは書けないため)。
+            // 保存の前に開くと、開いた画面に「〇〇語で表示」の提案が出てしまうので、保存を待ってから開く(待つのは2秒まで)。
+            // リンク(?lang=)は、保存に失敗しても、その画面は選んだ言語で開く。
+            // プレイヤー・クランの画面のボタン(languageChoice)は、同じURLを開き直し、保存に失敗したときだけ ?lang= を付ける。
             // 下の遷移の置き換えより先に登録する(置き換えは既定の動作を止めるため)。
             document.addEventListener('click', function (event) {
-                var link = event.target.closest('a[data-save-lang]');
-                if (!link) {
+                var choice = event.target.closest('[data-save-lang]');
+                if (!choice) {
                     return;
                 }
+                var code = choice.getAttribute('data-save-lang');
                 withSessionStorage(function (s) { s.setItem('languageChangedAt', String(Date.now())); });
-                var saved = saveLanguage(link.getAttribute('data-save-lang'));
+                var saved = saveLanguage(code);
                 if (!isPlainClick(event)) {
                     return;
                 }
                 event.preventDefault();
-                var open = function () { location.replace(link.href); };
-                saved.then(open, open);
+                saved.then(function (done) {
+                    if (choice.href) {
+                        location.replace(choice.href);
+                    } else if (done) {
+                        reloadWithoutLangParam();
+                    } else {
+                        var url = new URL(location.href);
+                        url.searchParams.set('lang', code);
+                        location.replace(url.href);
+                    }
+                });
             });
 
+            // 保存できたかを返す(失敗・時間切れは false)。
             function saveLanguage(code) {
-                var timeout = new Promise(function (resolve) { setTimeout(resolve, 2000); });
+                var timeout = new Promise(function (resolve) { setTimeout(resolve, 2000, false); });
                 // keepalive: 新しいタブで開いたときや、待たずに画面を離れたときも送信を途中で止めさせない。
                 var request = fetch('/language', {
                     method: 'POST',
                     keepalive: true,
                     headers: {'Content-Type': 'application/x-www-form-urlencoded'},
                     body: 'lang=' + encodeURIComponent(code)
-                });
+                }).then(function (response) { return response.ok; }, function () { return false; });
                 return Promise.race([request, timeout]);
             }
 
@@ -752,8 +770,7 @@
       言語が増えてもヘッダーの幅が変わらないよう、現在の言語だけを出して一覧は開いたときに見せる。
       今の言語が読めない人でも言語の切替だと分かるよう、地球儀のアイコンを付ける。
       details/summary なのでスクリプトが無くても開閉できる(閉じる操作の補助はheadのスクリプト)。
-      リンクはhreflangと同じ ?lang= のURLで、ここで選んだ言語だけを押したときにCookieに保存する(data-save-lang。
-      保存はheadのスクリプトが LanguageController に頼む。スクリプトが動かなければ、その画面の言語が変わるだけ)。
+      選んだ言語は、押したときにCookieに保存する(languageChoice)。
     */-->
     <nav class="lang-menu" th:aria-label="#{nav.language}">
         <details class="header-menu">
@@ -766,9 +783,7 @@
             <ul>
                 <!--/* リンク文字列は常にその言語自身の表記なので、読み上げが正しい言語になるようlangを付ける。 */-->
                 <li th:each="code : ${languageCodes}">
-                    <a th:href="@{${currentUri}(lang=${code})}" th:text="#{'lang.' + ${code}}"
-                       th:lang="${code}" th:hreflang="${code}" th:data-save-lang="${code}"
-                       th:attr="aria-current=${#locale.language == code} ? 'true' : null"></a>
+                    <th:block th:replace="~{fragments/layout :: languageChoice(${code}, #{'lang.' + ${code}})}"></th:block>
                 </li>
             </ul>
         </details>
@@ -776,11 +791,25 @@
     <!--/* 検索結果などから、ブラウザの言語と違う ?lang= のページに着地した人向け(LanguageSuggestionAdvice)。 */-->
     <p class="lang-suggestion" th:if="${languageSuggestion}">
         <span class="lang-menu-icon" aria-hidden="true"></span>
-        <a th:href="@{${currentUri}(lang=${languageSuggestion.code()})}" th:text="${languageSuggestion.text()}"
-           th:lang="${languageSuggestion.code()}" th:hreflang="${languageSuggestion.code()}"
-           th:data-save-lang="${languageSuggestion.code()}"></a>
+        <th:block th:replace="~{fragments/layout :: languageChoice(${languageSuggestion.code()}, ${languageSuggestion.text()})}"></th:block>
     </p>
+    <form th:if="${singleUrl}" id="language-form" method="post" th:action="@{/language}" hidden>
+        <input type="hidden" name="to" th:value="${currentUri}">
+    </form>
 </header>
+
+<!--/*
+  言語を選ぶリンク(言語メニューと言語の提案)。hreflangと同じ ?lang= のURLで、押したときに headのスクリプトが、選んだ言語を
+  Cookieに保存するよう LanguageController に頼む(data-save-lang)。スクリプトが動かなければ、その画面の言語が変わるだけ。
+  プレイヤー・クランの画面(singleUrl)では、?lang= のURLを検索エンジンにたどらせないよう、URLの無いボタンにする。
+  スクリプトが動かなければ、ヘッダーの language-form を送り、保存してから今の画面に戻る。
+*/-->
+<th:block th:fragment="languageChoice(code, text)" th:with="current=${#locale.language == code} ? 'true' : null">
+    <a th:unless="${singleUrl}" th:href="@{${currentUri}(lang=${code})}" th:text="${text}" th:lang="${code}"
+       th:hreflang="${code}" th:data-save-lang="${code}" th:aria-current="${current}"></a>
+    <button th:if="${singleUrl}" type="submit" form="language-form" name="lang" th:value="${code}" th:text="${text}"
+            th:lang="${code}" th:data-save-lang="${code}" th:aria-current="${current}"></button>
+</th:block>
 
 <!--/*
   お気に入りの☆ボタン。プレイヤー情報画面・クラン情報画面の見出し横に置く。

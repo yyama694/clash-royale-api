@@ -79,9 +79,19 @@ public class GlobalModelAttributes {
     }
 
     /**
-     * 検索エンジンに示す正規URL(canonical)。SNSのカード表示のURL(og:url)も同じにする。
+     * 検索エンジンに、言語の付かないURLを1つだけ見せる画面か(SiteSection.Treatment.SINGLE_URL)。
+     * hreflangを出さず、言語メニューをURLの無いボタンにする。
+     */
+    @ModelAttribute("singleUrl")
+    public boolean singleUrl(HttpServletRequest request) {
+        return SiteSection.has(requestPath(request), SiteSection.Treatment.SINGLE_URL);
+    }
+
+    /**
+     * 検索エンジンに示す正規URL(canonical)。
      * ?from=x 付きのURLがXなどに貼られて巡回されても、評価が別々のURLに割れないよう、fromを除いたURLにする。
      * 言語はhreflangの各言語のURLに合わせ、対応言語のlangが指定されていれば残す(無ければx-defaultのURL)。
+     * URLを1つだけ見せる画面では、?lang= 付きで開いても言語の付かないURLにする。
      * エラー画面には出さないので null。
      */
     @ModelAttribute("canonicalUrl")
@@ -89,19 +99,29 @@ public class GlobalModelAttributes {
         if (forwardedFromError(request) != null) {
             return null;
         }
-        return Urls.withLanguage(siteBaseUrl(request) + pageUri(request),
-                request.getParameter(WebConstants.LANGUAGE_PARAM));
+        return singleUrl(request) ? siteBaseUrl(request) + pageUri(request) : urlInRequestedLanguage(request);
     }
 
-    /** SNSのカード表示のURL(og:url)。正規URLに、カードの版(?v=)が付いていればそれだけを足す。 */
+    /**
+     * SNSのカード表示のURL(og:url)。Xはカードの文をこのURLで作るので、正規URLと違い、対応言語のlangは必ず残す
+     * (落とすと、日本語で貼ったプレイヤーのリンクのカードが英語になる)。カードの版(?v=)が付いていれば、それも足す。
+     */
     @ModelAttribute("ogUrl")
     public String ogUrl(HttpServletRequest request) {
-        String url = canonicalUrl(request);
+        if (forwardedFromError(request) != null) {
+            return null;
+        }
+        String url = urlInRequestedLanguage(request);
         String version = request.getParameter(WebConstants.CARD_VERSION_PARAM);
-        if (url == null || version == null || !CARD_VERSION.matcher(version).matches()) {
+        if (version == null || !CARD_VERSION.matcher(version).matches()) {
             return url;
         }
         return Urls.withParam(url, WebConstants.CARD_VERSION_PARAM, version);
+    }
+
+    private String urlInRequestedLanguage(HttpServletRequest request) {
+        return Urls.withLanguage(siteBaseUrl(request) + pageUri(request),
+                request.getParameter(WebConstants.LANGUAGE_PARAM));
     }
 
     @ModelAttribute("languageCodes")
@@ -133,6 +153,7 @@ public class GlobalModelAttributes {
         model.addAttribute("nameSearchEnabled", nameSearchEnabled());
         model.addAttribute("currentUri", currentUri(request));
         model.addAttribute("pageUri", pageUri(request));
+        model.addAttribute("singleUrl", singleUrl(request));
         model.addAttribute("ogLocale", ogLocale(locale));
         model.addAttribute("ogLocaleAlternates", ogLocaleAlternates(locale));
         model.addAttribute("languageCodes", languageCodes());

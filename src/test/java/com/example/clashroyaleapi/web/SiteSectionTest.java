@@ -26,6 +26,15 @@ class SiteSectionTest {
         assertFalse(SiteSection.has("/cardsx", SiteSection.Treatment.SITEMAP));
     }
 
+    /** sitemapには各言語のURLを載せるので、URLを1つだけ見せる画面と重なると、検索エンジンへの指示が食い違う。 */
+    @Test
+    void URLを1つだけ見せるのはプレイヤーとクランで_sitemapに載せる画面とは重ならない() {
+        assertArrayEquals(new String[] {"/player/**", "/clan/**"},
+                SiteSection.pathPatterns(SiteSection.Treatment.SINGLE_URL));
+        SiteSection.sitemapPaths().forEach(path ->
+                assertFalse(SiteSection.has(path, SiteSection.Treatment.SINGLE_URL), path));
+    }
+
     @Test
     void フィードは通行証を求めずsitemapにも載せない() {
         for (SiteSection.Treatment treatment : SiteSection.Treatment.values()) {

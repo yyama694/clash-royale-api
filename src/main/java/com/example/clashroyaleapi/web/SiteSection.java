@@ -7,7 +7,8 @@ import java.util.stream.Stream;
 
 /**
  * パスの最初の区切りごとの画面の種類と、その扱い。sitemap(SitemapController)・?lang= を付けるリンク
- * (LanguageLinkFilter)・通行証の確かめと他サイトからの送信の拒否の対象(WebConfig)は、どれもここから作る。
+ * (LanguageLinkFilter)・言語ごとのURLを見せるか(GlobalModelAttributes)・通行証の確かめと他サイトからの送信の
+ * 拒否の対象(WebConfig)は、どれもここから作る。
  * 新しい種類の画面を足したら、ここに足して扱いを決める(一覧を別々に持つと、足し忘れても画面は動くので気付けない)。
  */
 public enum SiteSection {
@@ -24,8 +25,8 @@ public enum SiteSection {
     QUIZ("quiz", Set.of(Treatment.SITEMAP), "/quiz"),
     ABOUT("about", Set.of(Treatment.SITEMAP), "/about"),
     PRIVACY("privacy", Set.of(Treatment.SITEMAP), "/privacy"),
-    PLAYER("player", Set.of(Treatment.HUMAN_CHECK)),
-    CLAN("clan", Set.of(Treatment.HUMAN_CHECK)),
+    PLAYER("player", Set.of(Treatment.HUMAN_CHECK, Treatment.SINGLE_URL)),
+    CLAN("clan", Set.of(Treatment.HUMAN_CHECK, Treatment.SINGLE_URL)),
     FAVORITES("favorites", Set.of(Treatment.CROSS_SITE_GUARD)),
     ME("me", Set.of(Treatment.CROSS_SITE_GUARD)),
     HUMAN_CHECK("human-check", Set.of(Treatment.CROSS_SITE_GUARD)),
@@ -46,6 +47,12 @@ public enum SiteSection {
          * (2026-11-12)と、絞り込みの組み合わせをたどられて1日数十万件取られたデッキ画面(2026-11-30)。
          */
         HUMAN_CHECK,
+        /**
+         * 検索エンジンには、言語の付かないURLを1つだけ見せる。hreflangを出さず、正規URLに ?lang= を付けず、言語メニューも
+         * URLの無いボタンにする。1人につき11のURL(言語なしと10言語)があり、Googleの巡回の約3分の2が同じ人の言語違いに
+         * 使われて、新しい人の画面まで回らなくなっていたため(2026-12-29)。?lang= 付きのURLは今までどおり開ける。
+         */
+        SINGLE_URL,
         /** Cookieやサーバー側の状態を変えるPOSTがあり、他サイトからの送信を拒否する(CrossSiteRequestGuard)。 */
         CROSS_SITE_GUARD
     }

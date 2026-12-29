@@ -66,17 +66,37 @@ class GlobalModelAttributesTest {
     void 正規URLはfromを除き対応言語のlangだけを残す() {
         assertEquals("http://localhost/decks?card=26000021&lang=ja",
                 attributes.canonicalUrl(request("/decks", "from=x&card=26000021&lang=ja")));
-        assertEquals("http://localhost/player/ABC?lang=es",
-                attributes.canonicalUrl(request("/player/ABC", "lang=es&from=xreply")));
-        assertEquals("http://localhost/player/ABC", attributes.canonicalUrl(request("/player/ABC", "from=share")));
+        assertEquals("http://localhost/card/26000021", attributes.canonicalUrl(request("/card/26000021", "from=share")));
         assertEquals("http://localhost/", attributes.canonicalUrl(request("/", "lang=xx")));
+    }
+
+    @Test
+    void プレイヤーとクランの正規URLには言語を付けない() {
+        assertEquals("http://localhost/player/ABC",
+                attributes.canonicalUrl(request("/player/ABC", "lang=es&from=xreply")));
+        assertEquals("http://localhost/player/ABC/battles/20261229T010203.000Z",
+                attributes.canonicalUrl(request("/player/ABC/battles/20261229T010203.000Z", "lang=ja")));
+        assertEquals("http://localhost/clan/ABC", attributes.canonicalUrl(request("/clan/ABC", "lang=ja")));
+        assertTrue(attributes.singleUrl(request("/player/ABC", null)));
+        assertTrue(attributes.singleUrl(request("/clan/ABC", null)));
+        assertFalse(attributes.singleUrl(request("/card/26000021", null)));
+        assertFalse(attributes.singleUrl(request("/", null)));
+    }
+
+    /** Xはカードの文をog:urlのページから作るので、落とすと日本語で貼ったリンクのカードが英語になる。 */
+    @Test
+    void プレイヤーとクランでもog_urlには言語を残す() {
+        assertEquals("http://localhost/player/ABC?lang=ja",
+                attributes.ogUrl(request("/player/ABC", "lang=ja&from=x")));
+        assertEquals("http://localhost/clan/ABC?lang=ja&v=1015",
+                attributes.ogUrl(request("/clan/ABC", "lang=ja&from=x&v=1015")));
     }
 
     @Test
     void 検索エンジン向けのURLと正規URLからは並べ替えとお知らせのクエリも除く() {
         MockHttpServletRequest sorted = request("/clan/ABC", "sortBy=lastSeen&sortDir=asc&lang=ja");
         assertEquals("/clan/ABC", attributes.pageUri(sorted));
-        assertEquals("http://localhost/clan/ABC?lang=ja", attributes.canonicalUrl(sorted));
+        assertEquals("http://localhost/clan/ABC", attributes.canonicalUrl(sorted));
         // 言語切替のリンクでは並べ替えを保つ。
         assertEquals("/clan/ABC?sortBy=lastSeen&sortDir=asc", attributes.currentUri(sorted));
 
@@ -130,11 +150,20 @@ class GlobalModelAttributesTest {
     }
 
     @Test
-    void エラー画面には正規URLを付けない() {
+    void エラー画面には正規URLとog_urlを付けない() {
         MockHttpServletRequest request = request("/error", null);
         request.setAttribute(RequestDispatcher.ERROR_REQUEST_URI, "/nonexistent");
 
         assertNull(attributes.canonicalUrl(request));
+        assertNull(attributes.ogUrl(request));
+    }
+
+    @Test
+    void エラー画面でも転送前のURLがプレイヤーなら言語のURLを見せない() {
+        MockHttpServletRequest request = request("/error", "lang=ja");
+        request.setAttribute(RequestDispatcher.ERROR_REQUEST_URI, "/player/ZZZ");
+
+        assertTrue(attributes.singleUrl(request));
     }
 
     /** @ExceptionHandler の画面には @ModelAttribute が効かないので、足した値をエラー画面に詰め忘れないように。 */
