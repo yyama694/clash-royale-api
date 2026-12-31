@@ -7,7 +7,7 @@ description: PC版のクラロワ(Google Play Games)のカード情報画面を�
 
 公式APIはHP・ダメージを返さず、外部の情報源(Fandom・Liquipedia・crtool.app・ゲームデータのCSV)はどれも古い。**最新の値があるのはゲーム画面だけ**。
 
-- 前回は12/21に全126枚を照合した。表・道具・再開の手順は`..\04_card-stats-shots\2026-12-21\README.md`(`..`はmasterの作業ツリーの1つ上。git管理外)。下の「12/21の道具」は、その`tools\`
+- 前回は12/21に全126枚を照合した。撮った画面と読み取り表は`..\04_card-stats-shots\2026-12-21\`(`..`はmasterの作業ツリーの1つ上。git管理外)
 - 分かったことは、このファイルの該当する節を直す(日ごとの記録は書かない)。これまでの記録: `git show docs-before-cleanup-2026-12-31:.claude/skills/card-stats-capture/SKILL.md`
 
 ## 守ること
@@ -20,7 +20,7 @@ description: PC版のクラロワ(Google Play Games)のカード情報画面を�
 
 ## 起動
 
-1. `Start-Process "C:\Program Files\Google\Play Games\Bootstrapper.exe"` → ライブラリのクラロワ → (更新) → 「プレイ」。この画面のクリックは12/21の道具の`gpg_click.ps1`(`-X 1318 -Y 121` → `-X 300 -Y 532`)
+1. `Start-Process "C:\Program Files\Google\Play Games\Bootstrapper.exe"` → ライブラリのクラロワ → (更新) → 「プレイ」。この画面のクリックは`scripts/gpg_click.ps1`(`-X 1318 -Y 121` → `-X 300 -Y 532`)
 2. ゲームのウィンドウは`crosvm`。最小化すると撮れない(`ShowWindow(hwnd, 4)`で戻す)。ほかのウィンドウが重なるのは問題ない
 3. PID: `(Get-Process crosvm | Where-Object { $_.MainWindowTitle -match 'Clash Royale' }).Id`
 
@@ -34,14 +34,25 @@ description: PC版のクラロワ(Google Play Games)のカード情報画面を�
 |---|---|
 | `scripts/capture.ps1 -ProcessId <PID> -OutFile <png>` | 1枚撮る |
 | `scripts/click.ps1 -X -Y [-ToX -ToY]` | クリック・ドラッグ。カーソルを奪わない |
-| 12/21の`card_shots.ps1 -X -Y -Name`・`batch.ps1 -Cards "x:y:名前;…"` | **1枚ずつ、全タブ・全ページを撮る本体**(持っていないカードは`-Direct`) |
-| 12/21の`make_sheet.ps1`・`add.py`・`compare.py` | 読むための画像にまとめる・読んだ値を表に足す・サイトの値と照合する |
+| `scripts/card_shots.ps1 -X -Y -Name -Dir`・`batch.ps1 -Cards "x:y:名前;…" -Dir` | **1枚ずつ、全タブ・全ページを撮る本体**(持っていないカードは`-Direct`、情報の画面を手で開いたときは`-Opened`) |
+| `scripts/peek.ps1 -Cards "x:y;…" -OutFile <png>` | 一覧のカードの名前だけを撮って並べる(y≦680の行だけ) |
+| `scripts/make_progress.py`・`make_sheet.ps1`・`add.py`・`mark.py`・`compare.py` | 下の「照合の流れ」 |
 | `scripts/hero_info.ps1`・`crop_sheet.ps1` | スキル名とコストを撮る・切り出して並べる |
 | `scripts/lang_all.ps1` | 言語ごとにスキル名を撮る。ホイールで送る作りなので、ドラッグに直してから使う |
 | `scripts/capture_loop.ps1` | ユーザーがめくり、変わったときだけ撮る |
 | `scripts/hold.ps1` | 押し続けて撮る(「ブースト中」のカードの「レベル11」の札(472,780付近)。換算の答え合わせ用) |
 
 `crawl.ps1`・`wheel.ps1`は今の窓では効かない(サイドバーと、12/8からホイールが効かないため)。WindowsのOCR(`ocr.ps1`)は縁取りの文字を読み違えるので使わず、画像を見て読む。
+
+## 照合の流れ
+
+`$d`は撮影のフォルダ(`..\04_card-stats-shots\<日付>`の絶対パス)。Pythonは`python -I -X utf8`で動かす。
+
+1. `make_progress.py $d <yyyy-mm-dd>`: 全カードの一覧`progress.tsv`を作る。この日からの調整で変わったカードが先に並ぶ
+2. 一覧を撮ってカードの中心を見て、`batch.ps1`で撮る(名前は、英語名の空白を`_`にする)。`STOP`が出たら画面を見る
+3. `make_sheet.ps1 -Names "Archer_Queen;Knight" -OutPrefix s01 -Dir $d` → `sheets\`の画像を見て読む
+4. 読んだ値を`no|card|form|ability|level|item|value|plus`で1行ずつ`in.txt`に書き、`add.py $d in.txt` → `mark.py $d`。1シートごとにする(途中で止まっても続けられる)。formは n 通常・e 限界突破・h ヒーローの本体・hs ヒーローのスキル・cs チャンピオンのスキル
+5. `compare.py $d [カード名…]`: レベル16に直して`cards/stats.tsv`と比べる。エリクサーポンプの表記(1分50秒と110秒)の差は、直さなくてよい
 
 ## 一覧の操作
 
@@ -104,5 +115,4 @@ description: PC版のクラロワ(Google Play Games)のカード情報画面を�
 - プレイ動画のページ(2ページ目)へめくった直後に、ゲームが2回落ちた。「プレイ」で起動し直す。チャンピオンは、1ページ目のスキルのボタン(446,740)でスキルのページへ直接とべる
 - 起動し直した後にクリックが全く効かない: 子ウィンドウ`CROSVM_1`に`WM_LBUTTONUP`(0x0202)を`PostMessage`する。だめなら、ライブラリから「プレイ」を押し直す
 - メニューをスクリプトで見分けるときは、「青か緑のボタンのすぐ下(45px以内)に黄か灰のボタン」の組で探す(黄色だけだと、金色の枠を取り違える)
-- 読んだ値は、1シートごとに表へ書き足す(途中で止まっても続けられるように)。撮った画面は`..\04_card-stats-shots\<日付>\`に置く
 - PowerShellの関数名に`lp`などの別名を使わない。日本語を入れるならUTF-8 BOM付きで保存する
