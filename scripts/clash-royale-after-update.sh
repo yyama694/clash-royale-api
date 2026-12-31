@@ -34,4 +34,10 @@ if uses_replaced_files "$APP"; then
     done
     echo "restarting $APP: it was using files replaced by an update"
     systemctl restart "$APP"
+    # 起動してから最初の /pros だけは、公式APIに約60人分を聞くので1分ほどかかる。来た人を待たせないよう、先に1回開いておく。
+    for _ in $(seq 60); do
+        curl -sf -o /dev/null --max-time 10 http://localhost:8080/ && break
+        sleep 3
+    done
+    curl -s -o /dev/null --max-time 180 http://localhost:8080/pros
 fi
