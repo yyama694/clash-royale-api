@@ -223,7 +223,7 @@ echo
 echo "== AIの回答のリンクから来たページ($FROM 〜 $TO のアクセスログ。GETの画面だけ) =="
 # 着地だけを数える。サイト内の移動(Refererが自分のページ。着地のURLのutm_sourceがRefererに残る)・マニフェストなどの取得・ボットは除く。
 # PCは確かめのページの後に同じURLを読み直すので、件数ではなく、日本時間の日ごとの送信元(延べ)で数える。
-grep -a -E "$AIRE" "$W/acc.log" | awk -F'"' -v bot="$BOT_REGEX" '
+{ grep -a -E "$AIRE" "$W/acc.log" || true; } | awk -F'"' -v bot="$BOT_REGEX" '
 BEGIN { lbot = tolower(bot) }
 {
     split($1, a, " "); split($2, r, " ");
@@ -272,7 +272,8 @@ END {
 echo
 echo "== 「これは自分」・お気に入りの操作($FROM 〜 $TO のアクセスログ。POST。ボットのUAを除く。件数 / IP数。PV向上75) =="
 # /me/{タグ} は「これは自分」の登録、/me/{タグ}/remove は外す、/favorites/… はお気に入りの追加・外す。12/22のデプロイの前は「これは自分」の操作が1日約1.3件。
-grep -a -E '"POST /(me|favorites)/' "$W/acc.log" | awk -F'"' -v bot="$BOT_REGEX" -v days="$(( ( $(date -u -d "$TO" +%s) - $(date -u -d "$FROM" +%s) ) / 86400 + 1 ))" '
+# 1件も無いとgrepが1を返し、set -eでここから先が出ないまま終わるので、|| true を付ける(上のAIの節も同じ)。
+{ grep -a -E '"POST /(me|favorites)/' "$W/acc.log" || true; } | awk -F'"' -v bot="$BOT_REGEX" -v days="$(( ( $(date -u -d "$TO" +%s) - $(date -u -d "$FROM" +%s) ) / 86400 + 1 ))" '
 BEGIN { lbot = tolower(bot) }
 {
     if (tolower($6) ~ lbot) next;
