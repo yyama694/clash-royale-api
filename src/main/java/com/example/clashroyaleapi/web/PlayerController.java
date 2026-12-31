@@ -15,6 +15,7 @@ import com.example.clashroyaleapi.domain.PlayerSearchResult;
 import com.example.clashroyaleapi.domain.ProPlayer;
 import com.example.clashroyaleapi.domain.WinLoseStreak;
 import com.example.clashroyaleapi.service.CardService;
+import com.example.clashroyaleapi.service.PlayerCensusService;
 import com.example.clashroyaleapi.service.PlayerService;
 import com.example.clashroyaleapi.service.ProPlayerService;
 import com.example.clashroyaleapi.service.RankingHistoryService;
@@ -57,11 +58,13 @@ public class PlayerController {
     private final TopBattleService topBattleService;
     private final ProPlayerService proPlayerService;
     private final WorldRankMarkService worldRankMarkService;
+    private final PlayerCensusService playerCensusService;
 
     public PlayerController(PlayerService playerService, ViewMapper viewMapper, FavoriteCookies favoriteCookies,
             MeCookie meCookie, PageSummaries pageSummaries, TopPlayerDeckService topPlayerDeckService,
             CardService cardService, RankingHistoryService rankingHistoryService, TopBattleService topBattleService,
-            ProPlayerService proPlayerService, WorldRankMarkService worldRankMarkService) {
+            ProPlayerService proPlayerService, WorldRankMarkService worldRankMarkService,
+            PlayerCensusService playerCensusService) {
         this.playerService = playerService;
         this.viewMapper = viewMapper;
         this.favoriteCookies = favoriteCookies;
@@ -73,6 +76,7 @@ public class PlayerController {
         this.topBattleService = topBattleService;
         this.proPlayerService = proPlayerService;
         this.worldRankMarkService = worldRankMarkService;
+        this.playerCensusService = playerCensusService;
     }
 
     /** 検索フォームの受け口。タグで特定できたら正規化したタグのURLへ転送し、以降はブックマーク可能なパスで扱う。 */
@@ -122,6 +126,10 @@ public class PlayerController {
         model.addAttribute("player", player);
         model.addAttribute("kingTowerLevel", viewMapper.kingTowerLevel(player));
         model.addAttribute("progress", viewMapper.toPlayerProgress(player));
+        // 「上位100%」は全員に当てはまり、何も伝えないので出さない。
+        model.addAttribute("topPercent", playerCensusService.latest()
+                .map(census -> census.topPercent(player.trophies()))
+                .filter(percent -> percent < 100).orElse(null));
         model.addAttribute("ranked", viewMapper.toCurrentRanked(player, locale));
         model.addAttribute("playerName", playerName);
         model.addAttribute("playerPathTag", playerPathTag);

@@ -22,6 +22,8 @@ public enum SiteSection {
     RANKING("ranking", Set.of(Treatment.SITEMAP), "/ranking", "/ranking/players", "/ranking/players/movements",
             "/ranking/players/seasons"),
     SEASON("season", Set.of(Treatment.SITEMAP), "/season"),
+    TROPHIES("trophies", Set.of(Treatment.SITEMAP), "/trophies"),
+    PLAYER_COUNT("player-count", Set.of(Treatment.SITEMAP), "/player-count"),
     BALANCE("balance", Set.of(Treatment.SITEMAP), "/balance"),
     QUIZ("quiz", Set.of(Treatment.SITEMAP), "/quiz"),
     ABOUT("about", Set.of(Treatment.SITEMAP), "/about"),

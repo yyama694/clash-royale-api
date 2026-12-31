@@ -233,6 +233,11 @@ public class SitemapController {
                   {base}/ranking/players/seasons
                 - Current season (its number, when it ends and the time left, the dates of the next seasons, and what
                   is reset when a season ends): {base}/season
+                - Trophy distribution (what percentage of players have at least a given number of trophies, among
+                  players active in the last 7 days and among all clan members; counted daily from randomly chosen
+                  clans): {base}/trophies
+                - Player count (estimated number of people in clans who opened the game in the last 24 hours, 7 days and
+                  30 days, with the change from week to week): {base}/player-count
                 - Clan rankings: {base}/ranking
                 - Card list: {base}/cards
                 - Card usage rankings (share of the global top players using each card, updated daily): {base}/cards?sort=usage

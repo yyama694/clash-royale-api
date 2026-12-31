@@ -80,7 +80,7 @@ class NavMenuTest {
 
         assertEquals(List.of("nav.ranking", "nav.decks", "nav.cards"),
                 menu.groups().stream().map(NavGroupView::labelKey).toList());
-        assertEquals(List.of("playerRanking", "movements", "clanRanking", "seasonEnd", "seasons",
+        assertEquals(List.of("playerRanking", "movements", "clanRanking", "seasonEnd", "seasons", "trophies", "playerCount",
                 "decks", "popularDecks", "winRates", "pros",
                 "cards", "cardUsage", "balance", "quiz", "favorites"), items(menu).map(NavItemView::key).toList());
         assertEquals("/cards?sort=usage", menu.groups().get(2).items().get(1).path());

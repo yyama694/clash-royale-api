@@ -36,6 +36,7 @@ import com.example.clashroyaleapi.domain.GameText;
 import com.example.clashroyaleapi.domain.LastWarParticipation;
 import com.example.clashroyaleapi.domain.MemberActivity;
 import com.example.clashroyaleapi.domain.PlayerBattleStats;
+import com.example.clashroyaleapi.domain.PlayerCensus;
 import com.example.clashroyaleapi.domain.PlayerNameMatch;
 import com.example.clashroyaleapi.domain.PopularDeck;
 import com.example.clashroyaleapi.domain.ProPlayer;
@@ -49,6 +50,7 @@ import com.example.clashroyaleapi.domain.SeasonRankLog;
 import com.example.clashroyaleapi.domain.SimilarDecks;
 import com.example.clashroyaleapi.domain.TopDecks;
 import com.example.clashroyaleapi.domain.TrophyChange;
+import com.example.clashroyaleapi.domain.TrophyHistogram;
 import com.example.clashroyaleapi.domain.WinLoseStreak;
 import com.example.clashroyaleapi.domain.WorldRankMark;
 import com.example.clashroyaleapi.service.CardIcon;
@@ -92,6 +94,7 @@ import com.example.clashroyaleapi.web.view.FavoriteRowStatus;
 import com.example.clashroyaleapi.web.view.LastWarView;
 import com.example.clashroyaleapi.web.view.OpponentView;
 import com.example.clashroyaleapi.web.view.ParticipantView;
+import com.example.clashroyaleapi.web.view.PlayerCountView;
 import com.example.clashroyaleapi.web.view.PlayerLinkView;
 import com.example.clashroyaleapi.web.view.PlayerNameMatchView;
 import com.example.clashroyaleapi.web.view.ProBadgeView;
@@ -113,6 +116,7 @@ import com.example.clashroyaleapi.web.view.SimilarDecksView;
 import com.example.clashroyaleapi.web.view.TopPlayerDeckView;
 import com.example.clashroyaleapi.web.view.Trend;
 import com.example.clashroyaleapi.web.view.TrophyChangeView;
+import com.example.clashroyaleapi.web.view.TrophyDistributionView;
 import com.example.clashroyaleapi.web.view.WinRateDeckView;
 import com.example.clashroyaleapi.web.view.WorldRankMarkView;
 
@@ -150,6 +154,7 @@ import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
@@ -162,6 +167,8 @@ public class ViewMapper {
     // 船のバトルは守備側を本人が操作せず、消費漏れも7割が0だった(2026-10-18に279戦で確認)ので、消費漏れを出さない。
     private static final String BOAT_BATTLE_TYPE = "boatBattle";
     private static final String TILES = "tiles";
+    /** トロフィーの分布の表の、1行ごとのトロフィーの差。 */
+    private static final int TROPHY_ROW_STEP = 1_000;
     private static final Pattern TIMES = Pattern.compile("(.+)x(\\d+)");
     private static final Pattern MINUTES_SECONDS = Pattern.compile("(\\d+)m(\\d+(?:\\.\\d+)?)s");
     private static final Pattern GAME_TEXT_ID = Pattern.compile("TID_[A-Z0-9_]+");
@@ -1473,6 +1480,47 @@ public class ViewMapper {
                 seasonEndsIn(now, locale),
                 // 「Master I」の途中で折り返すと、次の行の頭の I が別の語(英語の「私」)に見える。
                 labels.message("ranked.league.1", locale).replace(' ', '\u00A0'), seasons);
+    }
+
+    public TrophyDistributionView toTrophyDistribution(PlayerCensus census, String lead, Locale locale) {
+        List<TrophyDistributionView.Row> rows = IntStream
+                .iterate(TrophyHistogram.MAX_TROPHIES, trophies -> trophies > 0, trophies -> trophies - TROPHY_ROW_STEP)
+                .mapToObj(trophies -> new TrophyDistributionView.Row(
+                        labels.message("trophies.orMore", locale, trophies),
+                        labels.message("player.trophies.top", locale, census.topPercent(trophies)),
+                        census.topPercent(trophies),
+                        labels.message("player.trophies.top", locale, census.topPercentOfMembers(trophies))))
+                .toList();
+        return new TrophyDistributionView(lead, rows, List.of(
+                censusSample(census, locale), censusPeriod(census, locale),
+                labels.message("trophies.method.clansOnly", locale),
+                labels.message("trophies.method.cap", locale, TrophyHistogram.MAX_TROPHIES)));
+    }
+
+    /** @param weeks 週ごとの標本。新しい順 */
+    public PlayerCountView toPlayerCount(PlayerCensus census, List<PlayerCensus> weeks, String lead, Locale locale) {
+        return new PlayerCountView(lead, aboutPlayers(census.activePlayersInDay(), locale),
+                aboutPlayers(census.activePlayers(), locale), aboutPlayers(census.activePlayersInMonth(), locale),
+                weeks.stream()
+                        .map(week -> new PlayerCountView.Week(
+                                IcuDates.period(week.from(), week.to(), "MMMd", locale),
+                                labels.message("playerCount.share", locale, week.activeShare()),
+                                labels.message("playerCount.estimate", locale, week.activePlayers())))
+                        .toList(),
+                List.of(censusSample(census, locale), censusPeriod(census, locale)));
+    }
+
+    private String aboutPlayers(long players, Locale locale) {
+        return labels.message("playerCount.about", locale, players);
+    }
+
+    private String censusSample(PlayerCensus census, Locale locale) {
+        return labels.message("census.method.sample", locale, census.knownClans());
+    }
+
+    private String censusPeriod(PlayerCensus census, Locale locale) {
+        return labels.message("census.method.period", locale,
+                IcuDates.period(census.from(), census.to(), "yMMMd", locale), census.clans(), census.members().total());
     }
 
     /** 終わったシーズンの最終順位の表。断り書きも24時間の変化も無い。 */

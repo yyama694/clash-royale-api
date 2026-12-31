@@ -11,10 +11,12 @@ import com.example.clashroyaleapi.domain.GameText;
 import com.example.clashroyaleapi.domain.LeaderHistory;
 import com.example.clashroyaleapi.domain.MemberActivity;
 import com.example.clashroyaleapi.domain.PlayerBattleStats;
+import com.example.clashroyaleapi.domain.PlayerCensus;
 import com.example.clashroyaleapi.domain.ProPlayer;
 import com.example.clashroyaleapi.domain.RankingMovements;
 import com.example.clashroyaleapi.domain.RankingSnapshot;
 import com.example.clashroyaleapi.domain.SeasonCalendar;
+import com.example.clashroyaleapi.domain.TrophyHistogram;
 import com.example.clashroyaleapi.domain.WinLoseStreak;
 import com.example.clashroyaleapi.service.CardService;
 import com.example.clashroyaleapi.service.DeckWinRateService;
@@ -50,6 +52,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * 検索結果に出る、ページごとのタイトルと要約文。見出し(h1)は画面の中で読むものなので短いままにし、タイトルには
@@ -65,6 +68,8 @@ public class PageSummaries {
     private static final int SUMMARY_PARTNER_LIMIT = 3;
     private static final int SUMMARY_TOP_CARDS = 3;
     private static final int SUMMARY_TOP_PROS = 3;
+    /** トロフィーの分布の画面で、文に出すトロフィー。先頭の1つはタイトルにも出す。最後は公式APIのトロフィーの上限。 */
+    private static final List<Integer> LEAD_TROPHIES = List.of(10_000, 12_000, TrophyHistogram.MAX_TROPHIES);
 
     private final LabelResolver labels;
     private final Clock clock;
@@ -505,6 +510,34 @@ public class PageSummaries {
     public String seasonScheduleSummary(SeasonScheduleView schedule, Locale locale) {
         return labels.message("seasonSchedule.summary", locale, schedule.number(), schedule.end(),
                 schedule.number() + 1);
+    }
+
+    /** 「clash royale trophy percentile」「クラロワ トロフィー 10000 上位」のような検索への答えを、タイトルで先に見せる。 */
+    public String trophiesTitle(PlayerCensus census, Locale locale) {
+        if (census == null) {
+            return labels.message("trophies.heading", locale);
+        }
+        int trophies = LEAD_TROPHIES.getFirst();
+        return labels.message("trophies.seo.title", locale, trophies, census.topPercent(trophies));
+    }
+
+    /** 本文の先頭の1段落にもなる。 */
+    public String trophiesLead(PlayerCensus census, Locale locale) {
+        return labels.message("trophies.lead", locale, LEAD_TROPHIES.stream()
+                .flatMap(trophies -> Stream.of(trophies, census.topPercent(trophies)))
+                .toArray());
+    }
+
+    public String playerCountTitle(PlayerCensus census, Locale locale) {
+        if (census == null) {
+            return labels.message("playerCount.heading", locale);
+        }
+        return labels.message("playerCount.seo.title", locale, IcuDates.day(census.to()), census.activePlayers());
+    }
+
+    /** 本文の先頭の1段落にもなる。 */
+    public String playerCountLead(PlayerCensus census, Locale locale) {
+        return labels.message("playerCount.lead", locale, census.activePlayers(), census.activePlayersMargin());
     }
 
     // 日付は言語ごとにICUに書かせる(引数は日時)。サーバーのタイムゾーンで前後の日にずれないよう、その日の正午(UTC)にする。

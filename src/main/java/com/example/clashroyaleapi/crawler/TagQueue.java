@@ -22,6 +22,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * 巡回するクラン・プレイヤーのタグを、周回単位でファイルに持つ待ち行列。
@@ -56,8 +57,8 @@ class TagQueue {
         this.shards = shards;
         this.queueFile = dir.resolve("queue.txt");
         this.offsetFile = dir.resolve("offset");
-        this.discoveredFile = dir.resolve("discovered.txt");
-        this.visitedDir = dir.resolve("visited");
+        this.discoveredFile = discoveredFile(dir);
+        this.visitedDir = visitedDir(dir);
         this.workDir = dir.resolve("work");
         try {
             Files.createDirectories(dir);
@@ -68,6 +69,28 @@ class TagQueue {
             offset = 0;
         }
         bufferEnd = offset;
+    }
+
+    private static Path discoveredFile(Path dir) {
+        return dir.resolve("discovered.txt");
+    }
+
+    private static Path visitedDir(Path dir) {
+        return dir.resolve("visited");
+    }
+
+    /** 今までに見つけたすべてのタグ(1行1タグ、重複あり)が入っているファイル。 */
+    static List<Path> knownTagFiles(Path dir) throws IOException {
+        List<Path> files = new ArrayList<>();
+        if (Files.isDirectory(visitedDir(dir))) {
+            try (Stream<Path> visited = Files.list(visitedDir(dir))) {
+                visited.forEach(files::add);
+            }
+        }
+        if (Files.exists(discoveredFile(dir))) {
+            files.add(discoveredFile(dir));
+        }
+        return files;
     }
 
     /** 次に回すタグ。周回を終えたら次の周回を組み立てる。回ったタグも見つけたタグも無ければ空。 */

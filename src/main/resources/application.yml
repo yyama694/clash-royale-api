@@ -66,6 +66,16 @@ card-usage:
   start-at: ${CARD_USAGE_START_AT:06:00}
   players: ${CARD_USAGE_PLAYERS:1000}
 
+# トロフィーの分布とクラロワの人口のために、巡回で見つけたクラン(約345万)から毎日無作為に選んで、メンバーを数える(ClanSampler)。
+# 2000クラン×3秒で約100分。週ごとの「7日以内に遊んだ人の割合」の誤差が、約±0.5ポイントになる数(1000だと約±0.8)。
+# 人数だけを player-index.dir の下の clan-samples/ に1日1ファイル(約1KB)で残す。
+clan-sample:
+  enabled: ${CLAN_SAMPLE_ENABLED:true}
+  interval: ${CLAN_SAMPLE_INTERVAL:3s}
+  # UTC。20:00は日本時間の翌5:00。索引の整理(日本時間4:05から約10分)の後で、日次のバックアップ(9:37)に間に合う。
+  start-at: ${CLAN_SAMPLE_START_AT:20:00}
+  clans: ${CLAN_SAMPLE_CLANS:2000}
+
 # ランキングの動き画面のために、ランク戦の世界上位1000人を15分ごとに記録する(RankingRecorder)。公式APIの呼び出しは1回ずつ。
 # 記録は player-index.dir の下の ranking-history/ に残す(1000人で1回約35KB、1日約3.5MB、1年で約1.3GB)。cronはUTC。
 ranking-history:

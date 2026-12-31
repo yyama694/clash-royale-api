@@ -84,6 +84,15 @@ public class ClashRoyaleApiClient {
 
     @Cacheable(cacheNames = "clans", key = TAG_KEY)
     public ClanResponse getClan(String tag) {
+        return fetchClan(tag);
+    }
+
+    /** 標本用(ClanSampler)。getRiverRaceLog と同じ理由でキャッシュしない。 */
+    public ClanResponse getClanUncached(String tag) {
+        return fetchClan(tag);
+    }
+
+    private ClanResponse fetchClan(String tag) {
         ClanResponse clan = call(() -> restClient.get()
                 .uri("/clans/{tag}", Tags.normalize(tag))
                 .retrieve()

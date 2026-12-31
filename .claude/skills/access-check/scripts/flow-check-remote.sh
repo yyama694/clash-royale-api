@@ -114,6 +114,8 @@ function screen(p) {
     if (p ~ /^\/ranking\/players\/seasons\/[^\/]+$/) return "シーズン最終順位";
     if (p == "/ranking") return "クランランキング";
     if (p == "/season") return "シーズン日程";
+    if (p == "/trophies") return "トロフィーの分布";
+    if (p == "/player-count") return "クラロワの人口";
     if (p == "/player/search") return "名前検索結果";
     if (p ~ /^\/player\/[^\/]+\/battles\/[^\/]+$/) return "対戦詳細";
     if (p ~ /^\/player\/[^\/]+$/) return "プレイヤー";

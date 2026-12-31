@@ -6,12 +6,15 @@ import com.example.clashroyaleapi.client.dto.ClanResponse;
 import com.example.clashroyaleapi.client.dto.PlayerRankingResponse;
 import com.example.clashroyaleapi.client.dto.PlayerResponse;
 import com.example.clashroyaleapi.config.IcuMessageSource;
+import com.example.clashroyaleapi.domain.ClanSample;
 import com.example.clashroyaleapi.domain.ClanWarParticipation;
 import com.example.clashroyaleapi.domain.LeaderHistory;
 import com.example.clashroyaleapi.domain.PlayerBattleStats;
+import com.example.clashroyaleapi.domain.PlayerCensus;
 import com.example.clashroyaleapi.domain.ProPlayer;
 import com.example.clashroyaleapi.domain.RankingMovements;
 import com.example.clashroyaleapi.domain.RankingSnapshot;
+import com.example.clashroyaleapi.domain.TrophyHistogram;
 import com.example.clashroyaleapi.domain.WinLoseStreak;
 import com.example.clashroyaleapi.service.CardService;
 import com.example.clashroyaleapi.service.PlayerRanking;
@@ -561,6 +564,31 @@ class PageSummariesTest {
         assertEquals("クラロワのシーズン90は、2027年1月4日(月) 18:00(日本時間)に終わります。"
                         + "残り時間と、シーズン91から先の日程、シーズンが終わるとリセットされるものをまとめています。",
                 summaries.seasonScheduleSummary(schedule, Locale.JAPANESE));
+    }
+
+    @Test
+    void トロフィーの分布と人口は答えの数字をタイトルに入れまだ数えていなければ見出しだけにする() {
+        // 1,000クランに100人いて、見つけているクランは20万。40人が14,000、20人が12,000、10人が10,000、残りは1,000。
+        long[] counts = new long[TrophyHistogram.MAX_TROPHIES / TrophyHistogram.STEP + 1];
+        counts[140] = 40;
+        counts[120] = 20;
+        counts[100] = 10;
+        counts[10] = 30;
+        TrophyHistogram players = TrophyHistogram.of(counts);
+        LocalDate day = LocalDate.of(2026, 12, 28);
+        PlayerCensus census = PlayerCensus.of(List.of(
+                new ClanSample(day, 200_000_000, 1000, 50, 100, 100, players, players))).orElseThrow();
+
+        assertEquals("クラロワのトロフィーは上位何%? 10,000以上は上位70%", summaries.trophiesTitle(census, Locale.JAPANESE));
+        assertEquals("この7日間にクラロワを開いた人の中で、トロフィー10,000以上は上位70%、12,000以上は上位60%、14,000以上は上位40%です。",
+                summaries.trophiesLead(census, Locale.JAPANESE));
+        assertEquals("クラロワの人口(2026年12月): この7日間に遊んだ人は約2000万人",
+                summaries.playerCountTitle(census, Locale.JAPANESE));
+        assertTrue(summaries.playerCountLead(census, Locale.ENGLISH).startsWith(
+                "About 20.0 million players opened Clash Royale in the last 7 days"));
+
+        assertEquals("トロフィーの分布", summaries.trophiesTitle(null, Locale.JAPANESE));
+        assertEquals("クラロワの人口", summaries.playerCountTitle(null, Locale.JAPANESE));
     }
 
     @Test

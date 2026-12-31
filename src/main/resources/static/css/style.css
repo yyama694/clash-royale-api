@@ -1450,7 +1450,43 @@ td.cell-action {
     background: var(--color-hero-bg);
 }
 
+/* トロフィーの分布の画面。割合の数字の右に棒を並べ、行ごとの棒の左端をそろえる。 */
+.trophy-step {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.share-col {
+    width: 55%;
+}
+
+/* クラロワの人口の画面の、週の列。割り当てないと、狭い画面で「Dec 28」が2行に割れる。 */
+.period-col {
+    width: 45%;
+}
+
+.share-bar {
+    display: grid;
+    grid-template-columns: 6rem 1fr;
+    align-items: center;
+    gap: 0.6rem;
+    /* 狭い画面のtdはjustify-items: startなので、指定しないと棒が数字の幅まで縮む。 */
+    width: 100%;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 600px) {
+    /* 列が狭く、横に並べると棒の幅が残らないので、数字の下に置く。 */
+    .share-bar {
+        grid-template-columns: 1fr;
+        gap: 0.2rem;
+    }
+
+    .share-col {
+        width: auto;
+    }
+
     .top-deck .deck-grid {
         grid-template-columns: repeat(4, minmax(0, 1fr));
     }

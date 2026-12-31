@@ -15,12 +15,14 @@ import com.example.clashroyaleapi.domain.CardForm;
 import com.example.clashroyaleapi.domain.CardGuide;
 import com.example.clashroyaleapi.domain.CardStats;
 import com.example.clashroyaleapi.domain.CardUsage;
+import com.example.clashroyaleapi.domain.ClanSample;
 import com.example.clashroyaleapi.domain.ClanWarParticipation;
 import com.example.clashroyaleapi.domain.DailyBattles;
 import com.example.clashroyaleapi.domain.DailyQuiz;
 import com.example.clashroyaleapi.domain.DeckWinRates;
 import com.example.clashroyaleapi.domain.FavoriteFetch;
 import com.example.clashroyaleapi.domain.LeaderHistory;
+import com.example.clashroyaleapi.domain.PlayerCensus;
 import com.example.clashroyaleapi.domain.QuizQuestion;
 import com.example.clashroyaleapi.domain.RankingMovements;
 import com.example.clashroyaleapi.domain.RankingSnapshot;
@@ -28,6 +30,7 @@ import com.example.clashroyaleapi.domain.SeasonRankLog;
 import com.example.clashroyaleapi.domain.SimilarDecks;
 import com.example.clashroyaleapi.domain.TopDecks;
 import com.example.clashroyaleapi.domain.TrophyChange;
+import com.example.clashroyaleapi.domain.TrophyHistogram;
 import com.example.clashroyaleapi.domain.WorldRankMark;
 import com.example.clashroyaleapi.service.CardIcon;
 import com.example.clashroyaleapi.service.CardImageService;
@@ -35,6 +38,7 @@ import com.example.clashroyaleapi.service.CardService;
 import com.example.clashroyaleapi.service.PlayerRanking;
 import com.example.clashroyaleapi.service.RankingHistoryService;
 import com.example.clashroyaleapi.store.ClasspathFiles;
+import com.example.clashroyaleapi.web.view.PlayerCountView;
 import com.example.clashroyaleapi.web.view.RankedStandingView;
 import com.example.clashroyaleapi.web.view.BattleDetailView;
 import com.example.clashroyaleapi.web.view.CardCatalogGroupView;
@@ -65,6 +69,7 @@ import com.example.clashroyaleapi.web.view.RankChangeView;
 import com.example.clashroyaleapi.web.view.SeasonScheduleView;
 import com.example.clashroyaleapi.web.view.TopPlayerDeckView;
 import com.example.clashroyaleapi.web.view.TrophyChangeView;
+import com.example.clashroyaleapi.web.view.TrophyDistributionView;
 import com.example.clashroyaleapi.web.view.WinRateDeckView;
 import com.example.clashroyaleapi.web.view.WorldRankMarkView;
 
@@ -134,6 +139,30 @@ class ViewMapperTest {
                 new SeasonScheduleView.Row("シーズン91(2027年1月)", "1月4日", "2月1日", false),
                 new SeasonScheduleView.Row("シーズン92(2027年2月)", "2月1日", "3月1日", false)),
                 schedule.seasons());
+    }
+
+    @Test
+    void トロフィーの分布は14000から1000ずつ下げて並べ人口は週ごとに割合と人数を出す() {
+        ViewMapper mapper = new ViewMapper(new LabelResolver(IcuMessageSource.forBasename("messages")),
+                mock(CountryNames.class), mock(TimeFormatter.class), cardImages);
+        TrophyHistogram members = TrophyHistogram.EMPTY.plus(500).plus(4_500).plus(12_000).plus(14_000);
+        TrophyHistogram active = TrophyHistogram.EMPTY.plus(12_000).plus(14_000);
+        PlayerCensus census = PlayerCensus.of(List.of(new ClanSample(LocalDate.of(2026, 12, 28), 3_000_000, 1000,
+                1, 3, 2, members, active))).orElseThrow();
+
+        TrophyDistributionView distribution = mapper.toTrophyDistribution(census, "導入の文", Locale.JAPANESE);
+        PlayerCountView playerCount = mapper.toPlayerCount(census, List.of(census), "導入の文", Locale.JAPANESE);
+
+        assertEquals(14, distribution.rows().size());
+        assertEquals(new TrophyDistributionView.Row("14,000以上", "上位50%", 50, "上位25%"),
+                distribution.rows().getFirst());
+        assertEquals(new TrophyDistributionView.Row("1,000以上", "上位100%", 100, "上位75%"),
+                distribution.rows().getLast());
+        assertTrue(distribution.method().get(1).contains("1,000クラン・4人を調べたものです(2026年12月28日)"));
+        assertEquals("約3000人", playerCount.day());
+        assertEquals("約6000人", playerCount.week());
+        assertEquals("約9000人", playerCount.month());
+        assertEquals(List.of(new PlayerCountView.Week("12月28日", "50.0%", "6000人")), playerCount.weeks());
     }
 
     @Test

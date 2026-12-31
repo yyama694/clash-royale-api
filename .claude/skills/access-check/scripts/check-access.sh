@@ -533,6 +533,8 @@ function screen(p) {
     if (p ~ /^\/ranking\/players\/seasons\/[^\/]+$/) return "シーズンの最終順位画面";
     if (p == "/ranking") return "クランランキング画面";
     if (p == "/season") return "シーズンの日程画面";
+    if (p == "/trophies") return "トロフィーの分布画面";
+    if (p == "/player-count") return "クラロワの人口画面";
     if (p == "/player/search") return "プレイヤー名検索結果画面";
     if (p ~ /^\/player\/[^\/]+\/battles\/[^\/]+$/) return "対戦詳細画面";
     if (p ~ /^\/player\/[^\/]+$/) return "プレイヤー情報画面";
@@ -558,7 +560,7 @@ function feature(name, s, cond, code) {
     if (cond) {fc[s]++; if (!((s, ip) in fseen)) {fseen[s, ip]; fu[s]++}; if (code != "") fcode[s, code]++};
 }
 BEGIN {
-    nscreens = split("トップページ|個人ランキング画面|ランキングの動き画面|日ごとのランキングの動き画面|シーズンの一覧画面|シーズンの最終順位画面|クランランキング画面|プレイヤー情報画面|プレイヤー名検索結果画面|対戦詳細画面|クラン情報画面|クラン名検索結果画面|カード一覧画面|カード詳細画面|トッププレイヤーのデッキ画面|人気のデッキ画面|デッキの勝率画面|プロ・クリエイターのデッキ画面|バランス調整画面(一覧)|バランス調整画面(調整ごと)|お気に入り画面|このサイトについて・お問い合わせ|プライバシーポリシー|クイズ画面|シーズンの日程画面", all, "|");
+    nscreens = split("トップページ|個人ランキング画面|ランキングの動き画面|日ごとのランキングの動き画面|シーズンの一覧画面|シーズンの最終順位画面|クランランキング画面|プレイヤー情報画面|プレイヤー名検索結果画面|対戦詳細画面|クラン情報画面|クラン名検索結果画面|カード一覧画面|カード詳細画面|トッププレイヤーのデッキ画面|人気のデッキ画面|デッキの勝率画面|プロ・クリエイターのデッキ画面|バランス調整画面(一覧)|バランス調整画面(調整ごと)|お気に入り画面|このサイトについて・お問い合わせ|プライバシーポリシー|クイズ画面|シーズンの日程画面|トロフィーの分布画面|クラロワの人口画面", all, "|");
 }
 FILENAME == ARGV[1] {real[$1]; next}
 {
@@ -653,7 +655,7 @@ echo
 echo "== メニューから移った表示(ビーコンの nav=。*・? の送信元を除く。件数 / 人=ユニークIP。並びはメニューの順) =="
 awk -F'"' '
 BEGIN {
-    n = split("brand|headerSearch|playerRanking|movements|clanRanking|seasonEnd|seasons|decks|popularDecks|winRates|pros|cards|cardUsage|balance|quiz|favorites|search", order, "|");
+    n = split("brand|headerSearch|playerRanking|movements|clanRanking|seasonEnd|seasons|trophies|playerCount|decks|popularDecks|winRates|pros|cards|cardUsage|balance|quiz|favorites|search", order, "|");
     split("ロゴ|ヘッダーの検索欄|個人ランキング|ランキングの動き|クランランキング|シーズンはいつまで|過去のシーズン|デッキ|人気のデッキ|デッキの勝率|プロ・クリエイター|カード|使用率ランキング|バランス調整|クイズ|お気に入り|検索(12/26まで)", names, "|");
     for (i = 1; i <= n; i++) label[order[i]] = names[i];
 }

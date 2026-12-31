@@ -62,7 +62,7 @@
               絵文字は見た目の目印なので、読み上げでは項目名だけが読まれるよう aria-hidden にする。
             */-->
             <ul class="stat-highlights">
-                <li><span class="label"><span aria-hidden="true">🏆</span> <span th:text="#{player.trophies}"></span></span><span class="value" th:text="${#numbers.formatInteger(player.trophies(), 1, 'DEFAULT')}"></span></li>
+                <li><span class="label"><span aria-hidden="true">🏆</span> <span th:text="#{player.trophies}"></span></span><span class="value" th:text="${#numbers.formatInteger(player.trophies(), 1, 'DEFAULT')}"></span><a class="sub" th:if="${topPercent != null}" th:href="@{/trophies(lang=${#locale.language})}" th:title="#{trophies.col.active}" th:text="#{player.trophies.top(${topPercent})}"></a></li>
                 <th:block th:replace="~{fragments/layout :: rankedHighlight(${ranked})}"></th:block>
                 <li th:if="${streak}"><span class="label"><span aria-hidden="true">🔥</span> <span th:text="#{player.streak}"></span></span><span class="value" th:text="${streak}"></span></li>
                 <li th:if="${streak == null and battleStats != null and battleStats.total() > 0}"><span class="label"><span aria-hidden="true">📊</span> <span th:text="#{player.recent(${battleStats.total()})}"></span></span><span class="value" th:text="#{player.recent.value(${battleStats.wins()}, ${battleStats.losses()})}"></span><span class="sub"><th:block th:text="#{stats.winRate(${battleStats.winRatePercent()})}"></th:block><th:block th:if="${battleStats.draws() > 0}" th:text="' ' + #{stats.draws(${battleStats.draws()})}"></th:block></span></li>

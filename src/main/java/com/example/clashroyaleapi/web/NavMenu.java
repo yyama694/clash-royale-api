@@ -24,6 +24,8 @@ public enum NavMenu {
     CLAN_RANKING(Group.RANKING, "clanRanking", "nav.clanRanking", "/ranking"),
     SEASON_SCHEDULE(Group.RANKING, "seasonEnd", "seasonSchedule.heading", "/season"),
     SEASONS(Group.RANKING, "seasons", "seasons.heading", "/ranking/players/seasons"),
+    TROPHIES(Group.RANKING, "trophies", "trophies.heading", "/trophies"),
+    PLAYER_COUNT(Group.RANKING, "playerCount", "nav.playerCount", "/player-count"),
     DECKS(Group.DECKS, "decks", "decks.pageTitle", "/decks"),
     POPULAR_DECKS(Group.DECKS, "popularDecks", "decks.popular.heading", "/decks/popular"),
     WIN_RATES(Group.DECKS, "winRates", "decks.winRate.heading", "/decks/win-rates"),

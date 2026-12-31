@@ -6,8 +6,8 @@
     VM上でtar.gzを作ってscpで取得し、SHA256で転送を検証したうえでVM側の一時ファイルを消す。
     取得するのは2つ。
     - player-index-*.tar.gz: by-tag(正本)・crawler(巡回の進捗)・ranking-history(ランキングの動き画面の記録)・
-      card-usage(デッキ集計とその履歴)。ranking-history と card-usage の履歴は、公式APIが今のランキングと
-      直近約30戦しか返さないため作り直せない。by-name は PlayerIndexCompactor が無ければ起動後に自動で
+      card-usage(デッキ集計とその履歴)・clan-samples(トロフィーの分布と人口の標本)。ranking-history・
+      card-usage・clan-samples は、公式APIが今の値と直近約30戦しか返さないため作り直せない。by-name は PlayerIndexCompactor が無ければ起動後に自動で
       作り直すため、inbox は毎時の整理バッチで消える一時ファイルのため除く。
     - vm-config-*.tar.gz: systemd(journaldを含む)・Apache・logrotate・cron・firewalld の設定、自作スクリプト、日次アクセス数のログ。
 
@@ -36,7 +36,7 @@ if (-not $BackupDir) {
 $VmHost         = 'opc@161.33.136.175'
 $KeyPath        = Join-Path $env:USERPROFILE '.ssh\oci_clash_royale_api'
 $RemoteIndexDir = '/var/lib/clash-royale-api/player-index'
-$Targets        = 'by-tag crawler ranking-history card-usage'
+$Targets        = 'by-tag crawler ranking-history card-usage clan-samples'
 # APIトークン(/etc/clash-royale-api/env)と証明書の秘密鍵は含めない。トークンは開発者サイトで、証明書は
 # certbotで作り直せるので、秘密情報をPCに置く場所を増やさない。
 $VmConfigPaths  = 'etc/systemd/system/clash-royale-api.service etc/systemd/journald.conf.d ' +

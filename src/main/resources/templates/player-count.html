@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body>
+    <header th:replace="~{fragments/layout :: header}"></header>
+
+    <main class="container">
+        <a class="back-link" th:href="@{/ranking/players}">&laquo; <span th:text="#{action.backToPlayerRanking}"></span></a>
+
+        <div class="card">
+            <h1 th:text="#{playerCount.heading}"></h1>
+            <p th:if="${playerCount == null}" class="empty-state" th:text="#{census.notCollected}"></p>
+            <th:block th:if="${playerCount != null}">
+                <p th:text="${playerCount.lead()}"></p>
+                <ul class="stat-highlights">
+                    <li><span class="label" th:text="#{playerCount.day}"></span><span class="value" th:text="${playerCount.day()}"></span></li>
+                    <li><span class="label" th:text="#{playerCount.week}"></span><span class="value" th:text="${playerCount.week()}"></span></li>
+                    <li><span class="label" th:text="#{playerCount.month}"></span><span class="value" th:text="${playerCount.month()}"></span></li>
+                </ul>
+            </th:block>
+        </div>
+
+        <th:block th:if="${playerCount != null}">
+            <section class="card">
+                <h2 th:text="#{playerCount.weeks.heading}"></h2>
+                <div class="table-scroll">
+                    <table class="table-compact">
+                        <thead>
+                            <tr>
+                                <th class="period-col" th:text="#{playerCount.col.week}"></th>
+                                <th class="num" th:text="#{playerCount.col.share}"></th>
+                                <th class="num" th:text="#{playerCount.col.players}"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="w : ${playerCount.weeks()}">
+                                <td th:text="${w.period()}"></td>
+                                <td class="num" th:text="${w.share()}"></td>
+                                <td class="num" th:text="${w.players()}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p th:replace="~{fragments/layout :: notice(#{playerCount.weeks.notice})}"></p>
+            </section>
+
+            <section class="card">
+                <h2 th:text="#{census.method.heading}"></h2>
+                <ul>
+                    <li th:each="line : ${playerCount.method()}" th:text="${line}"></li>
+                </ul>
+                <a class="btn btn-secondary card-action" th:href="@{/trophies}" th:text="#{trophies.heading}"></a>
+            </section>
+        </th:block>
+    </main>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

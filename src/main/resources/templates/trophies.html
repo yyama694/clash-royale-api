@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body>
+    <header th:replace="~{fragments/layout :: header}"></header>
+
+    <main class="container">
+        <a class="back-link" th:href="@{/ranking/players}">&laquo; <span th:text="#{action.backToPlayerRanking}"></span></a>
+
+        <div class="card">
+            <h1 th:text="#{trophies.heading}"></h1>
+            <p th:if="${distribution == null}" class="empty-state" th:text="#{census.notCollected}"></p>
+            <th:block th:if="${distribution != null}">
+                <p th:text="${distribution.lead()}"></p>
+                <p th:text="#{trophies.search}"></p>
+                <form th:replace="~{fragments/layout :: playerSearchBar}"></form>
+                <div class="table-scroll">
+                    <table class="table-compact">
+                        <thead>
+                            <tr>
+                                <th th:text="#{clan.col.trophies}"></th>
+                                <th class="share-col" th:text="#{trophies.col.active}"></th>
+                                <th class="num" th:text="#{trophies.col.members}"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="r : ${distribution.rows()}">
+                                <td class="trophy-step" th:text="${r.trophies()}"></td>
+                                <td><div class="share-bar"><span th:text="${r.active()}"></span>
+                                    <div class="progress" aria-hidden="true"><span th:style="'--percent: ' + ${r.activePercent()} + '%'"></span></div></div></td>
+                                <td class="num" th:text="${r.members()}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </th:block>
+        </div>
+
+        <section class="card" th:if="${distribution != null}">
+            <h2 th:text="#{census.method.heading}"></h2>
+            <ul>
+                <li th:each="line : ${distribution.method()}" th:text="${line}"></li>
+            </ul>
+            <a class="btn btn-secondary card-action" th:href="@{/player-count}" th:text="#{playerCount.heading}"></a>
+        </section>
+    </main>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

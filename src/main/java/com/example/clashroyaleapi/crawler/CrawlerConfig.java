@@ -27,12 +27,17 @@ class CrawlerConfig implements SchedulingConfigurer {
     CrawlerConfig(ClashRoyaleApiClient apiClient, PlayerSightingLog sightingLog,
                   CrawlerProperties properties, PlayerIndexProperties indexProperties) {
         this.properties = properties;
-        Path dir = Path.of(indexProperties.dir()).resolve("crawler");
+        Path dir = Path.of(indexProperties.dir());
         // 周回の切り替えで重複を除くとき、1ファイル分(全体の1/shards)をメモリに載せる。
         // プレイヤーは数千万件になり得るので、1ファイルが数十万件に収まるよう細かく分ける。
         this.crawler = new Crawler(apiClient, sightingLog,
-                new TagQueue(dir.resolve("clans"), 16), new TagQueue(dir.resolve("players"), 256),
+                new TagQueue(clanQueueDir(dir), 16), new TagQueue(dir.resolve("crawler").resolve("players"), 256),
                 properties, Clock.systemUTC());
+    }
+
+    /** 見つけたクランの一覧の置き場所。 */
+    static Path clanQueueDir(Path indexDir) {
+        return indexDir.resolve("crawler").resolve("clans");
     }
 
     @Override
