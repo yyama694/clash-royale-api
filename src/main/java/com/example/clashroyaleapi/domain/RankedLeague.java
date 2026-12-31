@@ -1,6 +1,10 @@
 package com.example.clashroyaleapi.domain;
 
+import java.time.Instant;
+import java.time.YearMonth;
+import java.util.Map;
 import java.util.OptionalInt;
+import java.util.TreeMap;
 
 /**
  * ランク戦のリーグ。公式APIの leagueNumber(対戦履歴の各対戦と、プレイヤーの今シーズン・前シーズンの成績)。
@@ -11,8 +15,14 @@ import java.util.OptionalInt;
 public final class RankedLeague {
 
     public static final int TOP = 7;
-    /** ランク戦に入れるトロフィー数。公式APIのトロフィーはここで止まる。 */
-    public static final int ENTRY_TROPHIES = 14_000;
+    /**
+     * ランク戦に入れるトロフィー数が変わったシーズンと、その数。載っていないシーズンは、直前に変わったときの数が続く。
+     * 公式APIは返さず、公式ブログの毎シーズンの記事で変わるので、上がったら足す(2026年12月の記事)。
+     * 公式APIのトロフィーが止まる14,000とは別のもの。
+     */
+    private static final TreeMap<YearMonth, Integer> ENTRY_TROPHIES = new TreeMap<>(Map.of(
+            YearMonth.of(2026, 12), 13_000,
+            YearMonth.of(2027, 1), 13_500));
 
     private RankedLeague() {
     }
@@ -28,11 +38,15 @@ public final class RankedLeague {
      * ランク戦に入れない人にも公式APIは1を返すので、1はトロフィーが入れる数に届いている人だけ
      * (前のシーズンの成績で入れる人もいるが、見分けられないので出さない)。
      */
-    public static OptionalInt currentOf(Integer leagueNumber, int trophies) {
+    public static OptionalInt currentOf(Integer leagueNumber, int trophies, Instant now) {
         OptionalInt league = of(leagueNumber);
-        if (league.isPresent() && league.getAsInt() == 1 && trophies < ENTRY_TROPHIES) {
+        if (league.isPresent() && league.getAsInt() == 1 && trophies < entryTrophies(now)) {
             return OptionalInt.empty();
         }
         return league;
+    }
+
+    private static int entryTrophies(Instant now) {
+        return ENTRY_TROPHIES.floorEntry(SeasonCalendar.currentSeason(now)).getValue();
     }
 }

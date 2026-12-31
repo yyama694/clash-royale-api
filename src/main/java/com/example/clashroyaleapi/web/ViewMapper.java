@@ -1844,7 +1844,7 @@ public class ViewMapper {
         if (ranked.hasRank()) {
             return new RankedStandingView(labels.message("player.ranked.rank", locale, ranked.rank()), ranked.trophies());
         }
-        OptionalInt league = RankedLeague.currentOf(ranked.leagueNumber(), player.trophies());
+        OptionalInt league = RankedLeague.currentOf(ranked.leagueNumber(), player.trophies(), Instant.now());
         if (league.isEmpty()) {
             return null;
         }
