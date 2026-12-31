@@ -17,9 +17,11 @@ FROM="${1:-$(date -u -d "@$(( $(date -u -d "$TO" +%s) - 6 * 86400 ))" +%Y-%m-%d)
 # 除外するIP(既知のスキャナー・本人)はcheck-access.shと同じ noise-ips.sh で集め、base64にして渡す。
 NOISE_IPS_B64=$(bash "$SCRIPT_DIR/noise-ips.sh" | base64 -w0)
 
-# 同じ人が同じ画面を10秒未満でもう一度表示した分を1回と数える処理と、残していた画面がそのまま出た表示を数える処理。check-access.shと同じファイルを渡す。
+# 同じ人が同じ画面を10秒未満でもう一度表示した分を1回と数える処理、残していた画面がそのまま出た表示を数える処理、
+# 人でない疑いのある送信元を見分ける条件。どれもcheck-access.shと同じファイルを渡す。
 SAME_VIEW_B64=$(base64 -w0 < "$SCRIPT_DIR/same-view.awk")
 KEPT_VIEW_B64=$(base64 -w0 < "$SCRIPT_DIR/kept-view.awk")
+SUSPECT_B64=$(base64 -w0 < "$SCRIPT_DIR/suspect.awk")
 
 echo "訪問ごとの流れ: $FROM 〜 $TO(UTCの日付。ビーコンの記録の日ごとのファイルで区切る)"
-ssh -i "$SSH_KEY" -o ConnectTimeout=10 "$HOST" bash -s -- "$FROM" "$TO" "$NOISE_IPS_B64" "$SAME_VIEW_B64" "$KEPT_VIEW_B64" < "$SCRIPT_DIR/flow-check-remote.sh"
+ssh -i "$SSH_KEY" -o ConnectTimeout=10 "$HOST" bash -s -- "$FROM" "$TO" "$NOISE_IPS_B64" "$SAME_VIEW_B64" "$KEPT_VIEW_B64" "$SUSPECT_B64" < "$SCRIPT_DIR/flow-check-remote.sh"

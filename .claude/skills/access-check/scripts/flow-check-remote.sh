@@ -2,7 +2,7 @@
 # 訪問ごとの流れの集計の本体(VMで動く。読むだけ)。手元からは flow-check.sh で呼ぶ(週1回。2026-12-22から。PV向上72b)。
 # VMのビーコンの記録を送信元ごとに時刻順に並べ、30分以上あいたら別の訪問として、着地した画面・ページ数・次に移った画面を数える。
 # 後半は同じ期間のアクセスログから、AIの回答のリンクから来たページと、「これは自分」・お気に入りの操作、残していた画面がそのまま出た表示を数える。
-# 一時ファイルは終わったら消す。引数: 開始日・終了日(UTCの日付)・除外するIP・same-view.awk・kept-view.awkのそれぞれbase64。
+# 一時ファイルは終わったら消す。引数: 開始日・終了日(UTCの日付)・除外するIP・same-view.awk・kept-view.awk・suspect.awkのそれぞれbase64。
 set -euo pipefail
 export LC_ALL=C TZ=UTC
 renice -n 19 -p $$ > /dev/null
@@ -53,6 +53,7 @@ cat "$W/host.txt" "$W/stale.txt" "$W/noise.txt" | sort -u > "$W/excl.txt"
 echo "送信元: $(wc -l < "$W/ips.txt") IP、うち除外(ホスティング事業者・古いUA・本人など): $(wc -l < "$W/excl.txt") IP"
 
 # 1行 = 1表示: IP, 時刻(epoch), パス, from, 再訪の印, 端末, ページのlang, nav
+write_events() {
 awk -F'"' -v bot="$BOT_REGEX" '
 BEGIN { bot = tolower(bot); split("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", m, " "); for (i = 1; i <= 12; i++) mon[m[i]] = i }
 FILENAME == ARGV[1] { ex[$1]; next }
@@ -72,6 +73,34 @@ FILENAME == ARGV[1] { ex[$1]; next }
     if (p == "") next;
     printf "%s\t%d\t%s\t%s\t%d\t%s\t%s\t%s\n", ip, ep, p, (fr == "" ? "-" : fr), rv, dev, lang, (nv == "" ? "-" : nv);
 }' "$W/excl.txt" "$W/b.log" | sort -t "$(printf '\t')" -k1,1 -k2,2n > "$W/ev.tsv"
+}
+write_events
+
+# 期間より後に書かれたログのファイルを読み、行の日付(UTC)で期間に絞る。人でない疑いの見分けのほか、後半の、AIの回答のリンクから来たページ、
+# 「これは自分」・お気に入りの操作、人とみた送信元の画面の取得もここから数える。
+mapfile -t LF < <(sudo find /var/log/httpd -maxdepth 1 -name 'access_log*' -newermt "$FROM" | sort)
+AIRE='"https?://([a-z0-9-]+\.)*(chatgpt\.com|perplexity\.ai|gemini\.google\.com|copilot\.microsoft\.com|claude\.ai)[^"]*"|utm_source=chatgpt'
+HUMAN_IPS=$(cut -f1 "$W/ev.tsv" | sort -u | sed 's/\./\\./g' | paste -sd '|' -)
+for f in "${LF[@]}"; do sudo zcat -f "$f" | grep -a -E "$AIRE|\"POST /(me|favorites)/|^(${HUMAN_IPS:-none}) " || true; done \
+    | awk -v from="$FROM" -v to="$TO" '
+    BEGIN { split("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", m, " "); for (i = 1; i <= 12; i++) mon[m[i]] = sprintf("%02d", i) }
+    match($0, /\[([0-9]{2})\/([A-Za-z]{3})\/([0-9]{4}):/, d) { k = d[3] "-" mon[d[2]] "-" d[1]; if (k >= from && k <= to) print }' > "$W/acc.log"
+
+# 人でない疑いのある送信元を、日本時間の日ごとに外す(2026-12-31から。条件はsuspect.awk。check-access.shの「?」と同じ)。
+printf '%s' "$6" | base64 -d > "$W/suspect.awk"
+cut -f1 "$W/ev.tsv" | sort -u | awk -F'\t' 'FILENAME == ARGV[1] { carrier[$1] = $2; next } { print $1 "\t" carrier[$1] }' "$W/asn.txt" - > "$W/candidates.txt"
+awk -F'"' -f "$W/suspect.awk" "$W/candidates.txt" "$W/acc.log" "$W/b.log" | sort > "$W/suspects.tsv"
+awk -v dropped="$W/b-suspect.log" '
+BEGIN { split("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", m, " "); for (i = 1; i <= 12; i++) mon[m[i]] = i; printf "" > dropped }
+FILENAME == ARGV[1] { suspect[$1, $2]; next }
+{
+    split(substr($4, 2), d, /[\/:]/);
+    day = strftime("%Y-%m-%d", mktime(d[3] " " mon[d[2]] " " d[1] " " d[4] " " d[5] " " d[6]) + 9 * 3600);
+    if ((day, $1) in suspect) print > dropped; else print;
+}' "$W/suspects.tsv" "$W/b.log" > "$W/b-kept.log"
+mv "$W/b-kept.log" "$W/b.log"
+write_events
+echo "人でない疑いとして外した表示: $(wc -l < "$W/b-suspect.log")件 / $(cut -f2 "$W/suspects.tsv" | sort -u | wc -l) IP(理由ごとの、日と送信元の組: $(cut -f3 "$W/suspects.tsv" | sort | uniq -c | awk '{printf "%s%s %d", (NR > 1 ? "、" : ""), $2, $1}'))"
 echo "人のブラウザとみた表示: $(wc -l < "$W/ev.tsv")件 / $(cut -f1 "$W/ev.tsv" | sort -u | wc -l) IP"
 echo
 
@@ -190,14 +219,6 @@ END {
 
 echo
 echo "== AIの回答のリンクから来たページ($FROM 〜 $TO のアクセスログ。GETの画面だけ) =="
-# 期間より後に書かれたログのファイルを読み、行の日付(UTC)で期間に絞る。「これは自分」・お気に入りの操作と、人とみた送信元の画面の取得(最後の節)もここから数える。
-mapfile -t LF < <(sudo find /var/log/httpd -maxdepth 1 -name 'access_log*' -newermt "$FROM" | sort)
-AIRE='"https?://([a-z0-9-]+\.)*(chatgpt\.com|perplexity\.ai|gemini\.google\.com|copilot\.microsoft\.com|claude\.ai)[^"]*"|utm_source=chatgpt'
-HUMAN_IPS=$(cut -f1 "$W/ev.tsv" | sort -u | sed 's/\./\\./g' | paste -sd '|' -)
-for f in "${LF[@]}"; do sudo zcat -f "$f" | grep -a -E "$AIRE|\"POST /(me|favorites)/|^(${HUMAN_IPS:-none}) " || true; done \
-    | awk -v from="$FROM" -v to="$TO" '
-    BEGIN { split("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", m, " "); for (i = 1; i <= 12; i++) mon[m[i]] = sprintf("%02d", i) }
-    match($0, /\[([0-9]{2})\/([A-Za-z]{3})\/([0-9]{4}):/, d) { k = d[3] "-" mon[d[2]] "-" d[1]; if (k >= from && k <= to) print }' > "$W/acc.log"
 # 着地だけを数える。サイト内の移動(Refererが自分のページ。着地のURLのutm_sourceがRefererに残る)・マニフェストなどの取得・ボットは除く。
 # PCは確かめのページの後に同じURLを読み直すので、件数ではなく、日本時間の日ごとの送信元(延べ)で数える。
 grep -a -E "$AIRE" "$W/acc.log" | awk -F'"' -v bot="$BOT_REGEX" '

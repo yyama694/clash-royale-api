@@ -37,15 +37,18 @@ fi
 SAME_VIEW_B64=$(base64 -w0 < "$SCRIPT_DIR/same-view.awk")
 # 残していた画面がそのまま出た表示を数える処理。これもflow-check.shと同じファイル。
 KEPT_VIEW_B64=$(base64 -w0 < "$SCRIPT_DIR/kept-view.awk")
+# 人でない疑いのある送信元を見分ける条件。これもflow-check.shと同じファイル。
+SUSPECT_B64=$(base64 -w0 < "$SCRIPT_DIR/suspect.awk")
 
 REMOTE_OUT=$(mktemp)
 trap 'rm -f "$REMOTE_OUT"' EXIT
 SSH_STATUS=0
-ssh -i "$SSH_KEY" -o ConnectTimeout=10 "$HOST" bash -s -- "$JST_DATE" "$START_EPOCH" "$END_EPOCH" "$NOISE_IPS_B64" "$SAME_VIEW_B64" "$KEPT_VIEW_B64" > "$REMOTE_OUT" <<'REMOTE' || SSH_STATUS=$?
+ssh -i "$SSH_KEY" -o ConnectTimeout=10 "$HOST" bash -s -- "$JST_DATE" "$START_EPOCH" "$END_EPOCH" "$NOISE_IPS_B64" "$SAME_VIEW_B64" "$KEPT_VIEW_B64" "$SUSPECT_B64" > "$REMOTE_OUT" <<'REMOTE' || SSH_STATUS=$?
 set -euo pipefail
 JST_DATE="$1"; START_EPOCH="$2"; END_EPOCH="$3"; NOISE_REGEX=$(echo "$4" | base64 -d)
 echo "$5" | base64 -d > /tmp/access-check-same-view.awk
 echo "$6" | base64 -d > /tmp/access-check-kept-view.awk
+echo "$7" | base64 -d > /tmp/access-check-suspect.awk
 
 # ボットのリクエストでログにNUL等の制御文字が混ざると、grepはそれ以降を「binary file matches」として
 # 1行も出さなくなる(2026-11-13に11/11が12件になって判明)。ログを読むgrepはすべてテキストとして扱わせる。
@@ -406,6 +409,17 @@ grep -E "$STALE_UA" /tmp/access-check-clean.log | awk '{print $1}' | sort -u > /
 cat /tmp/access-check-dc-ips.txt /tmp/access-check-hosting-ips.txt /tmp/access-check-staleua-ips.txt \
   | sort -u > /tmp/access-check-machine-ips.txt
 
+# 人でない疑いのある送信元(2026-12-31から。条件と理由の名前はsuspect.awk)。住宅やVPNの回線から本物のブラウザで来る機械は、
+# 上の回線の判定では外れない。データセンター由来と同じく、下の人数・画面別・メニューから除き、別に数える。
+awk -F'\t' '
+FILENAME == ARGV[1] { machine[$1]; next }
+FILENAME == ARGV[2] { carrier[$1] = $2; next }
+!($1 in machine) { print $1 "\t" carrier[$1] }' \
+    /tmp/access-check-machine-ips.txt /tmp/access-check-asn.txt /tmp/access-check-beacon-ips.txt > /tmp/access-check-suspect-candidates.txt
+awk -F'"' -f /tmp/access-check-suspect.awk /tmp/access-check-suspect-candidates.txt /tmp/access-check-clean.log /tmp/access-check-beacon.log \
+  | cut -f2,3 | sort > /tmp/access-check-suspects.txt
+cut -f1 /tmp/access-check-suspects.txt | cat - /tmp/access-check-machine-ips.txt | sort -u > /tmp/access-check-not-human-ips.txt
+suspect_reason() { grep -m1 -P "^$1\t" /tmp/access-check-suspects.txt | cut -f2 || true; }
 echo
 echo "== ページ別の内訳(除外前、参考、上位20) =="
 awk '{print $7}' /tmp/access-check-clean.log \
@@ -456,17 +470,23 @@ if [ -s /tmp/access-check-beacon.log ]; then
     }
     END { for (ip in k) { h = k[ip]; for (x in e) { split(x, xx, SUBSEP); if (xx[1] == ip) h = h "・" xx[2] } print ip "\t" h } }' \
         /tmp/access-check-beacon-ips.txt /tmp/access-check-window.log > /tmp/access-check-sender-hints.txt
-    echo "-- 送信元IP別(* はデータセンター・スキャナー由来。逆引きのホスト名か、[ ]の中の回線の事業者で判定。{ }は端末・入口・ボタン) --"
+    echo "-- 送信元IP別(* はデータセンター・スキャナー由来。逆引きのホスト名か、[ ]の中の回線の事業者で判定。? は人でない疑い。{ }は端末・入口・ボタンと、疑いの理由) --"
     awk '{print $1}' /tmp/access-check-beacon.log | sort | uniq -c | while read -r cnt ip; do
         name="$(rdns_of "$ip") [$(asn_of "$ip")]"
-        if printf '%s' "$name" | grep -qP "$DC_REGEX|$SCANNER_REGEX" || grep -qxF "$ip" /tmp/access-check-hosting-ips.txt; then mark='*'; else mark=' '; fi
-        printf '%s %3d %-16s %s {%s}\n' "$mark" "$cnt" "$ip" "$name" "$(grep -m1 -P "^$ip\t" /tmp/access-check-sender-hints.txt | cut -f2)"
+        reason=$(suspect_reason "$ip")
+        if printf '%s' "$name" | grep -qP "$DC_REGEX|$SCANNER_REGEX" || grep -qxF "$ip" /tmp/access-check-hosting-ips.txt; then mark='*'; elif [ -n "$reason" ]; then mark='?'; else mark=' '; fi
+        printf '%s %3d %-16s %s {%s}\n' "$mark" "$cnt" "$ip" "$name" "$(grep -m1 -P "^$ip\t" /tmp/access-check-sender-hints.txt | cut -f2)${reason:+。疑い: $reason}"
         printf '%s\t%s\t%s\t%s\n' "$mark" "$cnt" "$ip" "$name" >> /tmp/access-check-beacon-senders.txt
     done
+    awk -F'\t' '
+        $1 == " " { people++; views += $2 }
+        $1 == "?" { suspects++; suspectViews += $2 }
+        END { printf "  人とみた送信元: %d人 / %d件、人でない疑い(?): %d人 / %d件(下の人数・画面別・メニューに入っていない)\n", people, views, suspects, suspectViews }' \
+        /tmp/access-check-beacon-senders.txt
     # ビーコンにはページのURLのfrom=がそのまま載る(/beacon?p=...&from=xreply)。入ってきたページの
     # 表示ごとに1件なので、ページのURLで数えるのと違ってクローラーが混ざらない。
-    echo "-- 流入元タグ(?from=)別(* の送信元を除く。件数=入ってきたページの表示、人=ユニークIP) --"
-    awk -F'\t' '$1 != "*" {print $3}' /tmp/access-check-beacon-senders.txt > /tmp/access-check-beacon-real-ips.txt
+    echo "-- 流入元タグ(?from=)別(*・? の送信元を除く。件数=入ってきたページの表示、人=ユニークIP) --"
+    awk -F'\t' '$1 == " " {print $3}' /tmp/access-check-beacon-senders.txt > /tmp/access-check-beacon-real-ips.txt
     awk 'NR == FNR {real[$1]; next}
          ($1 in real) && match($7, /[?&]from=[A-Za-z0-9_-]+/) {print substr($7, RSTART + 6, RLENGTH - 6), $1}' \
         /tmp/access-check-beacon-real-ips.txt /tmp/access-check-beacon.log \
@@ -475,10 +495,10 @@ if [ -s /tmp/access-check-beacon.log ]; then
     # 投稿経由とリプライ経由は日別の記録(daily.csvのx_post・x_reply)に分けて残す(2026-11-10から)。両方から来た人は両方に数えるので、内訳の和が人数より多い日がある。
     x_people() { awk -v re="$1" 'NR == FNR {real[$1]; next} ($1 in real) && $7 ~ re {print $1}' /tmp/access-check-beacon-real-ips.txt /tmp/access-check-beacon.log | sort -u | wc -l; }
     echo "  X(from=x・xreply)の人数: $(x_people '[?&]from=(x|xreply)(&| |$)')(投稿 from=x: $(x_people '[?&]from=x(&| |$)')人・リプライ from=xreply: $(x_people '[?&]from=xreply(&| |$)')人)"
-    # ChatGPTなどの回答のリンクから来た人(2026-12-22追加。日別の記録のdaily.csvのai)。送信元の{ }の「AIから」と同じ判定で、* の送信元を除く。
+    # ChatGPTなどの回答のリンクから来た人(2026-12-22追加。日別の記録のdaily.csvのai)。送信元の{ }の「AIから」と同じ判定で、*・? の送信元を除く。
     echo "  AI(ChatGPTなどの回答のリンク)から来た人数: $(awk -F'\t' 'NR == FNR {real[$1]; next} ($1 in real) && $2 ~ /AIから/' /tmp/access-check-beacon-real-ips.txt /tmp/access-check-sender-hints.txt | wc -l)"
     # 投稿ごとの「来た人」(X運用記録.mdの提案と結果)は、着地URLの&v=で分けて数える。Refererが着地URL。
-    echo "-- X経由のビーコンの明細(* の送信元を除く。時刻はUTC。着地URLの&v=で投稿に割り当てる) --"
+    echo "-- X経由のビーコンの明細(*・? の送信元を除く。時刻はUTC。着地URLの&v=で投稿に割り当てる) --"
     awk 'NR == FNR {real[$1]; next}
          ($1 in real) && $7 ~ /[?&]from=(x|xreply)(&| |$)/ {
              ref = $0; sub(/^[^"]*"[^"]*" [0-9]+ [^ ]+ "/, "", ref); sub(/".*/, "", ref); sub(/^https:\/\/[^\/]+/, "", ref);
@@ -497,12 +517,12 @@ else
 fi
 touch /tmp/access-check-beacon-real-ips.txt
 
-# 画面(機能)ごとの表示回数(2026-11-10追加)。名前は画面一覧.mdに揃える。実訪問・PVと同じく * の送信元を除くので、件数の合計はPVと同じになる。
+# 画面(機能)ごとの表示回数(2026-11-10追加)。名前は画面一覧.mdに揃える。実訪問・PVと同じく *・? の送信元を除くので、件数の合計はPVと同じになる。
 # ビーコンの p= はパスだけなので、使用率順・国別・カードでの絞り込みはRefererに載るページのURLで見分ける
 # (Referrer-Policyがstrict-origin-when-cross-originで、同じサイトへのsendBeaconには表示中のURLが全部載る)。
 # 行頭が @screen の行は、ローカル側でhistory/screens.csvに書き、画面には出さない。
-echo
-echo "== 画面別(ビーコン。* の送信元を除く。件数=表示回数、人=ユニークIP。件数の合計はPVと同じ) =="
+# 引数: 数える送信元のIPの一覧(1行に1つ)
+count_screens() {
 awk -F'"' '
 function screen(p) {
     if (p == "/") return "トップページ";
@@ -584,11 +604,34 @@ END {
     }
     if (noref > 0) printf "  (Refererが無く、内訳を判定できなかった表示: %d件)\n", noref;
     for (s in c) printf "@screen\t%s\t%d\t%d\n", s, c[s], u[s];
-}' /tmp/access-check-beacon-real-ips.txt /tmp/access-check-beacon.log \
+}' "$1" /tmp/access-check-beacon.log \
   | awk -F'\t' '/^@screen\t/ {print; next} NF == 3 {printf "  %4d件 / %3d人  %s\n", $1, $2, $3; next} {print}'
+}
+echo
+echo "== 画面別(ビーコン。*・? の送信元を除く。件数=表示回数、人=ユニークIP。件数の合計はPVと同じ) =="
+count_screens /tmp/access-check-beacon-real-ips.txt
+
+# 人でない疑いの送信元が何を見たか。新しい手口や、人を巻き込んでいないかを見る。
+# 行頭が @suspect の行は、ローカル側でhistory/suspects.csvに書き、画面には出さない。
+echo
+echo "== 人でない疑いの送信元が開いた画面(理由ごと。条件はscripts/suspect.awk) =="
+# 一覧で * が付いた送信元は、疑いの条件に当たっても入れない(* の判定は事業者名も見るので、上の候補より少し広い)。
+awk -F'\t' 'NR == FNR { if ($1 == "?") marked[$3]; next } $1 in marked' \
+    /tmp/access-check-beacon-senders.txt /tmp/access-check-suspects.txt > /tmp/access-check-suspects-marked.txt
+if [ -s /tmp/access-check-suspects-marked.txt ]; then
+    cut -f2 /tmp/access-check-suspects-marked.txt | sort -u | while IFS= read -r reason; do
+        awk -F'\t' -v reason="$reason" '$2 == reason {print $1}' /tmp/access-check-suspects-marked.txt > /tmp/access-check-suspect-ips.txt
+        count_screens /tmp/access-check-suspect-ips.txt | awk -F'\t' -v reason="$reason" -v people="$(wc -l < /tmp/access-check-suspect-ips.txt)" '
+            /^@screen\t/ { printf "@suspect\t%s\t%s\t%d\t%d\n", reason, $2, $3, $4; views += $3; list = list sprintf("%s%s %d件", (list == "" ? "" : "、"), $2, $3) }
+            END { printf "  %s: %d人 / %d件(%s)\n", reason, people, views, list }'
+    done
+else
+    echo "  (なし)"
+    printf '@suspect\tnone\t\t0\t0\n'
+fi
 
 echo
-echo "== クイズの操作(ビーコンの e=。* の送信元を除く。件数 / 人=ユニークIP) =="
+echo "== クイズの操作(ビーコンの e=。*・? の送信元を除く。件数 / 人=ユニークIP) =="
 if [ -s /tmp/access-check-quiz-events.log ]; then
     awk 'NR == FNR {real[$1]; next} ($1 in real) {
             e = $7; sub(/.*[?&]e=/, "", e); sub(/&.*/, "", e);
@@ -607,11 +650,11 @@ echo
 # 名前は NavMenu の key と、ロゴの brand、ヘッダーの検索欄の headerSearch。ビーコンのUAがiPhone・Androidのものを「スマホ」として
 # 分ける(iPadはMacを名乗るのでPCに入る)。search は、メニューを束にする前(2026-12-26まで)にあった「検索」の項目。
 # 行頭が @nav の行は、ローカル側でhistory/nav.csvに書き、画面には出さない。
-echo "== メニューから移った表示(ビーコンの nav=。* の送信元を除く。件数 / 人=ユニークIP。並びはメニューの順) =="
+echo "== メニューから移った表示(ビーコンの nav=。*・? の送信元を除く。件数 / 人=ユニークIP。並びはメニューの順) =="
 awk -F'"' '
 BEGIN {
-    n = split("brand|headerSearch|playerRanking|movements|clanRanking|seasons|decks|popularDecks|winRates|pros|cards|cardUsage|balance|quiz|favorites|search", order, "|");
-    split("ロゴ|ヘッダーの検索欄|個人ランキング|ランキングの動き|クランランキング|過去のシーズン|デッキ|人気のデッキ|デッキの勝率|プロ・クリエイター|カード|使用率ランキング|バランス調整|クイズ|お気に入り|検索(12/26まで)", names, "|");
+    n = split("brand|headerSearch|playerRanking|movements|clanRanking|seasonEnd|seasons|decks|popularDecks|winRates|pros|cards|cardUsage|balance|quiz|favorites|search", order, "|");
+    split("ロゴ|ヘッダーの検索欄|個人ランキング|ランキングの動き|クランランキング|シーズンはいつまで|過去のシーズン|デッキ|人気のデッキ|デッキの勝率|プロ・クリエイター|カード|使用率ランキング|バランス調整|クイズ|お気に入り|検索(12/26まで)", names, "|");
     for (i = 1; i <= n; i++) label[order[i]] = names[i];
 }
 FILENAME == ARGV[1] {real[$1]; next}
@@ -636,7 +679,7 @@ END {
 echo
 
 # 12/27 18:29(日本時間)に入れた、古い画面の自動の読み直しが効いているかを見る(進捗ログ1.319)。
-echo "== 残していた画面がそのまま出た表示(* の送信元を除く。端末: 表示 / うちサーバーに取りに来なかった表示) =="
+echo "== 残していた画面がそのまま出た表示(*・? の送信元を除く。端末: 表示 / うちサーバーに取りに来なかった表示) =="
 awk -F'"' -f /tmp/access-check-kept-view.awk /tmp/access-check-beacon-real-ips.txt /tmp/access-check-clean.log /tmp/access-check-beacon.log
 echo
 
@@ -693,15 +736,15 @@ if [ -s /tmp/access-check-beacon.log ]; then
             utc = mktime(sprintf("%d %d %d %d %d %d", m[3], monnum[m[2]], m[1], m[4], m[5], m[6]), 1);
             print $1, strftime("%m/%d", utc + 9 * 3600, 1);
         }' | sort -u > /tmp/access-check-beacon-past.txt
-    echo "(目印=その日のビーコンのうち r=1 が付いた件数。前の来訪=同じIPから前日以前にビーコンがあった日(日本時間)。* はデータセンター・スキャナー由来)"
+    echo "(目印=その日のビーコンのうち r=1 が付いた件数。前の来訪=同じIPから前日以前にビーコンがあった日(日本時間)。* はデータセンター・スキャナー由来、? は人でない疑い)"
     : > /tmp/access-check-revisit-ips.txt
     while IFS=$'\t' read -r mark cnt ip name; do
         flagged=$(awk -v ip="$ip" '$1 == ip && $7 ~ /[?&]r=1(&|$)/' /tmp/access-check-beacon.log | wc -l)
         past=$(awk -v ip="$ip" '$1 == ip {print $2}' /tmp/access-check-beacon-past.txt | sort | tail -5 | paste -sd ',' -)
         printf '%s %-16s 目印 %s/%s件  前の来訪: %s  (%s)\n' "$mark" "$ip" "$flagged" "$cnt" "${past:-なし}" "$name"
-        if [ "$mark" != '*' ] && { [ "$flagged" -gt 0 ] || [ -n "$past" ]; }; then echo "$ip" >> /tmp/access-check-revisit-ips.txt; fi
+        if [ "$mark" = ' ' ] && { [ "$flagged" -gt 0 ] || [ -n "$past" ]; }; then echo "$ip" >> /tmp/access-check-revisit-ips.txt; fi
     done < /tmp/access-check-beacon-senders.txt
-    echo "-- 再訪の候補(データセンター以外で、目印か前の来訪のどちらかあり) --"
+    echo "-- 再訪の候補(*・? 以外で、目印か前の来訪のどちらかあり) --"
     echo "人数(ユニークIP): $(wc -l < /tmp/access-check-revisit-ips.txt)"
 else
     echo "(ビーコンなし)"
@@ -710,9 +753,9 @@ fi
 echo
 echo "== 検索エンジン経由の訪問 =="
 if [ -s /tmp/access-check-search.log ]; then
-    echo "(時刻はUTC。先頭の * はデータセンター由来。「ビーコンあり」は同じIPからブラウザでの表示が記録されたもの)"
+    echo "(時刻はUTC。先頭の * はデータセンター由来、? は人でない疑い。「ビーコンあり」は同じIPからブラウザでの表示が記録されたもの)"
     while read -r ip time path host; do
-        if grep -qxF "$ip" /tmp/access-check-machine-ips.txt; then mark='*'; else mark=' '; fi
+        if grep -qxF "$ip" /tmp/access-check-machine-ips.txt; then mark='*'; elif [ -n "$(suspect_reason "$ip")" ]; then mark='?'; else mark=' '; fi
         if grep -qxF "$ip" /tmp/access-check-beacon-ips.txt; then shown='ビーコンあり'; else shown='ビーコンなし'; fi
         printf '%s %-16s %s %s %s %s (%s [%s])\n' "$mark" "$ip" "$time" "$shown" "$host" "$path" "$(rdns_of "$ip")" "$(asn_of "$ip")"
     done < /tmp/access-check-search.log
@@ -743,7 +786,7 @@ if [ -s /tmp/access-check-search.log ]; then
         best = -1;
         for (i = 1; i <= n; i++) if (pp[i] == p && t >= pt[i] && t - pt[i] <= 600 && (best < 0 || t - pt[i] < best)) best = t - pt[i];
         if (best >= 0) { seen[$1, p]; print $1, substr($4, 2), p, best }
-    }' /tmp/access-check-prefetch-ips.txt /tmp/access-check-machine-ips.txt /tmp/access-check-search.log /tmp/access-check-beacon.log \
+    }' /tmp/access-check-prefetch-ips.txt /tmp/access-check-not-human-ips.txt /tmp/access-check-search.log /tmp/access-check-beacon.log \
         > /tmp/access-check-search-prefetch.log
     if [ -s /tmp/access-check-search-prefetch.log ]; then
         echo "-- Googleの先読みから開いた人(先読みの後、同じページのビーコンが本人の回線から届いた。時刻はUTC) --"
@@ -751,9 +794,9 @@ if [ -s /tmp/access-check-search.log ]; then
             printf '  %-16s %s %s(先読みの%s秒後) (%s [%s])\n' "$ip" "$time" "$path" "$sec" "$(rdns_of "$ip")" "$(asn_of "$ip")"
         done < /tmp/access-check-search-prefetch.log
     fi
-    echo "-- 実訪問(データセンター以外で、ビーコンあり。先読みから開いた人を含む) --"
+    echo "-- 実訪問(*・? 以外で、ビーコンあり。先読みから開いた人を含む) --"
     awk '{print $1}' /tmp/access-check-search.log | sort -u \
-      | grep -vxFf /tmp/access-check-machine-ips.txt \
+      | grep -vxFf /tmp/access-check-not-human-ips.txt \
       | grep -xFf /tmp/access-check-beacon-ips.txt > /tmp/access-check-search-real-ips.txt || true
     awk '{print $1}' /tmp/access-check-search-prefetch.log | sort -u > /tmp/access-check-search-prefetch-ips.txt
     echo "人数(ユニークIP): $(sort -u /tmp/access-check-search-real-ips.txt /tmp/access-check-search-prefetch-ips.txt | wc -l)(うち先読みから開いた人 $(grep -vxFf /tmp/access-check-search-real-ips.txt /tmp/access-check-search-prefetch-ips.txt | wc -l))"
@@ -862,7 +905,7 @@ END {
 }' /tmp/access-check-land-real.tsv /tmp/access-check-window.log
 REMOTE
 
-grep -vE $'^@(screen|nav|entry)\t' "$REMOTE_OUT" || true
+grep -vE $'^@(screen|suspect|nav|entry)\t' "$REMOTE_OUT" || true
 if [ "$SSH_STATUS" -ne 0 ]; then
     echo "(VM側の集計が途中で失敗した: 終了コード $SSH_STATUS。screens.csvは書き換えていない)" >&2
     exit "$SSH_STATUS"
@@ -884,6 +927,18 @@ fi
     } | sort -t, -k1,1 -s
 } > "$SCREENS_CSV.tmp"
 mv "$SCREENS_CSV.tmp" "$SCREENS_CSV"
+
+# 画面別から除いた、人でない疑いの表示も同じように1日ずつ残す(2026-12-31から)。1件も無かった日は reason=none の行を書く。
+SUSPECTS_CSV="$SCRIPT_DIR/../history/suspects.csv"
+[ -f "$SUSPECTS_CSV" ] || echo "date,reason,screen,pv,visitors,partial_until" > "$SUSPECTS_CSV"
+{
+    head -1 "$SUSPECTS_CSV"
+    { tail -n +2 "$SUSPECTS_CSV" | awk -F, -v d="$JST_DATE" '$1 != d'
+      { grep $'^@suspect\t' "$REMOTE_OUT" || true; } | sort -t$'\t' -k4,4nr \
+        | awk -F'\t' -v d="$JST_DATE" -v until="$PARTIAL_UNTIL" '{printf "%s,%s,%s,%d,%d,%s\n", d, $2, $3, $4, $5, until}'
+    } | sort -t, -k1,1 -s
+} > "$SUSPECTS_CSV.tmp"
+mv "$SUSPECTS_CSV.tmp" "$SUSPECTS_CSV"
 
 # メニューから移った表示も同じように1日ずつ残す(2026-12-19から)。1件も無かった日は item=none の行を書き、
 # 集計していない日と見分けられるようにする。
