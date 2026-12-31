@@ -48,7 +48,7 @@ public class ClashRoyaleApiClient {
 
     /**
      * RestClient.Builder はSpring Bootが用意したものを受け取る。自前で RestClient.builder() を呼ぶと
-     * spring.http.client.* のタイムアウト設定やHTTPクライアントのメトリクスが一切効かなくなるため。
+     * spring.http.clients.* のタイムアウト設定やHTTPクライアントのメトリクスが一切効かなくなるため。
      */
     public ClashRoyaleApiClient(RestClient.Builder builder, ClashRoyaleApiProperties properties) {
         this.restClient = builder

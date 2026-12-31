@@ -4,7 +4,8 @@ spring:
   # メッセージリソースの設定(basename等)は MessageSourceConfig にある。ICUの書式を使うため自前で定義している。
   # キャッシュの上限件数とTTLは CacheConfig にある(1件あたりの重さが違うため、キャッシュごとに分けている)。
   http:
-    client:
+    # Boot 3 までの spring.http.client.* は、Boot 4 では警告も出ずに無視される(ApplicationYmlTest で止める)。
+    clients:
       connect-timeout: 3s
       read-timeout: 8s
   web:

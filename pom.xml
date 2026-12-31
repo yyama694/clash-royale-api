@@ -32,7 +32,7 @@
         </dependency>
 
         <!-- Spring Boot 4 では RestClient.Builder の自動設定がこの starter に分離されている。
-             自前で RestClient.builder() を呼ばずこれを使うことで spring.http.client.* のタイムアウトが効く。 -->
+             自前で RestClient.builder() を呼ばずこれを使うことで spring.http.clients.* のタイムアウトが効く。 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-restclient</artifactId>
