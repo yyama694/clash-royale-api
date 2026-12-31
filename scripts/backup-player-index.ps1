@@ -48,6 +48,7 @@ $VmConfigPaths  = 'etc/systemd/system/clash-royale-api.service etc/systemd/journ
                   'usr/local/bin/clash-royale-access-stats.sh usr/local/bin/clash-royale-daily-backup.sh ' +
                   'etc/dnf/automatic.conf etc/systemd/system/dnf-automatic.timer.d ' +
                   'etc/systemd/system/dnf-automatic.service.d usr/local/bin/clash-royale-after-update.sh ' +
+                  'etc/systemd/system/ksplice-agent.service.d ' +
                   'var/log/clash-royale-api/daily-access-stats.log'
 
 function Write-Log([string]$Message) {
