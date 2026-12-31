@@ -100,7 +100,8 @@ function Get-RemoteArchive([string]$TarCommand, [string]$FileName) {
         throw
     }
     finally {
-        & ssh -i $KeyPath -o ConnectTimeout=20 -o BatchMode=yes $VmHost "rm -f $remoteTmp" 2>&1 | Out-Null
+        # 2>&1 を付けると、sshが警告を1行出しただけで、ここで止まる(Git BashのsshはVMの鍵交換が古いと警告する)。
+        & ssh -i $KeyPath -o ConnectTimeout=20 -o BatchMode=yes $VmHost "rm -f $remoteTmp" | Out-Null
     }
 }
 
