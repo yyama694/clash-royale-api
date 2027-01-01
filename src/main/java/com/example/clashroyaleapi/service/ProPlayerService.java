@@ -106,10 +106,10 @@ public class ProPlayerService {
     }
 
     /**
-     * 起動の後の1回目を、誰かが開く前に取っておく。起動から約2分は、JVMが温まっておらずCPUが埋まり、公式APIへの接続も
-     * 失敗しやすい(2027-01-01に実測)。ほかの画面をさらに遅らせないよう、落ち着いてから始める。
+     * 起動の後の1回目を、誰かが開く前に取っておく。起動の直後は、JVMが温まっておらずCPUが埋まっていて、どの画面も遅い
+     * (空くまで2〜5分。2026-12-23〜2027-01-01の18回の再起動で実測)。さらに遅らせないよう、落ち着いてから始める。
      */
-    @Scheduled(initialDelay = 2, timeUnit = TimeUnit.MINUTES)
+    @Scheduled(initialDelay = 5, timeUnit = TimeUnit.MINUTES)
     public void warmUp() {
         if (snapshot.get() == null) {
             refreshInBackground();
@@ -149,11 +149,17 @@ public class ProPlayerService {
      * 取得できなかった人は、前の結果で取れていればそれを使う(一時的な失敗で、その人のデッキが消えないように)。
      */
     private void refresh() {
+        long startedAt = System.nanoTime();
         List<Entry> fetched = parallelApiCalls.map(players, this::lookup);
         Snapshot last = snapshot.get();
-        // 公式APIのメンテナンス中に起動したときなど。残すと、公式APIが戻ってから最初に開いた人に、全員「取得できませんでした」の一覧が出る。
-        if (last == null && fetched.stream().noneMatch(Entry::available)) {
-            return;
+        if (last == null) {
+            long available = fetched.stream().filter(Entry::available).count();
+            log.info("pro players: first fetch after startup got {} of {} in {} ms", available, players.size(),
+                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
+            // 公式APIのメンテナンス中に起動したときなど。残すと、公式APIが戻ってから最初に開いた人に、全員「取得できませんでした」の一覧が出る。
+            if (available == 0) {
+                return;
+            }
         }
         Map<String, Entry> previous = last == null ? Map.of() : last.entries().stream()
                 .filter(Entry::available)
