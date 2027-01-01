@@ -3,6 +3,7 @@ package com.example.clashroyaleapi.web;
 import com.example.clashroyaleapi.client.Tags;
 import com.example.clashroyaleapi.client.dto.ClanResponse;
 import com.example.clashroyaleapi.client.exception.ClashRoyaleApiException;
+import com.example.clashroyaleapi.domain.ClanMates;
 import com.example.clashroyaleapi.domain.ClanSearchResult;
 import com.example.clashroyaleapi.domain.ClanWarParticipation;
 import com.example.clashroyaleapi.domain.GameText;
@@ -24,6 +25,7 @@ import org.springframework.web.util.UriUtils;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.Optional;
 
 @Controller
 @RequestMapping("/clan")
@@ -125,5 +127,21 @@ public class ClanController {
         model.addAttribute("pageTitle", pageSummaries.clanTitle(clan, clanName, locale));
         model.addAttribute("pageDescription", pageSummaries.clanSummary(clan, clanName, join, war, locale));
         return "clan";
+    }
+
+    /**
+     * プレイヤー情報画面の「クランの仲間」(画面の一部)。公式APIをもう1回呼ぶので、画面を出した後にJSで取りに来る
+     * (JSを動かさないボットの分まで呼ばないため)。本人がメンバーにいなければ204で、画面では欄を消す。
+     */
+    @GetMapping("/{tag}/mates")
+    public String mates(@PathVariable String tag, @RequestParam String player, Model model,
+            HttpServletResponse response) {
+        Optional<ClanMates> mates = ClanMates.of(clanService.findClan(tag).memberList(), player);
+        if (mates.isEmpty()) {
+            response.setStatus(HttpServletResponse.SC_NO_CONTENT);
+            return null;
+        }
+        model.addAttribute("clanMates", viewMapper.toClanMates(mates.get()));
+        return "fragments/layout :: clanMates(clanMates=${clanMates})";
     }
 }

@@ -29,6 +29,7 @@ class SitemapControllerTest {
                 Disallow: /*card=*card=
                 Disallow: /decks/popular?*card=
                 Disallow: /*sortBy=
+                Disallow: /clan/*/mates
 
                 User-agent: ShapBot
                 Crawl-delay: 5
@@ -38,6 +39,7 @@ class SitemapControllerTest {
                 Disallow: /*card=*card=
                 Disallow: /decks/popular?*card=
                 Disallow: /*sortBy=
+                Disallow: /clan/*/mates
 
                 User-agent: ClaudeBot
                 Crawl-delay: 1
@@ -47,6 +49,7 @@ class SitemapControllerTest {
                 Disallow: /*card=*card=
                 Disallow: /decks/popular?*card=
                 Disallow: /*sortBy=
+                Disallow: /clan/*/mates
 
                 User-agent: Twitterbot
                 User-agent: facebookexternalhit

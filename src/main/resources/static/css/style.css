@@ -538,6 +538,57 @@ a {
     text-decoration: underline;
 }
 
+.profile-clan-box {
+    margin: 0.5rem 0 1rem;
+}
+
+/* 中身は後から入るので、2行分の高さを先に空けておく(入ったときに下のボタンがずれて、押し間違えるのを防ぐ)。 */
+.clan-mates {
+    min-height: 4.1rem;
+}
+
+.clan-mates[hidden] {
+    display: none;
+}
+
+.clan-mates-rank {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.6rem;
+    color: var(--color-text-muted);
+}
+
+/* 折り返すと高さが人によって変わるので、1行のまま横に動かせるようにする。 */
+.clan-mates-list {
+    display: flex;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0.2rem 0;
+    list-style: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.clan-mates-list a {
+    display: block;
+    padding: 0 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    line-height: 1.95rem;
+    font-size: 0.9rem;
+    white-space: nowrap;
+    text-decoration: none;
+}
+
+.clan-mates-list a:hover {
+    text-decoration: underline;
+}
+
+.clan-mates-number {
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
 .clan-description {
     overflow-wrap: anywhere;
 }

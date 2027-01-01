@@ -100,7 +100,7 @@
       再訪(前日以前にも来た人)の数を見るため、初めて来た時刻と最後に表示した時刻をlocalStorageに残し、
       再訪のときだけ r=1 を付ける。時刻そのものは送らない(再訪した人は全員同じ値なので識別には使えない)。
       IPは携帯回線やVPNで日ごとに変わり、IPの一致だけでは再訪を取りこぼすため(2026-10-15に決定)。
-      上部のメニュー(ロゴと検索欄を含む)のどの項目から移ってきた表示かも nav= で送る(2026-12-19)。URLに目印を付けると
+      上部のメニュー(ロゴと検索欄を含む)のどの項目か、「クランの仲間」から移ってきた表示かも nav= で送る(2026-12-19)。URLに目印を付けると
       正規URL・巡回・共有されたURLに混ざるので、押したときに行き先と項目をsessionStorageに残し、行き先の画面で1回だけ読む。
     */-->
     <script>
@@ -809,6 +809,14 @@
        th:hreflang="${code}" th:data-save-lang="${code}" th:aria-current="${current}"></a>
     <button th:if="${singleUrl}" type="submit" form="language-form" name="lang" th:value="${code}" th:text="${text}"
             th:lang="${code}" th:data-save-lang="${code}" th:aria-current="${current}"></button>
+</th:block>
+
+<!--/* プレイヤー情報画面の「クランの仲間」の中身(ClanController#mates が返す)。data-nav は、ここから移った回数を数えるため。 */-->
+<th:block th:fragment="clanMates(clanMates)">
+    <p class="clan-mates-rank" th:text="#{clanMates.rank(${clanMates.rank()}, ${clanMates.total()})}"></p>
+    <ul class="clan-mates-list" th:unless="${#lists.isEmpty(clanMates.mates())}" th:aria-label="#{clanMates.label}">
+        <li th:each="mate : ${clanMates.mates()}"><a data-nav="clanMates" th:href="@{/player/{tag}(tag=${mate.pathTag()})}"><span class="clan-mates-number" th:text="${mate.rank()} + '.'"></span> <bdi th:text="${mate.name()}"></bdi></a></li>
+    </ul>
 </th:block>
 
 <!--/*

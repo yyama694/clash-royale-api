@@ -19,18 +19,27 @@
                 <h1><bdi th:text="${playerName}"></bdi></h1>
                 <span th:replace="~{fragments/layout :: favoriteButton('players', ${playerPathTag}, ${favorite}, ${favoriteLimit}, ${favoriteHint})}"></span>
             </div>
-            <!--/* 所属クランは名前の次に気になる情報で、クラン情報画面への入口にもなるので、タグと並べて見出しのすぐ下に置く */-->
             <p class="profile-meta">
                 <span class="tag-pill" th:text="${player.tag()}"></span>
-                <a class="profile-clan" th:if="${player.clan()}" th:href="@{/clan/{tag}(tag=${clanPathTag})}">
-                    <span aria-hidden="true">🛡️</span>
-                    <span class="visually-hidden" th:text="#{player.clan}"></span>
-                    <bdi th:text="${clanName}"></bdi>
-                </a>
                 <!--/* 名前で検索して来た人に、本人のアカウントだと分かるように。一覧への入口も兼ねる。 */-->
                 <a class="pro-link" th:if="${pro}" th:href="@{/pros(lang=${#locale.language})}"
                    th:title="#{pros.badge.title}"><span th:replace="~{fragments/layout :: proBadge(${pro}, ${not #strings.equalsIgnoreCase(pro.name(), playerName)})}"></span></a>
             </p>
+            <!--/*
+              所属クランと、クランの中での順位・順位の近い仲間。名前の次に気になる情報で、次に見る画面への入口にもなるので見出しの近くに置く。
+              タグと同じ行に置くと、お気に入りの吹き出しがクラン名を隠す(2026-12-23)ので、1行下げる。
+              仲間は末尾のスクリプトが取りに行く。読み込んだときに下の内容がずれないよう、場所は先に空けておく。
+            */-->
+            <div class="profile-clan-box" th:if="${player.clan()}">
+                <a class="profile-clan" th:href="@{/clan/{tag}(tag=${clanPathTag})}">
+                    <span aria-hidden="true">🛡️</span>
+                    <span class="visually-hidden" th:text="#{player.clan}"></span>
+                    <bdi th:text="${clanName}"></bdi>
+                </a>
+                <div id="clan-mates" class="clan-mates" hidden th:data-error-text="#{clanMates.unavailable}"
+                     th:data-url="@{/clan/{tag}/mates(tag=${clanPathTag},player=${playerPathTag},lang=${#locale.language})}"></div>
+                <script>document.getElementById('clan-mates').hidden = false;</script>
+            </div>
             <!--/*
               「これは自分」。登録するとトップページの一番上に、この人の今の成績と前回見たときからの変化が出る。
               ☆(お気に入り)は本人以外の登録が無かったので、自分のページを探しに来た人に向けた、動機の分かりやすいボタンを別に置く。
@@ -453,6 +462,31 @@
             showNotice();
             box.hidden = false;
         })();
+    </script>
+    <script th:if="${player.clan()}">
+        document.addEventListener('DOMContentLoaded', function () {
+            var box = document.getElementById('clan-mates');
+            if (replacingOldPage) {
+                return;
+            }
+            fetch(box.dataset.url)
+                .then(function (response) {
+                    if (!response.ok) {
+                        throw new Error(String(response.status));
+                    }
+                    return response.status === 204 ? '' : response.text();
+                })
+                .then(function (html) {
+                    box.innerHTML = html;
+                    box.hidden = !html;
+                })
+                .catch(function () {
+                    var p = document.createElement('p');
+                    p.className = 'notice';
+                    p.textContent = box.dataset.errorText;
+                    box.replaceChildren(p);
+                });
+        });
     </script>
     <script>
         (function () {

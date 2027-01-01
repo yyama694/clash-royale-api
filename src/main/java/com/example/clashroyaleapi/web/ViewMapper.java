@@ -21,6 +21,7 @@ import com.example.clashroyaleapi.domain.CardLevel;
 import com.example.clashroyaleapi.domain.CardMatchups;
 import com.example.clashroyaleapi.domain.CardStats;
 import com.example.clashroyaleapi.domain.CardUsage;
+import com.example.clashroyaleapi.domain.ClanMates;
 import com.example.clashroyaleapi.domain.ClanType;
 import com.example.clashroyaleapi.domain.ClanWarHistory;
 import com.example.clashroyaleapi.domain.ClanWarParticipation;
@@ -75,6 +76,7 @@ import com.example.clashroyaleapi.web.view.CardStatsView;
 import com.example.clashroyaleapi.web.view.CardUsageView;
 import com.example.clashroyaleapi.web.view.CardView;
 import com.example.clashroyaleapi.web.view.ClanJoinView;
+import com.example.clashroyaleapi.web.view.ClanMatesView;
 import com.example.clashroyaleapi.web.view.ClanMemberView;
 import com.example.clashroyaleapi.web.view.ClanRankingRowView;
 import com.example.clashroyaleapi.web.view.ClanSummaryView;
@@ -1299,6 +1301,13 @@ public class ViewMapper {
                             timeFormatter.apiTimestamp(member.lastSeen(), locale).iso(), worldRanks.get(member.tag()));
                 })
                 .toList();
+    }
+
+    public ClanMatesView toClanMates(ClanMates mates) {
+        return new ClanMatesView(mates.rank(), mates.total(), mates.nearest().stream()
+                .map(member -> new ClanMatesView.Mate(member.clanRank(), Tags.toPathSegment(member.tag()),
+                        GameText.stripFormatting(member.name())))
+                .toList());
     }
 
     public ClanJoinView toClanJoin(ClanResponse clan, Locale locale) {

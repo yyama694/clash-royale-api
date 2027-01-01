@@ -666,13 +666,23 @@ FILENAME == ARGV[1] {real[$1]; next}
     split($2, r, " ");
     if (!match(r[2], /[?&]nav=[A-Za-z]+/)) next;
     item = substr(r[2], RSTART + 5, RLENGTH - 5);
+    # プレイヤー情報画面の「クランの仲間」。メニューではないので、合計に入れない。
+    if (item == "clanMates") {
+        mates++; if ($6 ~ /iPhone|Android/) matesMobile++;
+        if (!(ip in matesSeen)) {matesSeen[ip]; matesPeople++};
+        next;
+    }
     total++; c[item]++;
     if ($6 ~ /iPhone|Android/) {m[item]++; mobile++};
     if (!((item, ip) in seen)) {seen[item, ip]; u[item]++};
     if (!(ip in people)) {people[ip]; npeople++};
 }
 END {
-    if (total == 0) {print "  (なし)"; print "@nav\tnone\t0\t0\t0"; exit};
+    if (mates) {
+        printf "  (メニューの外) クランの仲間(clanMates): %d件 / %d人(うちスマホ %d件)\n", mates, matesPeople, matesMobile;
+        printf "@nav\tclanMates\t%d\t%d\t%d\n", mates, matesPeople, matesMobile;
+    }
+    if (total == 0) {print "  (なし)"; if (!mates) print "@nav\tnone\t0\t0\t0"; exit};
     for (i = 1; i <= n; i++) if (order[i] in c) printf "  %s(%s): %d件 / %d人(うちスマホ %d件)\n", label[order[i]], order[i], c[order[i]], u[order[i]], m[order[i]];
     for (k in c) if (!(k in label)) printf "  知らない名前 %s: %d件 / %d人\n", k, c[k], u[k];
     printf "  合計: %d件 / %d人(うちスマホ %d件)\n", total, npeople, mobile;
