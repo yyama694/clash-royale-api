@@ -11,6 +11,8 @@
             <h1 th:text="#{pros.heading}"></h1>
             <p th:text="#{pros.lead}"></p>
             <p th:replace="~{fragments/layout :: notice(#{pros.notice})}"></p>
+            <!--/* 起動した後、全員分を取り終えるまでの間だけ(ProPlayerController) */-->
+            <p th:if="${pros == null}" class="empty-state" th:text="#{pros.loading}"></p>
         </div>
 
         <!--/* 世界順位の順。順位の無い人はトロフィーの多い順に後ろへ、取得できなかった人は最後(ProPlayerService) */-->

@@ -100,7 +100,7 @@
       再訪(前日以前にも来た人)の数を見るため、初めて来た時刻と最後に表示した時刻をlocalStorageに残し、
       再訪のときだけ r=1 を付ける。時刻そのものは送らない(再訪した人は全員同じ値なので識別には使えない)。
       IPは携帯回線やVPNで日ごとに変わり、IPの一致だけでは再訪を取りこぼすため(2026-10-15に決定)。
-      上部のメニュー(ロゴと検索欄を含む)のどの項目か、「クランの仲間」から移ってきた表示かも nav= で送る(2026-12-19)。URLに目印を付けると
+      上部のメニュー(ロゴと検索欄を含む)のどの項目か、「クランの仲間」「最近見たもの」から移ってきた表示かも nav= で送る(2026-12-19)。URLに目印を付けると
       正規URL・巡回・共有されたURLに混ざるので、押したときに行き先と項目をsessionStorageに残し、行き先の画面で1回だけ読む。
     */-->
     <script>
@@ -814,7 +814,7 @@
 <!--/* プレイヤー情報画面の「クランの仲間」の中身(ClanController#mates が返す)。data-nav は、ここから移った回数を数えるため。 */-->
 <th:block th:fragment="clanMates(clanMates)">
     <p class="clan-mates-rank" th:text="#{clanMates.rank(${clanMates.rank()}, ${clanMates.total()})}"></p>
-    <ul class="clan-mates-list" th:unless="${#lists.isEmpty(clanMates.mates())}" th:aria-label="#{clanMates.label}">
+    <ul class="chip-strip" th:unless="${#lists.isEmpty(clanMates.mates())}" th:aria-label="#{clanMates.label}">
         <li th:each="mate : ${clanMates.mates()}"><a data-nav="clanMates" th:href="@{/player/{tag}(tag=${mate.pathTag()})}"><span class="clan-mates-number" th:text="${mate.rank()} + '.'"></span> <bdi th:text="${mate.name()}"></bdi></a></li>
     </ul>
 </th:block>
@@ -1015,9 +1015,9 @@
 </script>
 
 <!--/*
-  トップページの「最近見たもの」。プレイヤー情報画面・クラン情報画面で開いた相手の名前とタグを、新しい順に localStorage に残し
-  (トップページに出す分だけ)、トップページではそれを並べる。サーバーには送らない。
-  記録する画面は kind('player'・'clan')・tag・name を渡し、トップページは null を渡す。
+  「最近見たもの」。プレイヤー情報画面・クラン情報画面で開いた相手の名前とタグを、新しい順に localStorage に残し
+  (トップページに出す分だけ)、トップページとプレイヤー情報画面に並べる。サーバーには送らない。
+  記録する画面は kind('player'・'clan')・tag・name を渡し、記録しない画面は kind に null を渡す。
   「前回見たときから」の記録(playerSnapshots)とは分けている。「履歴を消す」で消しても、前回の値との比較は残すため。
 */-->
 <script th:fragment="recentViewsScript(kind, tag, name)" th:data-kind="${kind}" th:data-tag="${tag}" th:data-name="${name}">
@@ -1039,6 +1039,28 @@
                 return v && typeof v.tag === 'string' && typeof v.name === 'string' && v.name;
             }) : [];
         });
+
+        function fill(chip, view, url) {
+            chip.href = url + encodeURIComponent(view.tag);
+            chip.title = '#' + view.tag;
+            chip.querySelector('bdi').textContent = view.name;
+            return chip;
+        }
+
+        // プレイヤー情報画面の1行。今見ている人を除き、プレイヤーとクランを混ぜて新しい順に並べる。
+        var strip = document.getElementById('recent-strip');
+        if (strip) {
+            views.player.filter(function (v) {
+                return v.tag !== strip.dataset.tag;
+            }).concat(views.clan).sort(function (a, b) {
+                return b.at - a.at;
+            }).forEach(function (v) {
+                var kind = views.clan.indexOf(v) < 0 ? 'player' : 'clan';
+                var template = strip.querySelector('template[data-kind="' + kind + '"]');
+                strip.appendChild(fill(template.content.firstElementChild.cloneNode(true), v, strip.dataset[kind + 'Url']));
+                strip.hidden = false;
+            });
+        }
 
         var kind = script ? script.dataset.kind : null;
         if (limits[kind]) {
@@ -1069,12 +1091,8 @@
                 }
                 var chip = document.createElement('a');
                 chip.className = 'favorite-chip';
-                chip.href = url + encodeURIComponent(v.tag);
-                chip.title = '#' + v.tag;
-                var name = document.createElement('bdi');
-                name.textContent = v.name;
-                chip.appendChild(name);
-                row.appendChild(chip);
+                chip.appendChild(document.createElement('bdi'));
+                row.appendChild(fill(chip, v, url));
                 shown++;
             });
             // 隠すだけだと、次の行に「行の間の余白」が残るので取り除く

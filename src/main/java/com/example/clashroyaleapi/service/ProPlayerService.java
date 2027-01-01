@@ -11,6 +11,7 @@ import com.example.clashroyaleapi.store.ClasspathFiles;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -22,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
@@ -32,7 +34,7 @@ import java.util.stream.Collectors;
  * 1人につき公式APIをプロフィールと対戦履歴の2回呼ぶ。使用中のデッキはプロフィールの currentDeck だけでは
  * 対戦で使っているデッキと限らないため(CurrentDeck 参照)。
  * 全員分を取り直すと5秒ほどかかる(30人、2026-10-24にローカルで実測)ので、画面には直前に取った結果をすぐ返し、
- * 古くなっていたら裏で取り直す。待たせるのは起動後の最初の表示だけ。
+ * 古くなっていたら裏で取り直す。起動の後でまだ1回も取れていない間も待たせず、「集計しています」と出す。
  */
 @Service
 public class ProPlayerService {
@@ -66,7 +68,7 @@ public class ProPlayerService {
                 Clock.systemUTC(), task -> Thread.ofVirtual().start(task));
     }
 
-    /** @param refresher 古くなった結果の取り直しを走らせる先 */
+    /** @param refresher 全員分の取得を走らせる先 */
     ProPlayerService(List<ProPlayer> players, PlayerService playerService, ParallelApiCalls parallelApiCalls,
             Clock clock, Executor refresher) {
         this.players = players;
@@ -104,35 +106,55 @@ public class ProPlayerService {
     }
 
     /**
+     * 起動の後の1回目を、誰かが開く前に取っておく。起動から約2分は、JVMが温まっておらずCPUが埋まり、公式APIへの接続も
+     * 失敗しやすい(2027-01-01に実測)。ほかの画面をさらに遅らせないよう、落ち着いてから始める。
+     */
+    @Scheduled(initialDelay = 2, timeUnit = TimeUnit.MINUTES)
+    public void warmUp() {
+        if (snapshot.get() == null) {
+            refreshInBackground();
+        }
+    }
+
+    /**
      * 全員の状態を、ランク戦の世界順位の順に。順位の無い人はトロフィーの多い順に後ろへ、取得できなかった人は最後に並べる。
      * 前の結果が{@link #REFRESH_AFTER}より古ければ、それを返しつつ裏で取り直す。
+     *
+     * @return 起動の後でまだ結果が無ければ空(裏で取りに行くので、しばらくして呼び直せば返る)
      */
-    public List<Entry> current() {
+    public Optional<List<Entry>> current() {
         Snapshot last = snapshot.get();
-        if (last == null) {
-            return refresh();
+        if (last == null || Duration.between(last.takenAt(), clock.instant()).compareTo(REFRESH_AFTER) >= 0) {
+            refreshInBackground();
         }
-        if (Duration.between(last.takenAt(), clock.instant()).compareTo(REFRESH_AFTER) >= 0
-                && refreshing.compareAndSet(false, true)) {
-            refresher.execute(() -> {
-                try {
-                    refresh();
-                } catch (RuntimeException e) {
-                    log.warn("pro players refresh failed", e);
-                } finally {
-                    refreshing.set(false);
-                }
-            });
+        return Optional.ofNullable(last).map(Snapshot::entries);
+    }
+
+    private void refreshInBackground() {
+        if (!refreshing.compareAndSet(false, true)) {
+            return;
         }
-        return last.entries();
+        refresher.execute(() -> {
+            try {
+                refresh();
+            } catch (RuntimeException e) {
+                log.warn("pro players refresh failed", e);
+            } finally {
+                refreshing.set(false);
+            }
+        });
     }
 
     /**
      * 取得できなかった人は、前の結果で取れていればそれを使う(一時的な失敗で、その人のデッキが消えないように)。
      */
-    private List<Entry> refresh() {
+    private void refresh() {
         List<Entry> fetched = parallelApiCalls.map(players, this::lookup);
         Snapshot last = snapshot.get();
+        // 公式APIのメンテナンス中に起動したときなど。残すと、公式APIが戻ってから最初に開いた人に、全員「取得できませんでした」の一覧が出る。
+        if (last == null && fetched.stream().noneMatch(Entry::available)) {
+            return;
+        }
         Map<String, Entry> previous = last == null ? Map.of() : last.entries().stream()
                 .filter(Entry::available)
                 .collect(Collectors.toMap(entry -> entry.pro().tag(), Function.identity()));
@@ -141,9 +163,7 @@ public class ProPlayerService {
             entries.add(entry.available() ? entry : previous.getOrDefault(entry.pro().tag(), entry));
         }
         entries.sort(ORDER);
-        List<Entry> result = List.copyOf(entries);
-        snapshot.set(new Snapshot(result, clock.instant()));
-        return result;
+        snapshot.set(new Snapshot(List.copyOf(entries), clock.instant()));
     }
 
     private Entry lookup(ProPlayer pro) {

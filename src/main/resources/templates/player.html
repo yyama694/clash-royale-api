@@ -13,6 +13,19 @@
         */-->
         <p class="notice search-bar-hint" id="search-bar-hint" th:if="${nameSearchEnabled}" hidden
            th:text="#{player.searchBar.fromSearch}"></p>
+        <!--/*
+          最近見たプレイヤー・クラン。また来た人が名前検索から開いた73回のうち49回は、前にも開いた人だった(2026年12月の4週間)。
+          中身は、読み込んだ後に下の内容がずれないよう、すぐ下のスクリプトが描画の前に作る。今見ている人のほかに記録が無ければ出さない。
+          CSSが検索欄と案内を隣どうしと見ているので、その間には置かない。
+        */-->
+        <nav class="chip-strip recent-strip" id="recent-strip" hidden aria-labelledby="recent-strip-label"
+             th:data-tag="${playerPathTag}" th:data-player-url="@{/player/}" th:data-clan-url="@{/clan/}">
+            <span class="recent-strip-label" id="recent-strip-label" th:text="#{home.recent.heading}"></span>
+            <template data-kind="player"><a data-nav="recentViews"><bdi></bdi></a></template>
+            <template data-kind="clan"><a data-nav="recentViews"><span aria-hidden="true">🛡️</span><span class="visually-hidden" th:text="#{ranking.col.clan}"></span> <bdi></bdi></a></template>
+        </nav>
+        <!--/* 「これは自分」の人はトップページの「自分の成績」に出るので、「最近見たもの」には残さない(10人の枠を使わないため) */-->
+        <script th:replace="~{fragments/layout :: recentViewsScript(${isMe ? null : 'player'}, ${playerPathTag}, ${playerName})}"></script>
 
         <div class="card">
             <div class="page-heading">
@@ -546,10 +559,6 @@
             done.hidden = false;
         })();
     </script>
-    <!--/* 「これは自分」の人はトップページの「自分の成績」に出るので、「最近見たもの」には残さない(10人の枠を使わないため) */-->
-    <th:block th:unless="${isMe}">
-        <script th:replace="~{fragments/layout :: recentViewsScript('player', ${playerPathTag}, ${playerName})}"></script>
-    </th:block>
     <!--/*
       順位の推移のホバー。縦線は指した時刻に一番近い記録に吸い付き、日時(UTC)と順位・レーティングを出す。
       キーボードでは、グラフにフォーカスして左右の矢印キーで1時間ずつ動かす。

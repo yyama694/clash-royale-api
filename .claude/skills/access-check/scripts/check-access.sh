@@ -656,8 +656,11 @@ echo "== メニューから移った表示(ビーコンの nav=。*・? の送�
 awk -F'"' '
 BEGIN {
     n = split("brand|headerSearch|playerRanking|movements|clanRanking|seasonEnd|seasons|trophies|playerCount|decks|popularDecks|winRates|pros|cards|cardUsage|balance|quiz|favorites|search", order, "|");
-    split("ロゴ|ヘッダーの検索欄|個人ランキング|ランキングの動き|クランランキング|シーズンはいつまで|過去のシーズン|デッキ|人気のデッキ|デッキの勝率|プロ・クリエイター|カード|使用率ランキング|バランス調整|クイズ|お気に入り|検索(12/26まで)", names, "|");
+    split("ロゴ|ヘッダーの検索欄|個人ランキング|ランキングの動き|クランランキング|シーズンはいつまで|過去のシーズン|トロフィーの分布|クラロワの人口|デッキ|人気のデッキ|デッキの勝率|プロ・クリエイター|カード|使用率ランキング|バランス調整|クイズ|お気に入り|検索(12/26まで)", names, "|");
     for (i = 1; i <= n; i++) label[order[i]] = names[i];
+    # プレイヤー情報画面にあるリンク。メニューではないので、メニューの合計に入れない。
+    noff = split("clanMates|recentViews", off, "|");
+    offLabel["clanMates"] = "クランの仲間"; offLabel["recentViews"] = "最近見たもの";
 }
 FILENAME == ARGV[1] {real[$1]; next}
 {
@@ -666,27 +669,21 @@ FILENAME == ARGV[1] {real[$1]; next}
     split($2, r, " ");
     if (!match(r[2], /[?&]nav=[A-Za-z]+/)) next;
     item = substr(r[2], RSTART + 5, RLENGTH - 5);
-    # プレイヤー情報画面の「クランの仲間」。メニューではないので、合計に入れない。
-    if (item == "clanMates") {
-        mates++; if ($6 ~ /iPhone|Android/) matesMobile++;
-        if (!(ip in matesSeen)) {matesSeen[ip]; matesPeople++};
-        next;
-    }
-    total++; c[item]++;
-    if ($6 ~ /iPhone|Android/) {m[item]++; mobile++};
+    c[item]++; phone = ($6 ~ /iPhone|Android/);
+    if (phone) m[item]++;
     if (!((item, ip) in seen)) {seen[item, ip]; u[item]++};
+    if (item in offLabel) next;
+    total++; if (phone) mobile++;
     if (!(ip in people)) {people[ip]; npeople++};
 }
 END {
-    if (mates) {
-        printf "  (メニューの外) クランの仲間(clanMates): %d件 / %d人(うちスマホ %d件)\n", mates, matesPeople, matesMobile;
-        printf "@nav\tclanMates\t%d\t%d\t%d\n", mates, matesPeople, matesMobile;
-    }
-    if (total == 0) {print "  (なし)"; if (!mates) print "@nav\tnone\t0\t0\t0"; exit};
+    for (k in c) {any = 1; printf "@nav\t%s\t%d\t%d\t%d\n", k, c[k], u[k], m[k]};
+    if (!any) print "@nav\tnone\t0\t0\t0";
+    for (i = 1; i <= noff; i++) if (off[i] in c) printf "  (メニューの外) %s(%s): %d件 / %d人(うちスマホ %d件)\n", offLabel[off[i]], off[i], c[off[i]], u[off[i]], m[off[i]];
+    if (total == 0) {print "  (なし)"; exit};
     for (i = 1; i <= n; i++) if (order[i] in c) printf "  %s(%s): %d件 / %d人(うちスマホ %d件)\n", label[order[i]], order[i], c[order[i]], u[order[i]], m[order[i]];
-    for (k in c) if (!(k in label)) printf "  知らない名前 %s: %d件 / %d人\n", k, c[k], u[k];
+    for (k in c) if (!(k in label) && !(k in offLabel)) printf "  知らない名前 %s: %d件 / %d人\n", k, c[k], u[k];
     printf "  合計: %d件 / %d人(うちスマホ %d件)\n", total, npeople, mobile;
-    for (k in c) printf "@nav\t%s\t%d\t%d\t%d\n", k, c[k], u[k], m[k];
 }' /tmp/access-check-beacon-real-ips.txt /tmp/access-check-beacon.log
 echo
 

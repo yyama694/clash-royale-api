@@ -69,7 +69,7 @@ class ProPlayerServiceTest {
         when(playerService.findPlayer("#DDD")).thenReturn(player("#DDD", 14000, 3));
         when(playerService.findPlayer("#EEE")).thenReturn(player("#EEE", 12000, null));
 
-        List<ProPlayerService.Entry> entries = proPlayerService.current();
+        List<ProPlayerService.Entry> entries = firstResult();
 
         assertEquals(List.of("First", "Second", "Unranked2", "Unranked", "Down"),
                 entries.stream().map(entry -> entry.pro().name()).toList());
@@ -87,29 +87,71 @@ class ProPlayerServiceTest {
         when(playerService.findBattleLog("#AAA")).thenThrow(new ApiUnavailableException("boom", null));
         when(playerService.currentDeckOf(eq(player), eq(List.<BattleLogEntry>of()))).thenReturn(Optional.of(deck));
 
-        ProPlayerService.Entry entry = proPlayerService.current().getFirst();
+        ProPlayerService.Entry entry = firstResult().getFirst();
 
         assertTrue(entry.available());
         assertSame(deck, entry.deck());
     }
 
     @Test
-    void 結果が古くなったら前の結果を返しつつ裏で取り直す() {
+    void 起動の後に取り終えるまでは空を返し_取りに行くのは1回だけ() {
         proPlayerService = service(pro("#AAA", "Light"));
-        when(playerService.findPlayer("#AAA")).thenReturn(player("#AAA", 14000, 5), player("#AAA", 14000, 2));
-        assertEquals(5, proPlayerService.current().getFirst().rank());
+        when(playerService.findPlayer("#AAA")).thenReturn(player("#AAA", 14000, 5));
 
-        clock.advance(Duration.ofMinutes(9));
-        assertEquals(5, proPlayerService.current().getFirst().rank());
-        assertTrue(refreshes.isEmpty());
-
-        clock.advance(Duration.ofMinutes(1));
-        assertEquals(5, proPlayerService.current().getFirst().rank());
-        assertEquals(5, proPlayerService.current().getFirst().rank());
+        proPlayerService.warmUp();
+        assertTrue(proPlayerService.current().isEmpty());
+        assertTrue(proPlayerService.current().isEmpty());
         assertEquals(1, refreshes.size());
 
         refreshes.getFirst().run();
-        assertEquals(2, proPlayerService.current().getFirst().rank());
+        assertEquals(5, proPlayerService.current().orElseThrow().getFirst().rank());
+        assertEquals(1, refreshes.size());
+    }
+
+    @Test
+    void 起動の後の1回目より先に誰かが開いたら_その時点で取りに行く() {
+        proPlayerService = service(pro("#AAA", "Light"));
+        when(playerService.findPlayer("#AAA")).thenReturn(player("#AAA", 14000, 5));
+
+        assertTrue(proPlayerService.current().isEmpty());
+        assertEquals(1, refreshes.size());
+        refreshes.getFirst().run();
+
+        proPlayerService.warmUp();
+        assertEquals(1, refreshes.size());
+        assertEquals(5, proPlayerService.current().orElseThrow().getFirst().rank());
+    }
+
+    @Test
+    void 最初の取得で1人も取れなければ残さず_次に開かれたときに取り直す() {
+        proPlayerService = service(pro("#AAA", "Light"));
+        when(playerService.findPlayer("#AAA")).thenThrow(new ApiUnavailableException("boom", null))
+                .thenReturn(player("#AAA", 14000, 5));
+        proPlayerService.warmUp();
+        refreshes.removeFirst().run();
+
+        assertTrue(proPlayerService.current().isEmpty());
+        refreshes.removeFirst().run();
+        assertEquals(5, proPlayerService.current().orElseThrow().getFirst().rank());
+    }
+
+    @Test
+    void 結果が古くなったら前の結果を返しつつ裏で取り直す() {
+        proPlayerService = service(pro("#AAA", "Light"));
+        when(playerService.findPlayer("#AAA")).thenReturn(player("#AAA", 14000, 5), player("#AAA", 14000, 2));
+        assertEquals(5, firstResult().getFirst().rank());
+
+        clock.advance(Duration.ofMinutes(9));
+        assertEquals(5, proPlayerService.current().orElseThrow().getFirst().rank());
+        assertTrue(refreshes.isEmpty());
+
+        clock.advance(Duration.ofMinutes(1));
+        assertEquals(5, proPlayerService.current().orElseThrow().getFirst().rank());
+        assertEquals(5, proPlayerService.current().orElseThrow().getFirst().rank());
+        assertEquals(1, refreshes.size());
+
+        refreshes.getFirst().run();
+        assertEquals(2, proPlayerService.current().orElseThrow().getFirst().rank());
         verify(playerService, times(2)).findPlayer("#AAA");
     }
 
@@ -118,13 +160,13 @@ class ProPlayerServiceTest {
         proPlayerService = service(pro("#AAA", "Light"));
         when(playerService.findPlayer("#AAA")).thenReturn(player("#AAA", 14000, 5))
                 .thenThrow(new ApiUnavailableException("boom", null));
-        proPlayerService.current();
+        firstResult();
 
         clock.advance(Duration.ofMinutes(10));
         proPlayerService.current();
         refreshes.getFirst().run();
 
-        ProPlayerService.Entry entry = proPlayerService.current().getFirst();
+        ProPlayerService.Entry entry = proPlayerService.current().orElseThrow().getFirst();
         assertTrue(entry.available());
         assertEquals(5, entry.rank());
     }
@@ -133,6 +175,12 @@ class ProPlayerServiceTest {
     void タグの書き方が違っても一覧の人を見つける() {
         assertEquals("First", proPlayerService.find("ddd").orElseThrow().name());
         assertTrue(proPlayerService.find("#ZZZ").isEmpty());
+    }
+
+    private List<ProPlayerService.Entry> firstResult() {
+        proPlayerService.warmUp();
+        refreshes.removeFirst().run();
+        return proPlayerService.current().orElseThrow();
     }
 
     private ProPlayerService service(ProPlayer... pros) {

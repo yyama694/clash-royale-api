@@ -78,7 +78,7 @@
    sudo systemctl restart clash-royale-api
    sudo systemctl is-active clash-royale-api
    ```
-4. `https://princess-tower.duckdns.org/`をcurlで確かめる(起動に40秒前後かかる)。その後`/pros`を1回開いておく(最初の表示だけ遅いため)
+4. `https://princess-tower.duckdns.org/`をcurlで確かめる(起動に40秒前後かかる)
 5. 問題があれば`.bak`を元の名前に戻して再起動する
 
 ## ドキュメント

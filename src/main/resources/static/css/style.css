@@ -558,8 +558,10 @@ a {
     color: var(--color-text-muted);
 }
 
-/* 折り返すと高さが人によって変わるので、1行のまま横に動かせるようにする。 */
-.clan-mates-list {
+/* 小さなリンクを並べた1行(「クランの仲間」と「最近見たもの」)。折り返すと高さが人によって変わるので、1行のまま横に動かせるようにする。 */
+.chip-strip {
+    /* 無いと、チップの中の読み上げ用の隠し文字(absolute)がこの枠で切られず、画面全体が横にはみ出す。 */
+    position: relative;
     display: flex;
     gap: 0.4rem;
     margin: 0;
@@ -569,9 +571,10 @@ a {
     scrollbar-width: none;
 }
 
-.clan-mates-list a {
+.chip-strip a {
     display: block;
     padding: 0 0.75rem;
+    background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: 999px;
     line-height: 1.95rem;
@@ -580,7 +583,7 @@ a {
     text-decoration: none;
 }
 
-.clan-mates-list a:hover {
+.chip-strip a:hover {
     text-decoration: underline;
 }
 
@@ -652,6 +655,31 @@ a {
 /* 検索欄のすぐ下に、欄の説明として寄せて出す。 */
 .search-bar-hint {
     margin: -0.6rem 0 1rem;
+}
+
+.recent-strip {
+    margin-bottom: 1rem;
+}
+
+.recent-strip[hidden] {
+    display: none;
+}
+
+.recent-strip-label {
+    flex: none;
+    align-self: center;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+
+/* マウスでは横に動かしにくいので、入りきる分だけを1行で出す(残りは2行目以降に折り返し、見えない)。 */
+@media (min-width: 601px) {
+    .recent-strip {
+        flex-wrap: wrap;
+        max-height: calc(1.95rem + 2px + 0.4rem);
+        overflow: hidden;
+    }
 }
 
 .search-bar label {
