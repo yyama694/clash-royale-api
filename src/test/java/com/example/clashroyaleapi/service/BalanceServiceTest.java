@@ -149,6 +149,9 @@ class BalanceServiceTest {
         BalanceService service = new BalanceService(updates, Map.of(), mock(CardUsageService.class),
                 cardServiceWithKnight(), topBattleService);
 
+        assertTrue(service.winRates(updates.getLast()).isEmpty());
+        service.countWinRates();
+
         BalanceWinRates.Change first = service.winRates(updates.getLast()).of(2).orElseThrow();
         assertEquals(7, first.before().days());
         assertEquals(40.0, first.before().percent(), 1e-9);
@@ -174,20 +177,20 @@ class BalanceServiceTest {
         LocalDate day = LocalDate.of(2026, 10, 7);
 
         when(topBattleService.updatedAt()).thenReturn(Instant.parse("2026-10-08T07:00:00Z"));
-        service.winRates(updates.getFirst());
-        service.winRates(updates.getFirst());
+        service.countWinRates();
+        service.countWinRates();
         verify(topBattleService, times(1)).battlesOn(day);
 
         when(topBattleService.updatedAt()).thenReturn(Instant.parse("2026-10-20T07:00:00Z"));
-        service.winRates(updates.getFirst());
+        service.countWinRates();
         verify(topBattleService, times(2)).battlesOn(day);
 
         when(topBattleService.updatedAt()).thenReturn(Instant.parse("2026-10-21T07:00:00Z"));
-        service.winRates(updates.getFirst());
+        service.countWinRates();
         verify(topBattleService, times(3)).battlesOn(day);
 
         when(topBattleService.updatedAt()).thenReturn(Instant.parse("2026-10-22T07:00:00Z"));
-        service.winRates(updates.getFirst());
+        service.countWinRates();
         verify(topBattleService, times(3)).battlesOn(day);
     }
 
@@ -199,6 +202,8 @@ class BalanceServiceTest {
         TopBattleService topBattleService = mock(TopBattleService.class);
         BalanceService service = new BalanceService(updates, Map.of(), mock(CardUsageService.class),
                 cardServiceWithKnight(), topBattleService);
+
+        service.countWinRates();
 
         assertTrue(service.winRates(updates.getFirst()).isEmpty());
         verify(topBattleService, never()).battlesOn(any());

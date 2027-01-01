@@ -42,7 +42,7 @@ class DeckWinRateServiceTest {
     }
 
     @Test
-    void 集計が変わるまでは数えた結果を使い回し_変わったら数え直す() {
+    void 集計が変わるまでは数えた結果を使い回し_変わったら次のrefreshで数え直す() {
         Optional<TopDecks> topDecks = topDecks("2026-12-30T06:50:00Z");
         List<TopBattle> battles = battles();
         when(cardUsageService.topDecks()).thenReturn(topDecks);
@@ -51,13 +51,16 @@ class DeckWinRateServiceTest {
         DeckWinRateService.Page first = service.page().orElseThrow();
         assertEquals(1, first.battles());
         assertEquals(Instant.parse("2026-12-30T06:50:00Z"), first.collectedAt());
+        service.refresh();
         assertSame(first, service.page().orElseThrow());
 
         when(topBattleService.battles()).thenReturn(battles());
-        DeckWinRateService.Page afterBattles = service.page().orElseThrow();
-        assertNotSame(first, afterBattles);
+        assertSame(first, service.page().orElseThrow());
+        service.refresh();
+        assertNotSame(first, service.page().orElseThrow());
 
         when(cardUsageService.topDecks()).thenReturn(topDecks("2026-12-31T06:50:00Z"));
+        service.refresh();
         assertEquals(Instant.parse("2026-12-31T06:50:00Z"), service.page().orElseThrow().collectedAt());
     }
 }

@@ -12,11 +12,9 @@ import com.example.clashroyaleapi.store.ClasspathFiles;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -26,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /**
@@ -65,22 +64,6 @@ public class BalanceService {
         this.cardUsageService = cardUsageService;
         this.cardService = cardService;
         this.topBattleService = topBattleService;
-    }
-
-    /** 1回分で約2週間の対戦のファイルを読むので、最初に画面を開いた人を待たせないよう、起動の後に数えておく。 */
-    @EventListener(ApplicationReadyEvent.class)
-    void countWinRatesInBackground() {
-        Thread.ofPlatform().daemon().name("balance-win-rates").start(() -> {
-            long startedAt = System.nanoTime();
-            try {
-                updates.forEach(this::winRates);
-            } catch (ClashRoyaleApiException e) {
-                log.warn("could not count the win rates of the balance changes yet: {}", e.toString());
-                return;
-            }
-            log.info("counted the win rates of {} balance changes in {} ms", updates.size(),
-                    Duration.ofNanos(System.nanoTime() - startedAt).toMillis());
-        });
     }
 
     /** 新しい調整から順に。 */
@@ -143,19 +126,42 @@ public class BalanceService {
                 .max(Comparator.naturalOrder());
     }
 
-    /**
-     * 調整の前後の、対象カードの勝率。暫定版は空。
-     * 数えた結果は、対戦が増えるまで使い回す。期間が終わって1週間たってから数えたものは、その後も数え直さない。
-     */
+    /** 調整の前後の、対象カードの勝率。暫定版と、まだ数えていない調整({@link #countWinRates()})は空。 */
     public BalanceWinRates winRates(BalanceUpdate update) {
-        if (update.tentative()) {
-            return BalanceWinRates.NONE;
-        }
+        CountedWinRates counted = winRates.get(update.date());
+        return counted == null ? BalanceWinRates.NONE : counted.rates();
+    }
+
+    /**
+     * 1回分で約2週間の対戦のファイルを読むので、画面を開いた人を待たせないよう、裏で数えておく。
+     * 起動の直後はCPUが埋まっているので、落ち着いてから始める({@link ProPlayerService#warmUp()} と同じ)。
+     */
+    @Scheduled(initialDelay = 5, fixedDelay = 10, timeUnit = TimeUnit.MINUTES)
+    public void countWinRates() {
         Instant topBattlesAt = topBattleService.updatedAt();
-        Instant settledAt = startOf(update.date().plusDays(SETTLED_AFTER_DAYS + 1));
-        return winRates.compute(update.date(), (date, counted) -> counted != null
-                && (counted.topBattlesAt().equals(topBattlesAt) || !counted.topBattlesAt().isBefore(settledAt))
-                        ? counted : new CountedWinRates(topBattlesAt, countWinRates(update))).rates();
+        long startedAt = System.nanoTime();
+        int counted = 0;
+        try {
+            for (BalanceUpdate update : updates) {
+                if (!update.tentative() && !upToDate(update, topBattlesAt)) {
+                    winRates.put(update.date(), new CountedWinRates(topBattlesAt, countWinRates(update)));
+                    counted++;
+                }
+            }
+        } catch (ClashRoyaleApiException e) {
+            log.warn("could not count the win rates of the balance changes (will retry): {}", e.toString());
+        }
+        if (counted > 0) {
+            log.info("counted the win rates of {} balance changes in {} ms", counted,
+                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
+        }
+    }
+
+    /** 数えてから対戦が増えていないか、期間が終わって1週間たってから数えたものなら、数え直さない。 */
+    private boolean upToDate(BalanceUpdate update, Instant topBattlesAt) {
+        CountedWinRates counted = winRates.get(update.date());
+        return counted != null && (counted.topBattlesAt().equals(topBattlesAt)
+                || !counted.topBattlesAt().isBefore(startOf(update.date().plusDays(SETTLED_AFTER_DAYS + 1))));
     }
 
     private BalanceWinRates countWinRates(BalanceUpdate update) {

@@ -6,12 +6,14 @@ import com.example.clashroyaleapi.domain.TopDecks;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 /**
  * デッキの勝率画面。上位どうしの直近の対戦({@link TopBattleService})と、最新のデッキ集計({@link CardUsageService})から数える。
@@ -40,19 +42,27 @@ public class DeckWinRateService {
     public record Page(Instant collectedAt, YearMonth finishedSeason, int battles, List<DeckWinRates.DeckRecord> decks) {
     }
 
-    /** デッキか対戦をまだ集めていなければ空。元になる集計は1日1回しか変わらないので、変わるまで数えた結果を使い回す。 */
+    /** デッキか対戦をまだ集めていなければ空。起動の後にまだ数えていなければ、その場で数える。 */
     public Optional<Page> page() {
+        if (counted == null) {
+            refresh();
+        }
+        return Optional.ofNullable(counted).map(Counted::page);
+    }
+
+    /**
+     * 元になる集計(1日1回)が変わっていれば数え直す。約5万戦を数えるので、画面を開いた人を待たせないよう裏で済ませておく。
+     * 起動の直後はCPUが埋まっているので、落ち着いてから始める({@link ProPlayerService#warmUp()} と同じ)。
+     */
+    @Scheduled(initialDelay = 5, fixedDelay = 10, timeUnit = TimeUnit.MINUTES)
+    public synchronized void refresh() {
         TopDecks topDecks = cardUsageService.topDecks().orElse(null);
         List<TopBattle> topBattles = topBattleService.battles();
-        if (topDecks == null || topBattles.isEmpty()) {
-            return Optional.empty();
+        if (topDecks == null || topBattles.isEmpty()
+                || counted != null && counted.topDecks() == topDecks && counted.topBattles() == topBattles) {
+            return;
         }
-        Counted current = counted;
-        if (current == null || current.topDecks() != topDecks || current.topBattles() != topBattles) {
-            current = new Counted(topDecks, topBattles, count(topDecks, topBattles));
-            counted = current;
-        }
-        return Optional.of(current.page());
+        counted = new Counted(topDecks, topBattles, count(topDecks, topBattles));
     }
 
     private static Page count(TopDecks topDecks, List<TopBattle> topBattles) {
