@@ -18,7 +18,7 @@
 **ほか**
 
 - [ ] X: 12/29の案B(リトルプリンスの使用率が約4倍)が出ていたら、固定ポストに差し替える
-- [ ] note: シーズン終了の記事の下書き(`sns-drafts/note-2027-01-04-season/draft.md`。1/1に全文を見せた)でよいか。数字は1/4に確定させ、公開は了承をもらってから
+- [ ] note: シーズン終了の記事の下書き(`sns-drafts/note-2027-01-04-season/draft.md`)は、文は1/1に了承済み。1/4に数字を確定させて見出しの画像を作り、全文をもう一度見せる。公開は、その了承をもらってから(noteへの入力と公開はClaudeがする)
 - [ ] [Naver Search Advisor](https://searchadvisor.naver.com/)と[Yandex Webmaster](https://webmaster.yandex.com/)に登録し、`https://princess-tower.duckdns.org/sitemap.xml`を送る(各数分。Naverが先)
 - [ ] YouTubeのチャンネルを作る(ショートの1本目を1/4ごろに)
 
