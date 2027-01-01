@@ -1000,9 +1000,13 @@
             return;
         }
 
-        // 同じプレイヤーを1日に何度も開き直す人が、どれが新しい対戦かをすぐ分かるように(プレイヤー情報画面だけ)
-        var battleList = document.querySelector('.battle-list[data-new-label]');
-        if (battleList) {
+        // 同じプレイヤーを1日に何度も開き直す人が、どれが新しい対戦かをすぐ分かるように(プレイヤー情報画面だけ)。
+        // 対戦履歴は枠より下にあるので、読み終えてから印を付ける。
+        document.addEventListener('DOMContentLoaded', function () {
+            var battleList = document.querySelector('.battle-list[data-new-label]');
+            if (!battleList) {
+                return;
+            }
             battleList.querySelectorAll('.battle-item').forEach(function (item) {
                 var time = item.querySelector('time[datetime]');
                 if (time && new Date(time.getAttribute('datetime')).getTime() > base.at) {
@@ -1013,7 +1017,7 @@
                     item.querySelector('.battle-sub').prepend(badge);
                 }
             });
-        }
+        });
 
         var lang = document.documentElement.lang;
         var numbers = new Intl.NumberFormat(lang);

@@ -835,7 +835,7 @@ button:hover, .btn:hover {
 }
 
 /* プレイヤー情報画面で、「日ごとの記録」の枠の下に続く残りの数字と、共有のボタン。 */
-.since-last + .stat-grid-compact,
+.since-last ~ .stat-grid-compact,
 .stat-grid-compact + .share-buttons {
     margin-top: 0.75rem;
 }

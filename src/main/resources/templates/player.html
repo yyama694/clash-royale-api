@@ -118,11 +118,15 @@
                 <span th:text="#{me.done}"></span>
                 <a th:href="@{/}" th:text="#{me.done.link}"></a>
             </p>
-            <!--/* 前回この画面を見たときからの変化。前回の値はブラウザにあるので、末尾のスクリプトで差を出し、変化した項目だけを見せる。 */-->
+            <!--/*
+              前回この画面を見たときからの変化。前回の値はブラウザにあるので、スクリプトで差を出し、変化した項目だけを見せる。
+              この枠と次の「日ごとの記録」は、下の内容が描かれた後に出すと押し下げてしまうので、すぐ下のスクリプトで出す。
+            */-->
             <div th:replace="~{fragments/layout :: sinceLast(${playerPathTag}, ${progress})}"></div>
+            <script th:replace="~{fragments/layout :: sinceLastScript}"></script>
             <!--/*
               日ごとの記録。公式APIは直近の30戦ほどしか返さないので、開くたびに新しい対戦の分をブラウザ(localStorage)の記録に足し、
-              1日1行で出す(末尾のスクリプト)。対戦履歴が取れなかったときも、残してある記録は出せるよう枠はいつも置く。
+              1日1行で出す。対戦履歴が取れなかったときも、残してある記録は出せるよう枠はいつも置く。
             */-->
             <div id="daily-record" class="since-last" hidden th:data-tag="${playerPathTag}"
                  th:data-log-from="${dailyRecord.logFrom()}" th:data-played-to="${dailyRecord.playedTo()}"
@@ -139,6 +143,49 @@
                     </li>
                 </template>
             </div>
+            <script th:replace="~{fragments/layout :: dailyRecordsScript}"></script>
+            <script>
+                (function () {
+                    var box = document.getElementById('daily-record');
+                    if (!window.Intl) {
+                        return;
+                    }
+                    var firstRows = 5;
+                    var days = addToDailyRecords(box);
+                    var dates = new Intl.DateTimeFormat(document.documentElement.lang, {month: 'numeric', day: 'numeric', weekday: 'short'});
+                    var list = box.querySelector('.daily-list');
+                    var template = box.querySelector('template');
+                    Object.keys(days).sort().reverse().forEach(function (key) {
+                        var day = days[key];
+                        // フレンドバトルしか無かった日には、印だけが残る
+                        if (!(day.wins + day.losses + day.draws)) {
+                            return;
+                        }
+                        var row = template.content.firstElementChild.cloneNode(true);
+                        row.querySelector('.daily-date').textContent =
+                                dates.format(new Date(key.slice(0, 4), key.slice(4, 6) - 1, key.slice(6)));
+                        showDailyResult(row, day);
+                        row.hidden = list.children.length >= firstRows;
+                        list.appendChild(row);
+                    });
+                    if (!list.children.length) {
+                        return;
+                    }
+                    var more = box.querySelector('.daily-more');
+                    function showNotice() {
+                        box.querySelector('.daily-partial-notice').hidden =
+                                !list.querySelector('li:not([hidden]) .daily-partial:not([hidden])');
+                    }
+                    more.hidden = list.children.length <= firstRows;
+                    more.addEventListener('click', function () {
+                        Array.prototype.forEach.call(list.children, function (row) { row.hidden = false; });
+                        more.hidden = true;
+                        showNotice();
+                    });
+                    showNotice();
+                    box.hidden = false;
+                })();
+            </script>
             <ul class="stat-grid stat-grid-compact">
                 <li><span class="label"><span aria-hidden="true">⭐</span> <span th:text="#{player.kingTowerLevel}"></span></span><span class="value" th:text="${kingTowerLevel} ?: '-'"></span></li>
                 <li><span class="label"><span aria-hidden="true">🥇</span> <span th:text="#{player.bestTrophies}"></span></span><span class="value" th:text="${#numbers.formatInteger(player.bestTrophies(), 1, 'DEFAULT')}"></span></li>
@@ -368,50 +415,6 @@
     </main>
     <footer th:replace="~{fragments/layout :: footer}"></footer>
 
-    <script th:replace="~{fragments/layout :: sinceLastScript}"></script>
-    <script th:replace="~{fragments/layout :: dailyRecordsScript}"></script>
-    <script>
-        (function () {
-            var box = document.getElementById('daily-record');
-            if (!window.Intl) {
-                return;
-            }
-            var firstRows = 5;
-            var days = addToDailyRecords(box);
-            var dates = new Intl.DateTimeFormat(document.documentElement.lang, {month: 'numeric', day: 'numeric', weekday: 'short'});
-            var list = box.querySelector('.daily-list');
-            var template = box.querySelector('template');
-            Object.keys(days).sort().reverse().forEach(function (key) {
-                var day = days[key];
-                // フレンドバトルしか無かった日には、印だけが残る
-                if (!(day.wins + day.losses + day.draws)) {
-                    return;
-                }
-                var row = template.content.firstElementChild.cloneNode(true);
-                row.querySelector('.daily-date').textContent =
-                        dates.format(new Date(key.slice(0, 4), key.slice(4, 6) - 1, key.slice(6)));
-                showDailyResult(row, day);
-                row.hidden = list.children.length >= firstRows;
-                list.appendChild(row);
-            });
-            if (!list.children.length) {
-                return;
-            }
-            var more = box.querySelector('.daily-more');
-            function showNotice() {
-                box.querySelector('.daily-partial-notice').hidden =
-                        !list.querySelector('li:not([hidden]) .daily-partial:not([hidden])');
-            }
-            more.hidden = list.children.length <= firstRows;
-            more.addEventListener('click', function () {
-                Array.prototype.forEach.call(list.children, function (row) { row.hidden = false; });
-                more.hidden = true;
-                showNotice();
-            });
-            showNotice();
-            box.hidden = false;
-        })();
-    </script>
     <script th:if="${player.clan()}">
         document.addEventListener('DOMContentLoaded', function () {
             var box = document.getElementById('clan-mates');
