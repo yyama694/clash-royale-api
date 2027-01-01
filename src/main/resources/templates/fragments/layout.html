@@ -1438,6 +1438,7 @@
             <li th:each="line : ${c.lines()}" th:text="${line}"></li>
         </ul>
         <p class="balance-usage" th:if="${c.usage() != null}" th:text="${c.usage()}"></p>
+        <p class="balance-usage" th:if="${c.winRate() != null}" th:text="${c.winRate()}"></p>
     </div>
 </li>
 

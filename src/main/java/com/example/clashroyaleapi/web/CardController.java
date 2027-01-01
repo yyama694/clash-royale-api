@@ -139,7 +139,8 @@ public class CardController {
         }
         Map<String, CardsResponse.Card> cardsByName = cardService.cardsByName();
         return updates.stream()
-                .map(update -> viewMapper.toBalanceUpdate(update, balanceService.usage(update), cardsByName, locale))
+                .map(update -> viewMapper.toBalanceUpdate(update, balanceService.usage(update),
+                        balanceService.winRates(update), cardsByName, locale))
                 .flatMap(view -> view.groups().stream()
                         .flatMap(group -> group.cards().stream())
                         .filter(change -> change.cardId() == id)

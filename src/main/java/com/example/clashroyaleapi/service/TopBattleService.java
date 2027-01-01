@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,6 +26,7 @@ import java.util.Optional;
 
 /**
  * 世界上位どうしの直近1週間のランク戦と、そこから求めた集計(カードの相性・消費漏れ)を持つ。
+ * デッキの勝率({@link DeckWinRateService})とバランス調整の前後の勝率({@link BalanceService})も、ここの対戦から数える。
  * 対戦はデッキ集計(TopDeckCollector)が毎日の集計のついでに集め、ここに渡す。画面からは読むだけ。
  */
 @Service
@@ -32,14 +34,15 @@ public class TopBattleService {
 
     private static final Logger log = LoggerFactory.getLogger(TopBattleService.class);
 
-    // バランス調整やメタの変化が早く反映されるよう短めにする。上位1000人どうしで約1万戦になる見込み。
-    static final Duration WINDOW = Duration.ofDays(7);
+    // バランス調整やメタの変化が早く反映されるよう短めにする。上位1000人どうしで約5万戦になる。
+    public static final Duration WINDOW = Duration.ofDays(7);
 
     private final TopBattleStore store;
     private final Clock clock;
     private final int players;
     private volatile Snapshot snapshot = new Snapshot(List.of());
     private volatile boolean published;
+    private volatile Instant updatedAt;
 
     private record Snapshot(List<TopBattle> battles, CardMatchups matchups, ElixirLeak leak) {
 
@@ -64,6 +67,7 @@ public class TopBattleService {
         } catch (IOException e) {
             log.warn("could not read the top battles (will be collected again): {}", e.toString());
         }
+        updatedAt = clock.instant();
     }
 
     /** 集めた対戦を足し、1週間より前の対戦を集計から外す。 */
@@ -84,6 +88,27 @@ public class TopBattleService {
             // 画面には新しい集計が出ているので、保存の失敗は次回の再起動まで影響しない。
             log.warn("could not save the top battles: {}", e.toString());
         }
+        updatedAt = clock.instant();
+    }
+
+    /** 直近1週間の対戦。次に集め終わるまで、同じリストを返す。 */
+    public List<TopBattle> battles() {
+        return snapshot.battles();
+    }
+
+    /** その日(UTC)の対戦。1週間より前の日も、残してあるファイルから読む。 */
+    public List<TopBattle> battlesOn(LocalDate day) {
+        try {
+            return store.readDay(day);
+        } catch (IOException e) {
+            log.warn("could not read the top battles of {}: {}", day, e.toString());
+            return List.of();
+        }
+    }
+
+    /** 対戦を最後に足した(起動してからまだ集めていなければ、読み込んだ)時刻。ファイルに書き終わってから進める。 */
+    public Instant updatedAt() {
+        return updatedAt;
     }
 
     /**

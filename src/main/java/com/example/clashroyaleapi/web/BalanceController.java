@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * バランス調整の一覧と、調整ごとの画面。内容は公式のリリースノートを写したもので、対象カードの使用率の推移を添える。
+ * バランス調整の一覧と、調整ごとの画面。内容は公式のリリースノートを写したもので、対象カードの使用率の推移と勝率の前後を添える。
  * 調整ごとの画面は、「クラロワ バランス調整 10月」のような日付つきの検索の入口にする(タイトル・説明文をその調整のものにできる)。
  */
 @Controller
@@ -76,7 +76,8 @@ public class BalanceController {
     private List<BalanceUpdateView> views(List<BalanceUpdate> updates, Locale locale) {
         Map<String, CardsResponse.Card> cardsByName = cardService.cardsByName();
         return updates.stream()
-                .map(update -> viewMapper.toBalanceUpdate(update, balanceService.usage(update), cardsByName, locale))
+                .map(update -> viewMapper.toBalanceUpdate(update, balanceService.usage(update),
+                        balanceService.winRates(update), cardsByName, locale))
                 .toList();
     }
 }

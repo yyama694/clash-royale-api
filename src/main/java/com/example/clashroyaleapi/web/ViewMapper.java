@@ -11,6 +11,7 @@ import com.example.clashroyaleapi.client.dto.PlayerResponse;
 import com.example.clashroyaleapi.domain.BalanceSnapshot;
 import com.example.clashroyaleapi.domain.BalanceUpdate;
 import com.example.clashroyaleapi.domain.BalanceUsage;
+import com.example.clashroyaleapi.domain.BalanceWinRates;
 import com.example.clashroyaleapi.domain.BattleExclusion;
 import com.example.clashroyaleapi.domain.BattleResult;
 import com.example.clashroyaleapi.domain.CardAbility;
@@ -239,16 +240,17 @@ public class ViewMapper {
     /**
      * バランス調整1回分。カードの名前・画像はカード一覧から引き、一覧に無いカード(名前の変わったカードなど)は英語名のまま出す。
      *
-     * @param usage 対象カードの使用率の推移
+     * @param usage    対象カードの使用率の推移
+     * @param winRates 対象カードの勝率の前後
      */
-    public BalanceUpdateView toBalanceUpdate(BalanceUpdate update, BalanceUsage usage,
+    public BalanceUpdateView toBalanceUpdate(BalanceUpdate update, BalanceUsage usage, BalanceWinRates winRates,
             Map<String, CardsResponse.Card> cardsByName, Locale locale) {
         boolean tentative = update.tentative();
         Map<BalanceUpdate.Kind, List<BalanceUpdateView.CardChangeView>> byKind = new LinkedHashMap<>();
         for (BalanceUpdate.CardChanges changes : update.byCard()) {
             byKind.computeIfAbsent(changes.kind(), kind -> new ArrayList<>())
-                    .add(toCardChange(changes, usage.of(changes.card(), changes.form()), tentative, cardsByName,
-                            locale));
+                    .add(toCardChange(changes, usage.of(changes.card(), changes.form()), winRates, tentative,
+                            cardsByName, locale));
         }
         List<BalanceUpdateView.KindGroup> groups = byKind.entrySet().stream()
                 .map(entry -> new BalanceUpdateView.KindGroup(entry.getKey().code(),
@@ -278,12 +280,13 @@ public class ViewMapper {
                 usage.latest() == null ? null : usage.latest().sampleSize(),
                 points.stream().anyMatch(point -> point.kind() == BalanceUsage.PointKind.DAYS_AFTER),
                 points.stream().anyMatch(point -> point.kind() == BalanceUsage.PointKind.BEFORE_NEXT),
-                update.changes().stream().anyMatch(change -> change.form() != CardForm.NORMAL));
+                update.changes().stream().anyMatch(change -> change.form() != CardForm.NORMAL),
+                !winRates.isEmpty());
     }
 
     private BalanceUpdateView.CardChangeView toCardChange(BalanceUpdate.CardChanges changes,
-            BalanceUsage.Series series, boolean tentative, Map<String, CardsResponse.Card> cardsByName,
-            Locale locale) {
+            BalanceUsage.Series series, BalanceWinRates winRates, boolean tentative,
+            Map<String, CardsResponse.Card> cardsByName, Locale locale) {
         CardsResponse.Card card = cardsByName.get(changes.card());
         CardsResponse.Card.IconUrls icons = card == null ? null : card.iconUrls();
         String iconUrl = icons == null ? null
@@ -293,7 +296,17 @@ public class ViewMapper {
                 labels.cardName(changes.card(), locale), iconUrl, formLabel(changes.form(), locale),
                 changes.kind().code(), labels.message("balance.kind." + changes.kind().code(), locale),
                 changes.changes().stream().map(change -> balanceLine(change, locale)).toList(),
-                tentative ? currentUsage(series, locale) : balanceUsage(series, locale));
+                tentative ? currentUsage(series, locale) : balanceUsage(series, locale),
+                card == null ? null : winRates.of(card.id()).map(change -> balanceWinRate(change, locale)).orElse(null));
+    }
+
+    /** 「世界トップ層での勝率: 調整前7日間 47.4% → 調整後7日間 50.3%(+2.9ポイント)」。はっきりしない差は「差は誤差の範囲」。 */
+    private String balanceWinRate(BalanceWinRates.Change change, Locale locale) {
+        return labels.message("balance.winRate.series", locale,
+                change.before().days(), oneDecimal(change.before().percent()),
+                change.after().days(), oneDecimal(change.after().percent()),
+                change.clear() ? labels.message("balance.winRate.delta", locale, change.delta())
+                        : labels.message("balance.winRate.unclear", locale));
     }
 
     /** 暫定版の「世界トップ層の今の使用率: 38.9%」。集計が無ければ null。 */
@@ -817,15 +830,15 @@ public class ViewMapper {
     }
 
     /**
-     * 区切りは表示する(四捨五入した)勝率で決める。49.6%のデッキが「50%」と出ているのに区切りの下に来ないように。
-     * decks は勝率の高い順なので、表示する勝率も下がっていく。
+     * 区切りは表示する(四捨五入した)勝率の目安で決める。49.6%のデッキが「50%」と出ているのに区切りの下に来ないように。
+     * decks は目安の高い順なので、表示する値も下がっていく。
      */
     public List<WinRateDeckView> toWinRateDecks(List<DeckWinRates.DeckRecord> decks,
             Map<Integer, CardsResponse.Card> cardsById, Locale locale) {
         List<WinRateDeckView> views = new ArrayList<>();
         boolean dividerShown = false;
         for (DeckWinRates.DeckRecord deck : decks) {
-            boolean firstBelowHalf = !dividerShown && deck.winRatePercent() < 50;
+            boolean firstBelowHalf = !dividerShown && deck.estimatedWinRatePercent() < 50;
             dividerShown |= firstBelowHalf;
             views.add(toWinRateDeck(deck, cardsById, firstBelowHalf, locale));
         }
@@ -843,9 +856,11 @@ public class ViewMapper {
                 : List.of(toCardView(deck.towerTroopId(), cardsById.get(deck.towerTroopId()), 0, CardForm.NORMAL,
                         true, locale));
         DeckMetaView meta = deckMeta(deck.cardIds(), deck.towerTroopId(), cardsById, null);
-        return new WinRateDeckView(deck.winRatePercent(), deck.battles(), deck.wins(), deck.players(),
-                deck.top().rank(), deck.top().name(), Tags.toPathSegment(deck.top().tag()), cards, supportCards, meta,
-                firstBelowHalf);
+        DeckWinRates.TopPlayer top = deck.top();
+        return new WinRateDeckView(deck.estimatedWinRatePercent(), deck.battles(), deck.wins(), deck.players(),
+                top == null ? null : new WinRateDeckView.TopPlayerView(top.rank(), top.name(),
+                        Tags.toPathSegment(top.tag())),
+                cards, supportCards, meta, firstBelowHalf);
     }
 
     private List<CardView> sampledCards(TopDecks.SampledDeck deck, Map<Integer, CardsResponse.Card> cardsById,

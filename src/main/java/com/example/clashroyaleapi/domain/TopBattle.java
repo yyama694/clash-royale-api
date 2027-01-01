@@ -14,12 +14,20 @@ import java.util.Optional;
  */
 public record TopBattle(Instant time, Side first, Side second) {
 
+    /**
+     * @param elixirLeaked 消費漏れ({@link ElixirLeak})
+     * @param forms        cardIds と同じ順の、その対戦で使った形。2027-01-01までに集めた対戦には無いので空になる
+     * @param towerTroopId タワーユニット。2027-01-01までに集めた対戦と、タワーユニットを返さない対戦では null
+     */
+    public record Side(String tag, List<Integer> cardIds, int crowns, double elixirLeaked, List<CardForm> forms,
+                       Integer towerTroopId) {
 
-    /** elixirLeaked は消費漏れ({@link ElixirLeak})。 */
-    public record Side(String tag, List<Integer> cardIds, int crowns, double elixirLeaked) {
+        public Side(String tag, List<Integer> cardIds, int crowns, double elixirLeaked) {
+            this(tag, cardIds, crowns, elixirLeaked, List.of(), null);
+        }
 
         public boolean contains(int cardId) {
-            return cardIds.contains(cardId);
+            return cardIds.contains(cardId) || Integer.valueOf(cardId).equals(towerTroopId);
         }
     }
 
@@ -45,7 +53,10 @@ public record TopBattle(Instant time, Side first, Side second) {
         }
         return Optional.of(new Side(participant.tag(),
                 participant.cards().stream().map(BattleLogEntry.Card::id).toList(),
-                participant.crowns(), participant.elixirLeaked()));
+                participant.crowns(), participant.elixirLeaked(),
+                participant.cards().stream().map(card -> CardForm.ofBattle(card.evolutionLevel())).toList(),
+                participant.supportCards() == null || participant.supportCards().isEmpty()
+                        ? null : participant.supportCards().get(0).id()));
     }
 
     static TopBattle ordered(Instant time, Side a, Side b) {

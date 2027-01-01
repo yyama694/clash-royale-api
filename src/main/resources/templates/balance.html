@@ -50,6 +50,9 @@
             <th:block th:if="${u.showFormNotice()}">
                 <p th:replace="~{fragments/layout :: notice(#{balance.usage.formNotice})}"></p>
             </th:block>
+            <th:block th:if="${u.showWinRateNotice()}">
+                <p th:replace="~{fragments/layout :: notice(#{balance.winRate.notice})}"></p>
+            </th:block>
         </section>
     </main>
     <footer th:replace="~{fragments/layout :: footer}"></footer>

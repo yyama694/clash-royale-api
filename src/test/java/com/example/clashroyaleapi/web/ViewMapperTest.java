@@ -8,6 +8,8 @@ import com.example.clashroyaleapi.client.dto.PlayerRankingResponse;
 import com.example.clashroyaleapi.client.dto.PlayerResponse;
 import com.example.clashroyaleapi.config.IcuMessageSource;
 import com.example.clashroyaleapi.domain.BalanceUpdate;
+import com.example.clashroyaleapi.domain.BalanceUsage;
+import com.example.clashroyaleapi.domain.BalanceWinRates;
 import com.example.clashroyaleapi.domain.BattleResult;
 import com.example.clashroyaleapi.domain.CardAbility;
 import com.example.clashroyaleapi.domain.CardCollection;
@@ -32,6 +34,7 @@ import com.example.clashroyaleapi.domain.RankingMovements;
 import com.example.clashroyaleapi.domain.RankingSnapshot;
 import com.example.clashroyaleapi.domain.SeasonRankLog;
 import com.example.clashroyaleapi.domain.SimilarDecks;
+import com.example.clashroyaleapi.domain.TopBattle;
 import com.example.clashroyaleapi.domain.TopDecks;
 import com.example.clashroyaleapi.domain.TrophyChange;
 import com.example.clashroyaleapi.domain.TrophyHistogram;
@@ -44,6 +47,7 @@ import com.example.clashroyaleapi.service.RankingHistoryService;
 import com.example.clashroyaleapi.store.ClasspathFiles;
 import com.example.clashroyaleapi.web.view.PlayerCountView;
 import com.example.clashroyaleapi.web.view.RankedStandingView;
+import com.example.clashroyaleapi.web.view.BalanceUpdateView;
 import com.example.clashroyaleapi.web.view.BattleDetailView;
 import com.example.clashroyaleapi.web.view.CardCatalogGroupView;
 import com.example.clashroyaleapi.web.view.CardCatalogItemView;
@@ -91,6 +95,7 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -1193,14 +1198,66 @@ class ViewMapperTest {
     }
 
     @Test
-    void 勝率のデッキは表示する勝率が50パーセント未満の最初の1件の前にだけ区切りを出す() {
-        List<DeckWinRates.DeckRecord> decks = List.of(winRateDeck(60, 100), winRateDeck(199, 400),
-                winRateDeck(49, 100), winRateDeck(40, 100));
+    void 勝率のデッキは表示する勝率の目安が50パーセント未満の最初の1件の前にだけ区切りを出す() {
+        DeckWinRates.TopPlayer top = new DeckWinRates.TopPlayer("#ABC", "Miku", 1);
+        List<DeckWinRates.DeckRecord> decks = List.of(winRateDeck(60, 100, top), winRateDeck(199, 400, top),
+                winRateDeck(190, 400, top), winRateDeck(40, 100, null));
 
         List<WinRateDeckView> views = viewMapper.toWinRateDecks(decks, Map.of(), Locale.JAPANESE);
 
-        assertEquals(List.of(60, 50, 49, 40), views.stream().map(WinRateDeckView::winRatePercent).toList());
+        // 100勝100敗を足した率。2件目は49.8%だが、画面には50%と出る。
+        assertEquals(List.of(53, 50, 48, 47), views.stream().map(WinRateDeckView::winRatePercent).toList());
         assertEquals(List.of(false, false, true, false), views.stream().map(WinRateDeckView::firstBelowHalf).toList());
+        assertEquals(new WinRateDeckView.TopPlayerView(1, "Miku", "ABC"), views.getFirst().top());
+        assertNull(views.getLast().top());
+    }
+
+    /** カードを片方だけが、1人1戦ずつ使った100戦。 */
+    private static List<TopBattle> battlesWith(int cardId, int wins) {
+        return IntStream.range(0, 100)
+                .mapToObj(i -> new TopBattle(Instant.parse("2026-12-08T00:00:00Z"),
+                        new TopBattle.Side("#P" + i, List.of(cardId), i < wins ? 1 : 0, 2.0),
+                        new TopBattle.Side("#X", List.of(9), i < wins ? 0 : 1, 2.0)))
+                .toList();
+    }
+
+    @Test
+    void バランス調整のカードの勝率は_はっきりした差だけポイントで出し_対戦が足りなければ出さない() {
+        BalanceUpdate update = BalanceUpdate.parse(List.of("update\t2026-12-08\thttps://example.com",
+                "change\tKnight\tnormal\tbuff\tdamage\t1\t2\t3",
+                "change\tArchers\tnormal\tbuff\tdamage\t1\t2\t3",
+                "change\tGiant\tnormal\tbuff\tdamage\t1\t2\t3")).getFirst();
+        Map<String, CardsResponse.Card> cards = Map.of(
+                "Knight", new CardsResponse.Card(1, "Knight", 14, null, 3, "common", null),
+                "Archers", new CardsResponse.Card(2, "Archers", 14, null, 3, "common", null),
+                "Giant", new CardsResponse.Card(3, "Giant", 14, null, 5, "rare", null));
+        BalanceWinRates.Periods periods = BalanceWinRates.Periods.of(update.date(), null, null);
+        BalanceWinRates.Tally tally = new BalanceWinRates.Tally(Map.of(1, periods, 2, periods, 3, periods));
+        LocalDate before = update.date().minusDays(1);
+        LocalDate after = update.date().plusDays(3);
+        tally.add(before, battlesWith(1, 40));
+        tally.add(before, battlesWith(2, 50));
+        tally.add(after, battlesWith(1, 61));
+        tally.add(after, battlesWith(2, 53));
+        ViewMapper mapper = new ViewMapper(new LabelResolver(IcuMessageSource.forBasename("messages")),
+                mock(CountryNames.class), mock(TimeFormatter.class), mock(CardImageService.class));
+
+        BalanceUpdateView ja = mapper.toBalanceUpdate(update, BalanceUsage.current(update, null), tally.result(), cards,
+                Locale.JAPANESE);
+
+        List<BalanceUpdateView.CardChangeView> changes = ja.groups().getFirst().cards();
+        assertEquals("世界トップ層での勝率: 調整前7日間 40.0% → 調整後3日間 61.0%(+21.0ポイント)", changes.get(0).winRate());
+        assertEquals("世界トップ層での勝率: 調整前7日間 50.0% → 調整後3日間 53.0%(差は誤差の範囲)", changes.get(1).winRate());
+        assertNull(changes.get(2).winRate());
+        assertTrue(ja.showWinRateNotice());
+
+        BalanceUpdateView de = mapper.toBalanceUpdate(update, BalanceUsage.current(update, null), tally.result(), cards,
+                Locale.GERMAN);
+        assertEquals("Siegquote bei den Topspielern: 40,0 % in den 7 Tagen davor → 61,0 % in den 3 Tagen danach"
+                + " (+21,0 Punkte)", de.groups().getFirst().cards().getFirst().winRate());
+
+        assertFalse(mapper.toBalanceUpdate(update, BalanceUsage.current(update, null), BalanceWinRates.NONE, cards,
+                Locale.JAPANESE).showWinRateNotice());
     }
 
     @Test
@@ -1382,9 +1439,8 @@ class ViewMapperTest {
         assertNull(mapper.toCardStats(stats("Knight", knight), "Knight", Locale.JAPANESE).towerReductionNotice());
     }
 
-    private static DeckWinRates.DeckRecord winRateDeck(int wins, int battles) {
-        return new DeckWinRates.DeckRecord(List.of(26000000), List.of(), null,
-                new DeckWinRates.TopPlayer("#ABC", "Miku", 1), battles, wins, 10, 10);
+    private static DeckWinRates.DeckRecord winRateDeck(int wins, int battles, DeckWinRates.TopPlayer top) {
+        return new DeckWinRates.DeckRecord(List.of(26000000), List.of(), null, top, battles, wins, 10, 10);
     }
 
     @Test

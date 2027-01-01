@@ -224,7 +224,7 @@ public class SitemapController {
                   8 cards to show only decks with all of them, e.g. /decks?card=26000021&card=28000014): {base}/decks
                 - Popular decks (decks with exactly the same 8 cards used by two or more of the global top players,
                   most-used first; filterable by card like the page above): {base}/decks/popular
-                - Deck win rates (win rates in this season's Rank Battles between the global top
+                - Deck win rates (estimated from the last 7 days of Rank Battles between the global top
                   players, counted from both sides of each battle; only decks with enough battles and players,
                   updated daily): {base}/decks/win-rates
                 - Pro players and content creators (their current decks and Rank Battle world rank, for players
@@ -244,7 +244,8 @@ public class SitemapController {
                 - Card list: {base}/cards
                 - Card usage rankings (share of the global top players using each card, updated daily): {base}/cards?sort=usage
                 - Balance changes (official buffs and nerfs, with each card's usage among the global top players
-                  before the change, 1, 3 and 7 days after, and now; with a page for each change): {base}/balance
+                  before the change, 1, 3 and 7 days after, and now, and its win rate in the 7 days before and
+                  after; with a page for each change): {base}/balance
                 - Daily card quiz (10, 20 or 30 questions that change every day at 00:00 UTC: guess a card's elixir
                   cost, order four cards by hitpoints, pick the cards one spell can take out, guess the elixir cost
                   of hero and champion abilities, and guess how many hits one card needs to take out another;

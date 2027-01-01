@@ -5,11 +5,14 @@ import com.example.clashroyaleapi.client.dto.BattleLogEntry;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TopBattleTest {
@@ -44,6 +47,24 @@ class TopBattleTest {
         assertEquals("#A", fromA.first().tag());
         assertEquals("#A", fromA.winner().orElseThrow().tag());
         assertEquals(6.0, fromA.loser().orElseThrow().elixirLeaked());
+    }
+
+    @Test
+    void その対戦で使った形とタワーユニットも残す() {
+        List<BattleLogEntry.Card> cards = new ArrayList<>(deck(0, 8));
+        cards.set(0, cards.get(0).withEvolutionLevel(1));
+        cards.set(1, cards.get(1).withEvolutionLevel(2));
+        BattleLogEntry.Participant withTower = new BattleLogEntry.Participant("#A", "name", 1, cards,
+                deck(159000004, 1), null, 2.5);
+
+        TopBattle battle = TopBattle.of(battle("pathOfLegend", withTower, participant("#B", 0, deck(100, 8), 6.0)))
+                .orElseThrow();
+
+        assertEquals(List.of(CardForm.EVOLUTION, CardForm.HERO, CardForm.NORMAL), battle.first().forms().subList(0, 3));
+        assertEquals(159000004, battle.first().towerTroopId());
+        assertTrue(battle.first().contains(159000004));
+        assertNull(battle.second().towerTroopId());
+        assertFalse(battle.second().contains(159000004));
     }
 
     @Test

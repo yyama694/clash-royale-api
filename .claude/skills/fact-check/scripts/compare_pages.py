@@ -248,7 +248,7 @@ def popular_deck_pages(path):
             best = re.search(r"Highest-ranked: #([\d,]+)</span>\s*<a href=\"/player/([0-9A-Z]+)", b)
             found.append((text(re.search(r'<div class="top-deck-head">(.*?)</div>', b, re.S).group(1)),
                           frozenset(int(x) for x in re.findall(r'href="/card/(\d+)"', grid)),
-                          int(best.group(1).replace(",", "")), best.group(2)))
+                          best and int(best.group(1).replace(",", "")), best and best.group(2)))
         if f"page={page + 1}" not in s:
             return found
         page += 1
@@ -272,20 +272,20 @@ def popular_decks(decks):
 
 
 def win_rate_decks(decks):
-    """デッキの勝率画面(1.178)の中で確かめられること: 50戦以上・10人以上、勝率=勝ち/戦数(四捨五入)、
-    勝率の高い順(同じなら戦数の多い順)、最上位の人の順位がデッキ画面と同じ。1人の対戦が3割以下かと、
-    数えた対戦の数は画面に出ないので、VMの card-usage/deck-win-rates.tsv で確かめる(SKILL.md)。"""
+    """デッキの勝率画面の中で確かめられること: 50戦以上・10人以上、勝率の目安=(勝ち+100)/(戦数+200)(四捨五入)、
+    目安の高い順(同じなら戦数の多い順)、最上位の人の順位がデッキ画面と同じ。戦数・勝ち・人数は compare_files.py で数え直す。"""
     ranks = {d["tag"]: d["rank"] for d in decks}
     found = []
     for head, cards, rank, tag in popular_deck_pages("/decks/win-rates"):
-        m = re.search(r"Win rate (\d+)%.*?([\d,]+) battles, ([\d,]+) wins.*?(\d+) players", head)
+        m = re.search(r"Estimated win rate (\d+)%.*?([\d,]+) battles, ([\d,]+) wins.*?(\d+) players", head)
         found.append((int(m.group(1)), int(m.group(2).replace(",", "")), int(m.group(3).replace(",", "")),
                       int(m.group(4)), rank, tag))
-    bad_rate = [f for f in found if f[0] != int(100 * f[2] / f[1] + 0.5)]
+    estimate = lambda f: (f[2] + 100) / (f[1] + 200)
+    bad_rate = [f for f in found if f[0] != int(100 * estimate(f) + 0.5)]
     small = [f for f in found if f[1] < 50 or f[3] < 10]
-    # 並びは四捨五入する前の勝率の順(画面の整数が同じでも、戦数の順とは限らない)
-    order = found == sorted(found, key=lambda f: (-f[2] / f[1], -f[1]))
-    wrong_rank = [(f[5], f[4], ranks.get(f[5])) for f in found if ranks.get(f[5]) != f[4]]
+    # 並びは四捨五入する前の目安の順(画面の整数が同じでも、戦数の順とは限らない)
+    order = found == sorted(found, key=lambda f: (-estimate(f), -f[1]))
+    wrong_rank = [(f[5], f[4], ranks.get(f[5])) for f in found if f[5] and ranks.get(f[5]) != f[4]]
     print(f"\n[デッキの勝率] {len(found)}件。勝率の計算違い {len(bad_rate)}件、50戦・10人に満たない {len(small)}件、"
           f"並び順 {'○' if order else '★違う'}、最上位の順位がデッキ画面と違う {len(wrong_rank)}件"
           + (f" 例 {wrong_rank[:3]}" if wrong_rank else ""))

@@ -51,11 +51,11 @@ python -X utf8 $S/compare_pages.py
 - `compare_pages.py`(数分): ランキング・最終順位・動き・デッキ・使用率・人気のデッキ・勝率・クラン。名前検索の候補は`name_search("Light")`などを個別に呼ぶ
   - クラン対戦の参加状況は、攻撃のある日(木〜月の19:00まで。日本時間)だけ数字を比べる
   - 世界順位のバッジは15分ごとの記録から出すので、今のランキングAPIとは数人ずれる。ずれたらVMの最新の記録(`ranking-history/global/<日付>/<時刻>.tsv`)と比べる
-- `compare_files.py`: VMのデッキ集計から、使用率の増減・勝率の条件・相性を数え直す。`<日付>/<時刻>`は、カード一覧画面の注記の日の`history/`の中を見る
+- `compare_files.py`: VMのデッキ集計から、使用率の増減・デッキの勝率・調整の前後の勝率・相性を数え直す。`<日付>/<時刻>`は、カード一覧画面の注記の日の`history/`の中を見る
 
   ```bash
   K="$HOME/.ssh/oci_clash_royale_api"; D=/var/lib/clash-royale-api/player-index/card-usage
-  for f in top-decks.tsv deck-win-rates.tsv; do ssh -i "$K" opc@161.33.136.175 "sudo cat $D/$f" > "$W/$f"; done
+  ssh -i "$K" opc@161.33.136.175 "sudo cat $D/top-decks.tsv" > "$W/top-decks.tsv"
   ssh -i "$K" opc@161.33.136.175 "sudo cat $D/history/<日付>/<時刻>.tsv" > "$W/week-ago.tsv"
   mkdir -p "$W/top-battles"; ssh -i "$K" opc@161.33.136.175 "cd $D/top-battles && sudo tar cf - *.tsv" | (cd "$W/top-battles" && tar xf -)
   python -X utf8 $S/compare_files.py "$W"
@@ -100,6 +100,7 @@ python -X utf8 $S/compare_pages.py
 | 「24時間」の列・動きの増減 | VMの記録・本人の対戦履歴の`trophyChange`の合計 | |
 | 人気のデッキ・使用率・一緒に使われるカード | デッキ画面の全ページから数え直す | 人気順位の分母は「使われていた〇枚中」 |
 | カードの相性(得意・苦手) | VMの`top-battles/` | **数字が合っていても、見出しと中身が逆だったことがある**(ユーザーの指摘) |
+| デッキの勝率・調整の前後の勝率 | VMの`top-battles/` | 数えた期間の始まりは画面に出ない(集計か再起動の7日前)。`compare_files.py`は「数えた対戦」の数から合わせる |
 | 調整の後の使用率 | VMの`top-decks.tsv`・`history/` | 調整前は`balance/usage-before.tsv`の記録のまま |
 | クランの参加条件・メンバー一覧 | クランAPI | 所在地はCLDRの短い表記(UK) |
 | クラン対戦成績・参加状況 | `riverracelog`・`currentriverrace` | `rank`はメダルの順。`createdDate`は終わった日 |

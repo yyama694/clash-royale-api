@@ -9,7 +9,8 @@ import urllib.parse
 import urllib.request
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
-SITE = "https://princess-tower.duckdns.org"
+# デプロイの前にローカルで動かした画面と照合するときは、FACT_CHECK_SITE にそのURLを入れる。
+SITE = os.environ.get("FACT_CHECK_SITE", "https://princess-tower.duckdns.org")
 # access-check のログ集計で見分けられるよう、サイトへのアクセスには専用のUser-Agentを付ける。
 USER_AGENT = "princess-tower-factcheck"
 # ゲーム内のカードレベルの上限(CardLevel.MAX_LEVEL と同じ)。

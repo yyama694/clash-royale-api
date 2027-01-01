@@ -1,5 +1,6 @@
 package com.example.clashroyaleapi.store;
 
+import com.example.clashroyaleapi.domain.CardForm;
 import com.example.clashroyaleapi.domain.TopBattle;
 
 import org.junit.jupiter.api.Test;
@@ -10,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -22,8 +24,9 @@ class TopBattleStoreTest {
 
     private static TopBattle battle(String time, String firstTag) {
         return new TopBattle(Instant.parse(time),
-                new TopBattle.Side(firstTag, List.of(26000000, 26000001), 1, 2.35),
-                new TopBattle.Side("#ZZZ", List.of(28000000), 0, 0.0));
+                new TopBattle.Side(firstTag, List.of(26000000, 26000001), 1, 2.35,
+                        List.of(CardForm.EVOLUTION, CardForm.HERO), 159000000),
+                new TopBattle.Side("#ZZZ", List.of(28000000), 0, 0.0, List.of(CardForm.NORMAL), null));
     }
 
     @Test
@@ -39,6 +42,32 @@ class TopBattleStoreTest {
         assertEquals(2, Files.readAllLines(dir.resolve("top-battles/2026-10-17.tsv")).size());
         assertEquals(List.of(first, second, battle("2026-10-17T05:00:00Z", "#B")),
                 store.readSince(Instant.parse("2026-10-16T00:00:00Z")));
+    }
+
+    @Test
+    void その日の対戦だけを読める() throws IOException {
+        TopBattleStore store = new TopBattleStore(dir);
+        TopBattle first = battle("2026-10-16T23:59:59Z", "#A");
+        store.add(List.of(first, battle("2026-10-17T00:00:00Z", "#A")));
+
+        assertEquals(List.of(first), store.readDay(LocalDate.of(2026, 10, 16)));
+        assertEquals(List.of(), store.readDay(LocalDate.of(2026, 10, 15)));
+    }
+
+    @Test
+    void 形とタワーユニットの無い前の形式の行も読め_集め直した対戦で置き換わる() throws IOException {
+        Files.writeString(dir.resolve("2026-10-17.tsv"),
+                "2026-10-17T05:00:00Z\t#A\t26000000,26000001\t1\t2.35\t#ZZZ\t28000000\t0\t0.0\n");
+        TopBattleStore store = new TopBattleStore(dir);
+
+        assertEquals(List.of(new TopBattle(Instant.parse("2026-10-17T05:00:00Z"),
+                        new TopBattle.Side("#A", List.of(26000000, 26000001), 1, 2.35),
+                        new TopBattle.Side("#ZZZ", List.of(28000000), 0, 0.0))),
+                store.readDay(LocalDate.of(2026, 10, 17)));
+
+        store.add(List.of(battle("2026-10-17T05:00:00Z", "#A")));
+
+        assertEquals(List.of(battle("2026-10-17T05:00:00Z", "#A")), store.readDay(LocalDate.of(2026, 10, 17)));
     }
 
     @Test

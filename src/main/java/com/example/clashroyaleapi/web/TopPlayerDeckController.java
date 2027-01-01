@@ -4,6 +4,7 @@ import com.example.clashroyaleapi.client.dto.CardsResponse;
 import com.example.clashroyaleapi.domain.DeckWinRates;
 import com.example.clashroyaleapi.service.CardService;
 import com.example.clashroyaleapi.service.DeckWinRateService;
+import com.example.clashroyaleapi.service.TopBattleService;
 import com.example.clashroyaleapi.service.TopPlayerDeckService;
 
 import org.springframework.stereotype.Controller;
@@ -89,7 +90,7 @@ public class TopPlayerDeckController {
         return "popular-decks";
     }
 
-    /** 上位どうしのランク戦で勝率の高いデッキ(2026-10-18に追加)。条件を満たすのは30種類ほどなので、ページ送りと絞り込みは付けない。 */
+    /** 上位どうしのランク戦で勝率の高いデッキ(2026-10-18に追加)。条件を満たすのは60種類ほどなので、ページ送りと絞り込みは付けない。 */
     @GetMapping("/decks/win-rates")
     public String winRateDecks(Model model, Locale locale) {
         Map<Integer, CardsResponse.Card> cardsById = cardService.allById();
@@ -99,6 +100,8 @@ public class TopPlayerDeckController {
         model.addAttribute("minBattles", DeckWinRates.MIN_BATTLES);
         model.addAttribute("minPlayers", DeckWinRates.MIN_PLAYERS);
         model.addAttribute("maxPlayerShare", DeckWinRates.MAX_PLAYER_SHARE_PERCENT);
+        model.addAttribute("days", TopBattleService.WINDOW.toDays());
+        model.addAttribute("addedWins", DeckWinRates.ADDED_WINS);
         found.ifPresent(result -> {
             model.addAttribute("winRateDecks", viewMapper.toWinRateDecks(result.decks(), cardsById, locale));
             model.addAttribute("battles", result.battles());
