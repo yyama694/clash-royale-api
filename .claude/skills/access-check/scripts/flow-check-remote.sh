@@ -156,11 +156,7 @@ function closeSession(   i, seg, nxt, k, dp, np, hs, ds) {
     ex[SC[n]]++;
     delete seenp; dp = 0; np = 0; hs = 0;
     for (i = 1; i <= n; i++) {
-        if (SC[i] == "プレイヤー") {
-            np++; if (!(P[i] in seenp)) { seenp[P[i]]; dp++ }
-            # 検索欄・「クランの仲間」・「最近見たもの」から移った分(navの付いた表示)と、前に開いた人へ戻った分は、進んだと数えない。
-            if (RV[i]) { RP++; if (i < n && (SC[i + 1] == "対戦詳細" || (SC[i + 1] == "プレイヤー" && !(P[i + 1] in seenp) && NV[i + 1] == "-"))) RPN++ }
-        }
+        if (SC[i] == "プレイヤー") { np++; if (!(P[i] in seenp)) { seenp[P[i]]; dp++ } }
         if (SC[i] == "名前検索結果") hs = 1;
     }
     if (np > 0) {
@@ -173,7 +169,7 @@ function closeSession(   i, seg, nxt, k, dp, np, hs, ds) {
     if (ip != pip || ep - pep > 1800) {
         closeSession(); n = 0; ls = screen(p); fr1 = $4; rv1 = $5; d1 = $6; lang1 = $7;
     }
-    n++; P[n] = p; SC[n] = screen(p); T[n] = ep; RV[n] = $5; NV[n] = $8;
+    n++; P[n] = p; SC[n] = screen(p); T[n] = ep;
     if (SC[n] == "見比べる" && !(ip in cmp)) { cmp[ip]; CI++ }
     ippv[ip]++; day = strftime("%Y-%m-%d", ep + 9 * 3600); if (!((ip, day) in ipd)) { ipd[ip, day]; ipdays[ip]++ }
     dayip[day, ip]; daypv[day]++;
@@ -214,7 +210,6 @@ END {
     printf "  プレイヤー情報画面の表示 %d のうち、次に別のプレイヤーを開いた %d(%.1f%%。PV向上74)\n", vw["プレイヤー"], tr["プレイヤー → プレイヤー"], vw["プレイヤー"] ? tr["プレイヤー → プレイヤー"] * 100 / vw["プレイヤー"] : 0;
     printf "  訪問 %d のうち、再訪の印のある訪問 %d(%.1f%%。PV向上75)\n", S, sg["再訪の印あり"], sg["再訪の印あり"] * 100 / S;
     printf "  2人を見比べる画面の表示 %d / %d IP(PV向上91)\n", vw["見比べる"], CI;
-    printf "  また来た人のプレイヤー情報画面の表示 %d のうち、次に対戦詳細か、対戦相手などの新しいプレイヤーを開いた %d(%.1f%%。PV向上92)\n", RP, RPN, RP ? RPN * 100 / RP : 0;
     printf "\n-- プレイヤー情報画面を含む訪問: %d (うち名前検索を使った %d) / プレイヤー情報の表示 %d / 訪問ごとの別のプレイヤーの数の合計 %d --\n", PS, PSs, PSv, PSd;
     for (k in pdist) printf "  %-8s %5d訪問\n", k, pdist[k];
     print "\n-- 着地のURLのlang --";
@@ -226,6 +221,41 @@ END {
     for (k in daypv) { cnt = 0; for (x in dayip) { split(x, xx, SUBSEP); if (xx[1] == k) cnt++ } printf "%s\t%d\t%d\n", k, cnt, daypv[k] | "sort" }
     close("sort");
 }' "$W/ev.tsv"
+
+echo
+echo "== また来た人が、プレイヤー情報画面の中のリンクで次へ進んだ回数(PV向上92) =="
+# 表示の順ではなく、リンク元(Referer)で数える。常連は、いつも見る人をタブやブックマークで次々に開くため。
+# 検索欄・「クランの仲間」・「最近見たもの」で移った分(navの付いた表示と、タグ検索からの転送)は除く。
+awk -F'"' '
+BEGIN { split("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", m, " "); for (i = 1; i <= 12; i++) mon[m[i]] = i }
+function day(t) { return strftime("%Y-%m-%d", t + 9 * 3600) }
+FILENAME == ARGV[1] {
+    split($0, e, "\t");
+    if (e[5] == 1) { back[e[1], day(e[2])]; if (e[3] ~ /^\/player\/[^\/]+$/ && e[3] != "/player/search") views++ }
+    if (e[8] != "-") for (i = -1; i <= 1; i++) labeled[e[1], e[3], int(e[2] / 60) + i];
+    next
+}
+{
+    split($1, a, " "); split($2, r, " "); split($3, st, " ");
+    if (r[1] != "GET") next;
+    split(substr(a[4], 2), d, /[\/:]/); t = mktime(d[3] " " mon[d[2]] " " d[1] " " d[4] " " d[5] " " d[6]);
+    to = r[2]; sub(/\?.*/, "", to);
+    if (to == "/player/search" && st[1] == 302) tagSearch[a[1]] = t;
+    if (st[1] != 200 || $4 !~ /^https?:\/\/[^\/]+\/player\/[^\/]+$/) next;
+    from = $4; sub(/^https?:\/\/[^\/]+/, "", from); sub(/\?.*/, "", from);
+    if (from == "/player/search") next;
+    if (index(to, from "/battles/") == 1) kind = "battle";
+    else if (to ~ /^\/player\/[^\/]+$/ && to != from && to != "/player/search") kind = "player";
+    else next;
+    if (!((a[1], day(t)) in back) || (a[1], to, int(t / 60)) in labeled) next;
+    if (a[1] in tagSearch && t >= tagSearch[a[1]] && t - tagSearch[a[1]] <= 3) next;
+    if ((a[1], to) in last && t - last[a[1], to] <= 60) next;
+    last[a[1], to] = t; n[kind]++;
+}
+END {
+    tot = n["battle"] + n["player"];
+    printf "  表示 %d のうち %d(%.1f%%)。対戦詳細へ %d・対戦相手などのプレイヤーへ %d\n", views, tot, views ? tot * 100 / views : 0, n["battle"], n["player"];
+}' "$W/ev.tsv" "$W/acc.log"
 
 echo
 echo "== AIの回答のリンクから来たページ($FROM 〜 $TO のアクセスログ。GETの画面だけ) =="
