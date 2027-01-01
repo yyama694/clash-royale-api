@@ -288,7 +288,7 @@ BEGIN { split("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", m, " "); for (i
 FILENAME == ARGV[1] { host[$1]; next }
 FILENAME == ARGV[2] { asn[$1] = $2; next }
 {
-    split($1, tt, /[\/:]/); d = strftime("%m/%d", mktime(tt[3] " " mon[tt[2]] " " tt[1] " " tt[4] " " tt[5] " 0", 1) + 9 * 3600, 1);
+    split($1, tt, /[\/:]/); d = strftime("%Y-%m-%d", mktime(tt[3] " " mon[tt[2]] " " tt[1] " " tt[4] " " tt[5] " 0", 1) + 9 * 3600, 1);
     if ($2 in host) { hd[d, $2]; next }
     if (!((d, $2) in v)) { v[d, $2]; days[d]++; tot++; kind[$4]++; dev[$5]++ }
     lp = $3; sub(/\?.*/, "", lp); gsub(/^\/player\/[^\/]+\/battles\/.*/, "/player/{tag}/battles/…", lp); sub(/^\/player\/[^\/]+$/, "/player/{tag}", lp);

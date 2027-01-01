@@ -744,13 +744,13 @@ if [ -s /tmp/access-check-beacon.log ]; then
             key = sprintf("%04d%02d%02d%02d%02d%02d", m[3], monnum[m[2]], m[1], m[4], m[5], m[6]);
             if (key >= start) next;
             utc = mktime(sprintf("%d %d %d %d %d %d", m[3], monnum[m[2]], m[1], m[4], m[5], m[6]), 1);
-            print $1, strftime("%m/%d", utc + 9 * 3600, 1);
+            print $1, strftime("%Y/%m/%d", utc + 9 * 3600, 1);
         }' | sort -u > /tmp/access-check-beacon-past.txt
     echo "(目印=その日のビーコンのうち r=1 が付いた件数。前の来訪=同じIPから前日以前にビーコンがあった日(日本時間)。* はデータセンター・スキャナー由来、? は人でない疑い)"
     : > /tmp/access-check-revisit-ips.txt
     while IFS=$'\t' read -r mark cnt ip name; do
         flagged=$(awk -v ip="$ip" '$1 == ip && $7 ~ /[?&]r=1(&|$)/' /tmp/access-check-beacon.log | wc -l)
-        past=$(awk -v ip="$ip" '$1 == ip {print $2}' /tmp/access-check-beacon-past.txt | sort | tail -5 | paste -sd ',' -)
+        past=$(awk -v ip="$ip" '$1 == ip {print $2}' /tmp/access-check-beacon-past.txt | sort | tail -5 | cut -d/ -f2- | paste -sd ',' -)
         printf '%s %-16s 目印 %s/%s件  前の来訪: %s  (%s)\n' "$mark" "$ip" "$flagged" "$cnt" "${past:-なし}" "$name"
         if [ "$mark" = ' ' ] && { [ "$flagged" -gt 0 ] || [ -n "$past" ]; }; then echo "$ip" >> /tmp/access-check-revisit-ips.txt; fi
     done < /tmp/access-check-beacon-senders.txt

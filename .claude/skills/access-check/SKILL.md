@@ -16,7 +16,7 @@ bash .claude/skills/access-check/scripts/check-access.sh [YYYY-MM-DD]
 ```
 
 - 引数は日本時間の日付(省略時は今日)。1日分で5分ほど
-- **1本ずつ順番に走らせる**(VMの`/tmp/access-check-*`を上書きし合う)。送信元の一覧の`{ }`が全員空なら、別のセッションと重なった兆し。VMで`pgrep -af "bash -s -- 20[2]6-"`を見て、終わってから取り直す
+- **1本ずつ順番に走らせる**(VMの`/tmp/access-check-*`を上書きし合う)。送信元の一覧の`{ }`が全員空なら、別のセッションと重なった兆し。VMで`pgrep -af "bash -s -- 20[2-9][0-9]-"`を見て、終わってから取り直す
 - `config/own-ips.txt`(本人の回線。git管理外)が無いとエラーで止まる。作り方は`references/known_noise.md`の「ユーザー本人の開発用IP」
 
 ### 2. 出力を読む
