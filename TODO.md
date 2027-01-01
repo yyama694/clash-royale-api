@@ -18,7 +18,7 @@
 **ほか**
 
 - [ ] X: 12/29の案B(リトルプリンスの使用率が約4倍)が出ていたら、固定ポストに差し替える
-- [ ] note: 前から持っているアカウント(記事なし・本名なし)をそのまま使う。表示名を`Princess Tower`にし、自己紹介とアイコンを入れる。1/4〜1/5に、シーズン終了のデータを日本語で出す(記事の文と画像はClaudeが用意し、投稿はユーザー)
+- [ ] note: 1/4〜1/5に出すシーズン終了の記事(日本語)の文と画像を確認する(Claudeが用意して全文を見せる。公開は、了承をもらってから)
 - [ ] [Naver Search Advisor](https://searchadvisor.naver.com/)と[Yandex Webmaster](https://webmaster.yandex.com/)に登録し、`https://princess-tower.duckdns.org/sitemap.xml`を送る(各数分。Naverが先)
 - [ ] YouTubeのチャンネルを作る(ショートの1本目を1/4ごろに)
 
