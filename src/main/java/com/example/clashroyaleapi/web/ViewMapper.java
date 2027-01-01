@@ -38,12 +38,14 @@ import com.example.clashroyaleapi.domain.LastWarParticipation;
 import com.example.clashroyaleapi.domain.MemberActivity;
 import com.example.clashroyaleapi.domain.PlayerBattleStats;
 import com.example.clashroyaleapi.domain.PlayerCensus;
+import com.example.clashroyaleapi.domain.PlayerComparison;
 import com.example.clashroyaleapi.domain.PlayerNameMatch;
 import com.example.clashroyaleapi.domain.PopularDeck;
 import com.example.clashroyaleapi.domain.ProPlayer;
 import com.example.clashroyaleapi.domain.QuizQuestion;
 import com.example.clashroyaleapi.domain.RankChange;
 import com.example.clashroyaleapi.domain.RankedLeague;
+import com.example.clashroyaleapi.domain.RankedStanding;
 import com.example.clashroyaleapi.domain.RankingMovements;
 import com.example.clashroyaleapi.domain.RankingSnapshot;
 import com.example.clashroyaleapi.domain.SeasonCalendar;
@@ -96,6 +98,7 @@ import com.example.clashroyaleapi.web.view.FavoriteRowStatus;
 import com.example.clashroyaleapi.web.view.LastWarView;
 import com.example.clashroyaleapi.web.view.OpponentView;
 import com.example.clashroyaleapi.web.view.ParticipantView;
+import com.example.clashroyaleapi.web.view.PlayerComparisonView;
 import com.example.clashroyaleapi.web.view.PlayerCountView;
 import com.example.clashroyaleapi.web.view.PlayerLinkView;
 import com.example.clashroyaleapi.web.view.PlayerNameMatchView;
@@ -147,6 +150,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
@@ -696,7 +700,7 @@ public class ViewMapper {
             if (reduction.isPresent()) {
                 anyReduction = true;
                 // ゲームがヒーローの能力で使う「タワーへのダメージ -50%」と同じく、減る割合で添える
-                String percent = percentFormat(locale).format(-reduction.getAsInt() / 100.0);
+                String percent = percentFormat(0, locale).format(-reduction.getAsInt() / 100.0);
                 level16 = labels.message("cardStats.towerReduction", locale, level16, percent);
                 level11 = level11 == null ? null
                         : labels.message("cardStats.towerReduction", locale, level11, percent);
@@ -743,9 +747,10 @@ public class ViewMapper {
         return m.appendTail(out).toString();
     }
 
-    private static NumberFormat percentFormat(Locale locale) {
+    private static NumberFormat percentFormat(int fractionDigits, Locale locale) {
         NumberFormat format = NumberFormat.getPercentInstance(locale);
-        format.setMaximumFractionDigits(0);
+        format.setMinimumFractionDigits(fractionDigits);
+        format.setMaximumFractionDigits(fractionDigits);
         return format;
     }
 
@@ -1105,7 +1110,11 @@ public class ViewMapper {
                 player.currentRank(), player.currentRankedRating(), season);
     }
 
+    /** @param daily 本人が戦った対戦が履歴に無いときは null */
     public DailyRecordView toDailyRecord(DailyBattles daily) {
+        if (daily == null) {
+            return DailyRecordView.NO_BATTLES;
+        }
         String battles = daily.battles().stream()
                 .map(battle -> "[" + battle.at().getEpochSecond() + "," + switch (battle.result()) {
                     case WIN -> 1;
@@ -1894,19 +1903,86 @@ public class ViewMapper {
 
     /** 今シーズンのランク戦の成績。世界の順位のある人は順位、無い人はリーグ。どちらも出せない人(ランク戦に入れない人など)は null。 */
     public RankedStandingView toCurrentRanked(PlayerResponse player, Locale locale) {
-        PlayerResponse.RankedSeasonResult ranked = player.currentPathOfLegendSeasonResult();
-        if (ranked == null) {
-            return null;
+        return RankedStanding.of(player, Instant.now())
+                .map(ranked -> new RankedStandingView(rankedStandingLabel(ranked, locale), ranked.rating()))
+                .orElse(null);
+    }
+
+    private String rankedStandingLabel(RankedStanding ranked, Locale locale) {
+        return ranked.rank() != null ? labels.message("player.ranked.rank", locale, ranked.rank())
+                : leagueName(ranked.league(), locale);
+    }
+
+    public PlayerComparisonView toPlayerComparison(PlayerComparison comparison, Locale locale) {
+        NumberFormat numbers = NumberFormat.getIntegerInstance(locale);
+        List<PlayerComparisonView.RowView> standings = new ArrayList<>();
+        standings.add(comparisonRow("player.trophies", comparison, comparison.trophies(),
+                side -> numbers.format(side.player().trophies()), side -> List.of(), locale));
+        // ランク戦の行は、2人とも成績が無ければ「—」が並ぶだけなので出さない。
+        if (comparison.left().ranked() != null || comparison.right().ranked() != null) {
+            standings.add(comparisonRow("player.ranked.current", comparison, comparison.ranked(),
+                    side -> side.ranked() == null ? null : rankedStandingLabel(side.ranked(), locale),
+                    side -> ratingNotes(side.ranked() == null ? null : side.ranked().rating(), locale), locale));
         }
-        if (ranked.hasRank()) {
-            return new RankedStandingView(labels.message("player.ranked.rank", locale, ranked.rank()), ranked.trophies());
+        List<PlayerComparisonView.RowView> records = new ArrayList<>();
+        records.add(comparisonRow("compare.recent", comparison, comparison.recentWinRate(),
+                side -> side.recent() == null ? null : scoreLabel(side.recent().wins(), side.recent().losses(), locale),
+                side -> recentNotes(side.recent(), locale), locale));
+        records.add(comparisonRow("compare.lifetimeWinRate", comparison, comparison.lifetimeWinRate(),
+                side -> side.lifetimeWinRate().isEmpty() ? null
+                        : percentFormat(1, locale).format(side.lifetimeWinRate().getAsDouble() / 100),
+                side -> side.lifetimeWinRate().isEmpty() ? List.of()
+                        : List.of(scoreLabel(side.player().wins(), side.player().losses(), locale)), locale));
+        records.add(comparisonRow("player.threeCrownWins", comparison, comparison.threeCrownWins(),
+                side -> numbers.format(side.player().threeCrownWins()), side -> List.of(), locale));
+        if (comparison.left().bestRank() != null || comparison.right().bestRank() != null) {
+            records.add(comparisonRow("player.ranked.best", comparison, comparison.bestRank(),
+                    side -> side.bestRank() == null ? null
+                            : labels.message("player.ranked.rank", locale, side.bestRank()),
+                    side -> ratingNotes(side.bestRank() == null ? null
+                            : side.player().bestPathOfLegendSeasonResult().trophies(), locale), locale));
         }
-        OptionalInt league = RankedLeague.currentOf(ranked.leagueNumber(), player.trophies(), Instant.now());
-        if (league.isEmpty()) {
-            return null;
+        return new PlayerComparisonView(
+                List.of(toComparedPlayer(comparison.left()), toComparedPlayer(comparison.right())), standings, records);
+    }
+
+    private PlayerComparisonView.PlayerView toComparedPlayer(PlayerComparison.Side side) {
+        PlayerResponse player = side.player();
+        return new PlayerComparisonView.PlayerView(Tags.toPathSegment(player.tag()), player.tag(),
+                GameText.stripFormatting(player.name()),
+                side.recent() == null ? DailyRecordView.UNAVAILABLE : toDailyRecord(side.daily()));
+    }
+
+    /** @param value その人には無い値なら null を返す */
+    private PlayerComparisonView.RowView comparisonRow(String labelKey, PlayerComparison comparison,
+            PlayerComparison.Better better, Function<PlayerComparison.Side, String> value,
+            Function<PlayerComparison.Side, List<String>> notes, Locale locale) {
+        return new PlayerComparisonView.RowView(labels.message(labelKey, locale), List.of(
+                comparisonCell(comparison.left(), value, notes, better == PlayerComparison.Better.LEFT),
+                comparisonCell(comparison.right(), value, notes, better == PlayerComparison.Better.RIGHT)));
+    }
+
+    private static PlayerComparisonView.CellView comparisonCell(PlayerComparison.Side side,
+            Function<PlayerComparison.Side, String> value, Function<PlayerComparison.Side, List<String>> notes,
+            boolean better) {
+        return new PlayerComparisonView.CellView(Objects.requireNonNullElse(value.apply(side), "—"), notes.apply(side),
+                better);
+    }
+
+    private String scoreLabel(int wins, int losses, Locale locale) {
+        return labels.message("player.recent.value", locale, wins, losses);
+    }
+
+    private List<String> ratingNotes(Integer rating, Locale locale) {
+        return rating == null ? List.of() : List.of(labels.message("player.ranked.rating", locale, rating));
+    }
+
+    private List<String> recentNotes(PlayerBattleStats recent, Locale locale) {
+        if (recent == null || recent.total() == 0) {
+            return List.of();
         }
-        Integer rating = league.getAsInt() == RankedLeague.TOP && ranked.trophies() != null && ranked.trophies() > 0
-                ? ranked.trophies() : null;
-        return new RankedStandingView(leagueName(league.getAsInt(), locale), rating);
+        String winRate = labels.message("stats.winRate", locale, recent.winRatePercent());
+        return recent.draws() == 0 ? List.of(winRate)
+                : List.of(winRate, labels.message("stats.draws", locale, recent.draws()));
     }
 }

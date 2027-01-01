@@ -158,6 +158,21 @@ public class PlayerService {
         return battleLog;
     }
 
+    /** 見比べる画面のために、何人かのプレイヤーと対戦履歴をまとめて取る。1人につき公式APIを2回呼ぶので、人どうしは並行に取る。 */
+    public List<PlayerWithBattles> findWithBattles(List<String> tags) {
+        return parallelApiCalls.map(tags, this::findWithBattles);
+    }
+
+    // 対戦履歴が無くてもプロフィールの分は見比べられるので、対戦履歴の失敗だけは結果に変える。
+    private PlayerWithBattles findWithBattles(String tag) {
+        PlayerResponse player = findPlayer(tag);
+        try {
+            return new PlayerWithBattles(player, findBattleLog(tag), null);
+        } catch (ClashRoyaleApiException e) {
+            return new PlayerWithBattles(player, null, e);
+        }
+    }
+
     private static List<PlayerSighting> participantsOf(List<BattleLogEntry> battleLog) {
         return battleLog.stream()
                 .flatMap(battle -> Stream.of(battle.team(), battle.opponent()))

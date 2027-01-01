@@ -291,6 +291,10 @@
       言語切替・並べ替え・国選択のようにパスが同じでクエリだけ変わる遷移は、履歴を積まずに置き換える。
       積むと「戻る」が同じ画面の切替前に戻ってしまうため。置き換えた後は referrer が自分自身になるので、
       画面に入ってきたときの直前のパスを sessionStorage に覚えておき、それを使う。
+
+      ページ内リンク(#members など)は、ブラウザの「戻る」で飛ぶ前の位置に戻れるよう、履歴を積ませる。積んだ数を history.state に
+      数えておき、戻るリンクではその分もまとめて戻る(1つだけ戻ると、画面が変わらず、押しても動かないように見える)。
+      飛んだ後に並べ替えなどで画面を置き換えると history.state は消えるので、数は sessionStorage にも覚えておく。
     */-->
     <script th:inline="javascript">
         (function () {
@@ -464,8 +468,16 @@
                     return;
                 }
                 var url = sameOrigin(link.href);
-                // ページ内リンク(#だけ違う)はブラウザに任せる。
-                if (!url || url.pathname !== location.pathname || url.search === location.search) {
+                if (!url || url.pathname !== location.pathname) {
+                    return;
+                }
+                if (url.search === location.search) {
+                    // ページ内リンクはブラウザに任せる。今と同じ飛び先のときは、履歴を増やすかがブラウザで違うので、積まずにここで動かす。
+                    var target = url.hash === location.hash && document.getElementById(url.hash.slice(1));
+                    if (target) {
+                        event.preventDefault();
+                        target.scrollIntoView();
+                    }
                     return;
                 }
                 event.preventDefault();
@@ -484,6 +496,24 @@
                 location.replace(url.href);
             });
 
+            var jumpsKey = 'jumps:' + location.pathname;
+            var jumps = 0;
+            if (history.state) {
+                jumps = history.state.jumps || 0;
+            } else if (referrer && referrer.pathname === location.pathname) {
+                jumps = Number(withSessionStorage(function (s) { return s.getItem(jumpsKey); })) || 0;
+            }
+            function rememberJumps() {
+                history.replaceState({jumps: jumps}, '');
+                withSessionStorage(function (s) { s.setItem(jumpsKey, jumps); });
+            }
+            rememberJumps();
+            window.addEventListener('hashchange', function () {
+                // 戻る・進むで移った先には、前に入れた値がある。無いのは、リンクで飛んで履歴が増えたとき。
+                jumps = history.state ? history.state.jumps || 0 : jumps + 1;
+                rememberJumps();
+            });
+
             document.addEventListener('DOMContentLoaded', function () {
                 var link = document.querySelector('a.back-link');
                 if (!link || !backFrom || history.length < 2) {
@@ -499,7 +529,7 @@
                         return;
                     }
                     event.preventDefault();
-                    history.back();
+                    history.go(-1 - jumps);
                 });
             });
         })();
@@ -566,9 +596,12 @@
       - 「これは自分」(PV向上75): 「これは自分」を誰にも登録していない人が、前の日以前にも開いたプレイヤーを開いたとき、
         その日の最初の表示で出す(「前回見たときから」の記録 playerSnapshots で判定。30分以上あいた前回の表示が前の日以前)。
         同じプレイヤーを日をまたいで開くのは本人のことが多いため。合わせて3回まで。両方が出る表示では、こちらだけを出す。
+        ボタンは最初の画面の下にあることが多いので、見える所で止まったときに出して数える。
     */-->
     <script>
-        function showHintBubble(hint, container) {
+        var hintDelay = 1200;
+
+        function showHintBubble(hint, container, delay) {
             var closed = false;
             function close() {
                 if (closed) {
@@ -609,7 +642,7 @@
                 hint.hidden = false;
                 fitInside();
                 setTimeout(close, 10000);
-            }, 1200);
+            }, delay);
         }
 
         function showMeSuggest() {
@@ -629,12 +662,33 @@
                 if (!previous || localDay(previous) >= localDay(Date.now())) {
                     return false;
                 }
-                localStorage.setItem('meSuggestViews', String(views + 1));
             } catch (e) {
                 return false;
             }
-            showHintBubble(hint, hint.closest('form'));
+            whenSeen(hint.parentElement, function () {
+                try {
+                    localStorage.setItem('meSuggestViews', String(views + 1));
+                } catch (e) {
+                    return;
+                }
+                showHintBubble(hint, hint.closest('form'), 0);
+            });
             return true;
+        }
+
+        // 下へ一気に動かして通り過ぎただけの人には出さない。吹き出しは要素の下に出るので、その分の高さも入る所まで来るのを待つ。
+        function whenSeen(element, action) {
+            var timer;
+            var observer = new IntersectionObserver(function (entries) {
+                clearTimeout(timer);
+                if (entries[entries.length - 1].isIntersecting) {
+                    timer = setTimeout(function () {
+                        observer.disconnect();
+                        action();
+                    }, hintDelay);
+                }
+            }, {rootMargin: '0px 0px -80px 0px'});
+            observer.observe(element);
         }
 
         document.addEventListener('DOMContentLoaded', function () {
@@ -659,7 +713,7 @@
             } catch (e) {
                 return;
             }
-            showHintBubble(hint, form);
+            showHintBubble(hint, form, hintDelay);
         });
     </script>
     <!--/*
@@ -1014,31 +1068,157 @@
     })();
 </script>
 
+<!--/* 1日分の勝敗と、トロフィー・レーティングの増減の枠。中身は showDailyResult が入れる。 */-->
+<th:block th:fragment="dailyResult">
+    <span class="daily-score"></span>
+    <span class="daily-changes">
+        <span class="daily-draws" hidden></span>
+        <span class="trophy-change" data-change="trophies" hidden><span th:text="#{battlelog.change.trophies}"></span> <strong></strong></span>
+        <span class="trophy-change" data-change="rating" hidden><span th:text="#{battlelog.change.rating}"></span> <strong></strong></span>
+        <span class="daily-partial" hidden th:text="#{player.daily.partial}"></span>
+    </span>
+</th:block>
+
+<!--/* 2人を見比べる画面の表の1行(row は PlayerComparisonView.RowView)。良いほうの値に色を付ける。 */-->
+<tr th:fragment="comparisonRow(row)">
+    <th scope="row" th:text="${row.label()}"></th>
+    <td th:each="cell : ${row.cells()}" th:classappend="${cell.better()} ? 'is-better'"><span class="value" th:text="${cell.value()}"></span><span class="sub"><span th:each="note : ${cell.notes()}" th:text="${note}"></span></span></td>
+</tr>
+
+<!--/*
+  日ごとの記録(localStorage の dailyRecords)を、プレイヤー情報画面の「日ごとの記録」と、2人を見比べる画面の「今日の対戦」で
+  共用する。どちらの画面を開いても新しい対戦を足す(片方だけで足すと、もう片方ばかり見る人の記録に穴が空く)。
+  対戦に一意なIDは無いので、前に開いたときの一番新しい対戦(playedTo)より後の対戦だけを足す。
+  こうすると、ブラウザが残していた古い画面が出し直されても、同じ対戦を二度数えない。
+  前に開いたときの対戦がもう履歴から消えていたら、その間に数えられなかった対戦がありうるので、両端の日に partial の印を付ける
+  (初めて開いたときは、履歴の一番古い日に付ける)。
+*/-->
+<script th:fragment="dailyRecordsScript" th:data-score="#{player.recent.value('{wins}', '{losses}')}"
+        th:data-draws="#{player.daily.draws('{draws}')}">
+    var dailyTexts = document.currentScript.dataset;
+
+    // source は data-tag と DailyRecordView の値を持つ要素。今回の対戦履歴の分を足した、その人の日ごとの記録({yyyymmdd: …})を返す。
+    function addToDailyRecords(source) {
+        var storageKey = 'dailyRecords';
+        var maxPlayers = 100;
+        var all;
+        try {
+            all = JSON.parse(localStorage.getItem(storageKey));
+        } catch (e) {
+            all = null;
+        }
+        if (!all || typeof all !== 'object' || Array.isArray(all)) {
+            all = {};
+        }
+        var tag = source.dataset.tag;
+        var record = all[tag] && all[tag].days ? all[tag] : {days: {}};
+
+        function dayAt(seconds) {
+            var key = localDay(seconds * 1000);
+            record.days[key] = record.days[key] || {wins: 0, losses: 0, draws: 0};
+            return record.days[key];
+        }
+
+        if (source.dataset.playedTo) {
+            var counted = record.playedTo || 0;
+            var logFrom = Number(source.dataset.logFrom);
+            if (logFrom > counted) {
+                dayAt(logFrom).partial = true;
+                if (counted) {
+                    dayAt(counted).partial = true;
+                }
+            }
+            JSON.parse(source.dataset.battles).forEach(function (battle) {
+                if (battle[0] <= counted) {
+                    return;
+                }
+                var day = dayAt(battle[0]);
+                day[battle[1] > 0 ? 'wins' : battle[1] < 0 ? 'losses' : 'draws']++;
+                if (battle[2] !== null) {
+                    day.trophies = (day.trophies || 0) + battle[2];
+                }
+                if (battle[3] !== null) {
+                    day.rating = (day.rating || 0) + battle[3];
+                }
+            });
+            record.playedTo = Math.max(counted, Number(source.dataset.playedTo));
+        }
+
+        var days = Object.keys(record.days).sort().reverse();
+        days.splice(Number(source.dataset.maxDays)).forEach(function (key) { delete record.days[key]; });
+        if (!days.length) {
+            return record.days;
+        }
+        record.seenAt = Date.now();
+        all[tag] = record;
+        function seenAt(key) {
+            return all[key] && all[key].seenAt || 0;
+        }
+        Object.keys(all).sort(function (a, b) { return seenAt(b) - seenAt(a); })
+                .slice(maxPlayers).forEach(function (key) { delete all[key]; });
+        try {
+            localStorage.setItem(storageKey, JSON.stringify(all));
+        } catch (e) {
+            // 保存できなくても、今回の対戦履歴の分は出せる
+        }
+        return record.days;
+    }
+
+    // container は dailyResult の枠を含む要素。
+    function showDailyResult(container, day) {
+        var numbers = new Intl.NumberFormat(document.documentElement.lang);
+        container.querySelector('.daily-score').textContent = dailyTexts.score
+                .replace('{wins}', numbers.format(day.wins)).replace('{losses}', numbers.format(day.losses));
+        if (day.draws) {
+            var draws = container.querySelector('.daily-draws');
+            draws.textContent = dailyTexts.draws.replace('{draws}', numbers.format(day.draws));
+            draws.hidden = false;
+        }
+        container.querySelector('.daily-partial').hidden = !day.partial;
+        container.querySelectorAll('[data-change]').forEach(function (change) {
+            var amount = day[change.dataset.change];
+            if (amount === undefined) {
+                return;
+            }
+            change.querySelector('strong').textContent = (amount > 0 ? '+' : amount < 0 ? '' : '±') + numbers.format(amount);
+            if (amount) {
+                change.classList.add(amount > 0 ? 'up' : 'down');
+            }
+            change.hidden = false;
+        });
+    }
+</script>
+
 <!--/*
   「最近見たもの」。プレイヤー情報画面・クラン情報画面で開いた相手の名前とタグを、新しい順に localStorage に残し
-  (トップページに出す分だけ)、トップページとプレイヤー情報画面に並べる。サーバーには送らない。
+  (トップページに出す分だけ)、トップページとプレイヤー情報画面に並べる。2人を見比べる画面の相手もここから選ぶ(readRecentViews)。
+  サーバーには送らない。
   記録する画面は kind('player'・'clan')・tag・name を渡し、記録しない画面は kind に null を渡す。
   「前回見たときから」の記録(playerSnapshots)とは分けている。「履歴を消す」で消しても、前回の値との比較は残すため。
 */-->
 <script th:fragment="recentViewsScript(kind, tag, name)" th:data-kind="${kind}" th:data-tag="${tag}" th:data-name="${name}">
-    (function () {
-        var storageKey = 'recentViews';
-        var limits = {player: 10, clan: 5};
-        var script = document.currentScript;
+    var recentViewsKey = 'recentViews';
+
+    // {player: [{tag, name, at}], clan: [...]}。どちらも新しい順。記録が無いときと読めないときは空の一覧。
+    function readRecentViews() {
         var views;
         try {
-            views = JSON.parse(localStorage.getItem(storageKey));
+            views = JSON.parse(localStorage.getItem(recentViewsKey));
         } catch (e) {
-            return;
+            views = null;
         }
-        if (!views || typeof views !== 'object' || Array.isArray(views)) {
-            views = {};
-        }
-        Object.keys(limits).forEach(function (kind) {
-            views[kind] = Array.isArray(views[kind]) ? views[kind].filter(function (v) {
+        function valid(list) {
+            return Array.isArray(list) ? list.filter(function (v) {
                 return v && typeof v.tag === 'string' && typeof v.name === 'string' && v.name;
             }) : [];
-        });
+        }
+        return {player: valid(views && views.player), clan: valid(views && views.clan)};
+    }
+
+    (function () {
+        var limits = {player: 10, clan: 5};
+        var script = document.currentScript;
+        var views = readRecentViews();
 
         function fill(chip, view, url) {
             chip.href = url + encodeURIComponent(view.tag);
@@ -1069,7 +1249,7 @@
             list.unshift({tag: tag, name: script.dataset.name, at: Date.now()});
             views[kind] = list.slice(0, limits[kind]);
             try {
-                localStorage.setItem(storageKey, JSON.stringify(views));
+                localStorage.setItem(recentViewsKey, JSON.stringify(views));
             } catch (e) {
                 // 保存できなくても、この画面の表示には関係しない
             }
@@ -1105,7 +1285,7 @@
         }
         box.querySelector('.recent-views-clear').addEventListener('click', function () {
             try {
-                localStorage.removeItem(storageKey);
+                localStorage.removeItem(recentViewsKey);
             } catch (e) {
                 // 消せなくても、この画面からは消す
             }

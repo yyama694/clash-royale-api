@@ -537,6 +537,7 @@ function screen(p) {
     if (p == "/player-count") return "クラロワの人口画面";
     if (p == "/player/search") return "プレイヤー名検索結果画面";
     if (p ~ /^\/player\/[^\/]+\/battles\/[^\/]+$/) return "対戦詳細画面";
+    if (p ~ /^\/player\/[^\/]+\/compare\/[^\/]+$/) return "2人を見比べる画面";
     if (p ~ /^\/player\/[^\/]+$/) return "プレイヤー情報画面";
     if (p == "/clan/search") return "クラン名検索結果画面";
     if (p ~ /^\/clan\/[^\/]+$/) return "クラン情報画面";
@@ -560,7 +561,7 @@ function feature(name, s, cond, code) {
     if (cond) {fc[s]++; if (!((s, ip) in fseen)) {fseen[s, ip]; fu[s]++}; if (code != "") fcode[s, code]++};
 }
 BEGIN {
-    nscreens = split("トップページ|個人ランキング画面|ランキングの動き画面|日ごとのランキングの動き画面|シーズンの一覧画面|シーズンの最終順位画面|クランランキング画面|プレイヤー情報画面|プレイヤー名検索結果画面|対戦詳細画面|クラン情報画面|クラン名検索結果画面|カード一覧画面|カード詳細画面|トッププレイヤーのデッキ画面|人気のデッキ画面|デッキの勝率画面|プロ・クリエイターのデッキ画面|バランス調整画面(一覧)|バランス調整画面(調整ごと)|お気に入り画面|このサイトについて・お問い合わせ|プライバシーポリシー|クイズ画面|シーズンの日程画面|トロフィーの分布画面|クラロワの人口画面", all, "|");
+    nscreens = split("トップページ|個人ランキング画面|ランキングの動き画面|日ごとのランキングの動き画面|シーズンの一覧画面|シーズンの最終順位画面|クランランキング画面|プレイヤー情報画面|プレイヤー名検索結果画面|対戦詳細画面|2人を見比べる画面|クラン情報画面|クラン名検索結果画面|カード一覧画面|カード詳細画面|トッププレイヤーのデッキ画面|人気のデッキ画面|デッキの勝率画面|プロ・クリエイターのデッキ画面|バランス調整画面(一覧)|バランス調整画面(調整ごと)|お気に入り画面|このサイトについて・お問い合わせ|プライバシーポリシー|クイズ画面|シーズンの日程画面|トロフィーの分布画面|クラロワの人口画面", all, "|");
 }
 FILENAME == ARGV[1] {real[$1]; next}
 {
@@ -658,9 +659,9 @@ BEGIN {
     n = split("brand|headerSearch|playerRanking|movements|clanRanking|seasonEnd|seasons|trophies|playerCount|decks|popularDecks|winRates|pros|cards|cardUsage|balance|quiz|favorites|search", order, "|");
     split("ロゴ|ヘッダーの検索欄|個人ランキング|ランキングの動き|クランランキング|シーズンはいつまで|過去のシーズン|トロフィーの分布|クラロワの人口|デッキ|人気のデッキ|デッキの勝率|プロ・クリエイター|カード|使用率ランキング|バランス調整|クイズ|お気に入り|検索(12/26まで)", names, "|");
     for (i = 1; i <= n; i++) label[order[i]] = names[i];
-    # プレイヤー情報画面にあるリンク。メニューではないので、メニューの合計に入れない。
-    noff = split("clanMates|recentViews", off, "|");
-    offLabel["clanMates"] = "クランの仲間"; offLabel["recentViews"] = "最近見たもの";
+    # プレイヤー情報画面(compareは2人を見比べる画面にも)にあるリンク。メニューではないので、メニューの合計に入れない。
+    noff = split("clanMates|recentViews|compare", off, "|");
+    offLabel["clanMates"] = "クランの仲間"; offLabel["recentViews"] = "最近見たもの"; offLabel["compare"] = "〇〇と見比べる";
 }
 FILENAME == ARGV[1] {real[$1]; next}
 {

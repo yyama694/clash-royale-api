@@ -24,6 +24,7 @@ import com.example.clashroyaleapi.service.TopPlayerDeckService;
 import com.example.clashroyaleapi.service.WorldRankMarkService;
 import com.example.clashroyaleapi.web.view.BattleDetailView;
 import com.example.clashroyaleapi.web.view.CurrentDeckView;
+import com.example.clashroyaleapi.web.view.DailyRecordView;
 import com.example.clashroyaleapi.web.view.ProBadgeView;
 import com.example.clashroyaleapi.web.view.RankHistoryView;
 
@@ -137,6 +138,7 @@ public class PlayerController {
                 favoriteLimit != null);
         Optional<String> me = meCookie.read(request);
         model.addAttribute("isMe", me.filter(playerPathTag::equals).isPresent());
+        model.addAttribute("mePathTag", me.orElse(null));
         // 「これは自分」を勧める吹き出しは、まだ誰も登録していない人にだけ出す(出すかどうかの残りはブラウザが決める)。
         model.addAttribute("meSuggest", me.isEmpty());
         ProPlayer proPlayer = proPlayerService.find(player.tag()).orElse(null);
@@ -153,12 +155,12 @@ public class PlayerController {
         // 戦績の取得に失敗してもプレイヤー情報自体は表示したいので、ここだけは個別に握る。
         List<BattleLogEntry> battleLog = List.of();
         PlayerBattleStats stats = null;
+        DailyRecordView dailyRecord = DailyRecordView.UNAVAILABLE;
         try {
             battleLog = playerService.findBattleLog(tag);
             model.addAttribute("battles", viewMapper.toBattleSummaries(battleLog, player.tag(),
                     worldRankMarkService.marksOfOpponents(battleLog), locale));
-            model.addAttribute("dailyRecord",
-                    DailyBattles.from(battleLog, player.tag()).map(viewMapper::toDailyRecord).orElse(null));
+            dailyRecord = viewMapper.toDailyRecord(DailyBattles.from(battleLog, player.tag()).orElse(null));
             if (!battleLog.isEmpty()) {
                 stats = playerService.statsOf(battleLog);
                 model.addAttribute("battleStats",
@@ -169,6 +171,7 @@ public class PlayerController {
         } catch (ClashRoyaleApiException e) {
             model.addAttribute("battleLogErrorKey", e.messageKey());
         }
+        model.addAttribute("dailyRecord", dailyRecord);
         WinLoseStreak streak = WinLoseStreak.from(battleLog).orElse(null);
         if (streak != null) {
             model.addAttribute("streak", viewMapper.toStreakLabel(streak, locale));

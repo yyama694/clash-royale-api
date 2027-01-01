@@ -731,6 +731,12 @@ button:hover, .btn:hover {
     margin-top: 1rem;
 }
 
+/* 「〇〇と見比べる」は、名前が長いとスマホ幅の1行に収まらない。 */
+.section-links .btn {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
 .stat-grid {
     list-style: none;
     padding: 0;
@@ -828,14 +834,23 @@ button:hover, .btn:hover {
     font-size: 1rem;
 }
 
-/* プレイヤー情報画面の「前回見たときからの変化」。項目は横に流し、増減だけを太字と色で目立たせる。 */
-/* 「これは自分」。プレイヤー情報画面の見出しのすぐ下に小さく置く。登録済みなら「自分のページ」と出す。 */
+/* プレイヤー情報画面で、「日ごとの記録」の枠の下に続く残りの数字と、共有のボタン。 */
+.since-last + .stat-grid-compact,
+.stat-grid-compact + .share-buttons {
+    margin-top: 0.75rem;
+}
+
+.stat-grid-compact + .share-buttons {
+    margin-bottom: 0;
+}
+
+/* 「これは自分」。プレイヤー情報画面の大きな数字の下に小さく置く。登録済みなら「自分のページ」と出す。 */
 .me-form {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.4rem 0.6rem;
-    margin: 0.25rem 0 0.75rem;
+    margin: 0.75rem 0;
 }
 
 .me-badge {
@@ -894,6 +909,7 @@ button:hover, .btn:hover {
     font-weight: 700;
 }
 
+/* プレイヤー情報画面の「前回見たときからの変化」。項目は横に流し、増減だけを太字と色で目立たせる。 */
 .since-last {
     margin-top: 0.75rem;
     padding: 0.5rem 0.8rem;
@@ -2406,6 +2422,118 @@ td.cell-action {
 
 .leak-table .leak-top {
     color: var(--color-text-muted);
+}
+
+/*
+ * 2人を見比べる表。1行ごとに、項目の名前を上の真ん中に、2人の値をその下の左右に置く。
+ * 項目の名前を2人の値の間に置くと、スマホ幅では、名前の長い言語で名前も値も単語の途中で折り返す。
+ */
+.compare-table {
+    display: block;
+    min-width: 0;
+    max-width: 560px;
+}
+
+.compare-table thead,
+.compare-table tbody {
+    display: block;
+}
+
+.compare-table tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 1rem;
+    margin: 0;
+    padding: 0.5rem 0;
+    border-radius: 0;
+    background: none;
+}
+
+.compare-table tr[hidden],
+.compare-table thead td {
+    display: none;
+}
+
+.compare-table tbody tr {
+    border-top: 1px solid var(--color-border);
+}
+
+.compare-table tbody tr:hover {
+    background: none;
+}
+
+.compare-table th,
+.compare-table td {
+    display: block;
+    padding: 0;
+    border-top: none;
+    background: none;
+    text-align: left;
+    /* スマホ幅の表の start のままだと、中の行が文字の幅に縮み、右の人の値が右に寄らない。 */
+    justify-items: normal;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.compare-table tr > :last-child {
+    text-align: right;
+}
+
+.compare-table thead th {
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.compare-table thead a {
+    color: var(--color-link);
+    white-space: normal;
+}
+
+.compare-table tbody th {
+    grid-column: 1 / -1;
+    font-size: 0.82rem;
+    font-weight: 400;
+    text-align: center;
+    color: var(--color-text-muted);
+}
+
+.compare-table .value,
+.compare-table .daily-score {
+    display: block;
+    font-size: 1.1rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.compare-table .is-better .value {
+    color: var(--color-win);
+}
+
+.compare-table .sub,
+.compare-table .daily-changes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+    font-size: 0.8rem;
+    font-weight: 400;
+    color: var(--color-text-muted);
+}
+
+.compare-table tr > :last-child .sub,
+.compare-table tr > :last-child .daily-changes {
+    justify-content: flex-end;
+}
+
+.compare-others h2 {
+    margin: 1.25rem 0 0.4rem;
+    padding-left: 0;
+    border-left: none;
+    font-size: 0.9rem;
+    color: var(--color-text-muted);
+}
+
+.compare-others .chip-strip {
+    flex-wrap: wrap;
 }
 
 .support-row {

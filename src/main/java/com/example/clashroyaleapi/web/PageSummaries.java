@@ -12,6 +12,7 @@ import com.example.clashroyaleapi.domain.LeaderHistory;
 import com.example.clashroyaleapi.domain.MemberActivity;
 import com.example.clashroyaleapi.domain.PlayerBattleStats;
 import com.example.clashroyaleapi.domain.PlayerCensus;
+import com.example.clashroyaleapi.domain.PlayerComparison;
 import com.example.clashroyaleapi.domain.ProPlayer;
 import com.example.clashroyaleapi.domain.RankingMovements;
 import com.example.clashroyaleapi.domain.RankingSnapshot;
@@ -149,6 +150,21 @@ public class PageSummaries {
     // 2v2は「A & B」。言語によって「と」「and」と書き分けるほどの所ではないので記号でつなぐ。
     private static String names(List<ParticipantView> side) {
         return side.stream().map(ParticipantView::name).collect(Collectors.joining(" & "));
+    }
+
+    public String comparisonTitle(PlayerComparison comparison, Locale locale) {
+        return labels.message("compare.seo.title", locale, nameOf(comparison.left()), nameOf(comparison.right()));
+    }
+
+    /** 検索結果には出さない画面だが、リンクを貼ったときのカードに出る。 */
+    public String comparisonSummary(PlayerComparison comparison, Locale locale) {
+        return labels.message("compare.summary", locale,
+                nameOf(comparison.left()), comparison.left().player().trophies(),
+                nameOf(comparison.right()), comparison.right().player().trophies());
+    }
+
+    private static String nameOf(PlayerComparison.Side side) {
+        return GameText.stripFormatting(side.player().name());
     }
 
     public String clanTitle(ClanResponse clan, String clanName, Locale locale) {

@@ -53,10 +53,11 @@ public class SitemapController {
      * noindexの画面のうち、リンクで数が限りなく増えるもの。デッキ画面のカード2枚以上の組み合わせ(人気のデッキは1枚でも)は、
      * 1つのデッキから247通り×言語をたどれ、クランのメンバーの並べ替え(sortBy)は正規URLが並べ替えの無いURL。
      * noindexは取りに来てから捨てるので巡回の節約にならず、Googleの取得がここに使われてカード詳細などの取り直しが
-     * 進まなかった(2026-11-29のSEOのレビュー)。/clan/…/mates は画面の一部で、JSを動かすクローラーがプレイヤーの数だけ取りに来る。sitemapに載せているカード1枚の /decks?card= は止めない。
+     * 進まなかった(2026-11-29のSEOのレビュー)。/clan/…/mates は画面の一部で、JSを動かすクローラーがプレイヤーの数だけ取りに来る。
+     * 2人を見比べる画面は、プレイヤーの組み合わせの数だけある。sitemapに載せているカード1枚の /decks?card= は止めない。
      */
     private static final List<String> NOT_FOR_CRAWLING = List.of("/*card=*card=", "/decks/popular?*card=", "/*sortBy=",
-            "/clan/*/mates");
+            "/clan/*/mates", "/player/*/compare/");
 
     /**
      * 国別ランキングをsitemapに載せる国。「クラロワ 日本 ランキング」のような国名つきの検索の入口にする(2026-10)。

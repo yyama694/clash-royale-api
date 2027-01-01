@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body>
+    <header th:replace="~{fragments/layout :: header}"></header>
+
+    <main class="container" th:with="left=${comparison.players().getFirst()},right=${comparison.players().getLast()}">
+        <a class="back-link" th:href="@{/player/{tag}(tag=${left.pathTag()})}">&laquo; <span th:text="#{action.backToPlayer}"></span></a>
+
+        <div class="card">
+            <h1 th:text="#{compare.heading}"></h1>
+            <table class="compare-table">
+                <thead>
+                    <tr>
+                        <td></td>
+                        <!--/* 同じ名前の人を見分けられるよう、タグも出す。 */-->
+                        <th scope="col" th:each="player : ${comparison.players()}"><a th:href="@{/player/{tag}(tag=${player.pathTag()})}"><bdi th:text="${player.name()}"></bdi></a><span class="sub" th:text="${player.tag()}"></span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <th:block th:each="row : ${comparison.standings()}"><tr th:replace="~{fragments/layout :: comparisonRow(${row})}"></tr></th:block>
+                    <!--/* 日の区切りが閲覧者の時刻で決まり、公式APIがもう返さない対戦の分はブラウザにしか無いので、すぐ下のスクリプトが数える。 */-->
+                    <tr id="compare-today" hidden>
+                        <th scope="row" th:text="#{compare.today}"></th>
+                        <td th:each="player : ${comparison.players()}" th:with="daily=${player.daily()}" th:data-tag="${player.pathTag()}"
+                            th:data-log-from="${daily.logFrom()}" th:data-played-to="${daily.playedTo()}"
+                            th:data-battles="${daily.battlesJson()}" th:data-max-days="${daily.maxDays()}"><th:block th:replace="~{fragments/layout :: dailyResult}"></th:block></td>
+                    </tr>
+                    <th:block th:each="row : ${comparison.records()}"><tr th:replace="~{fragments/layout :: comparisonRow(${row})}"></tr></th:block>
+                </tbody>
+            </table>
+            <p th:if="${battleLogErrorKey}" class="error-box" th:text="#{${battleLogErrorKey}}"></p>
+            <div class="card-notes" id="compare-partial" hidden>
+                <p th:replace="~{fragments/layout :: notice(#{player.daily.partial.notice})}"></p>
+            </div>
+            <script th:replace="~{fragments/layout :: dailyRecordsScript}"></script>
+            <script>
+                (function () {
+                    var row = document.getElementById('compare-today');
+                    row.querySelectorAll('td').forEach(function (cell) {
+                        var today = addToDailyRecords(cell)[localDay(Date.now())];
+                        // 対戦履歴を取れなかった人は、今日の対戦が無かったのかどうか分からない。
+                        if (today || cell.dataset.battles) {
+                            showDailyResult(cell, today || {wins: 0, losses: 0, draws: 0});
+                        } else {
+                            cell.querySelector('.daily-score').textContent = '—';
+                        }
+                    });
+                    row.hidden = false;
+                    document.getElementById('compare-partial').hidden = !row.querySelector('.daily-partial:not([hidden])');
+                })();
+            </script>
+
+            <!--/* 左の人はそのままで、右の人を最近見た人に替える。最近見た人はブラウザにだけあるので、すぐ下のスクリプトが作る。 */-->
+            <div id="compare-others" class="compare-others" hidden th:data-left="${left.pathTag()}" th:data-right="${right.pathTag()}"
+                 th:data-compare-url="@{/player/{tag}/compare/(tag=${left.pathTag()})}">
+                <h2 th:text="#{compare.others}"></h2>
+                <div class="chip-strip">
+                    <template><a data-nav="compare"><bdi></bdi></a></template>
+                </div>
+            </div>
+            <script th:replace="~{fragments/layout :: recentViewsScript(null, null, null)}"></script>
+            <script>
+                (function () {
+                    var box = document.getElementById('compare-others');
+                    var template = box.querySelector('template');
+                    readRecentViews().player.forEach(function (view) {
+                        if (view.tag === box.dataset.left || view.tag === box.dataset.right) {
+                            return;
+                        }
+                        var chip = template.content.firstElementChild.cloneNode(true);
+                        chip.href = box.dataset.compareUrl + encodeURIComponent(view.tag);
+                        chip.title = '#' + view.tag;
+                        chip.querySelector('bdi').textContent = view.name;
+                        template.parentElement.appendChild(chip);
+                        box.hidden = false;
+                    });
+                })();
+            </script>
+        </div>
+    </main>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

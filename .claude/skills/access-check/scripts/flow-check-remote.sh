@@ -118,6 +118,7 @@ function screen(p) {
     if (p == "/player-count") return "クラロワの人口";
     if (p == "/player/search") return "名前検索結果";
     if (p ~ /^\/player\/[^\/]+\/battles\/[^\/]+$/) return "対戦詳細";
+    if (p ~ /^\/player\/[^\/]+\/compare\/[^\/]+$/) return "見比べる";
     if (p ~ /^\/player\/[^\/]+$/) return "プレイヤー";
     if (p == "/clan/search") return "クラン名検索結果";
     if (p ~ /^\/clan\/[^\/]+$/) return "クラン";
@@ -155,7 +156,11 @@ function closeSession(   i, seg, nxt, k, dp, np, hs, ds) {
     ex[SC[n]]++;
     delete seenp; dp = 0; np = 0; hs = 0;
     for (i = 1; i <= n; i++) {
-        if (SC[i] == "プレイヤー") { np++; if (!(P[i] in seenp)) { seenp[P[i]]; dp++ } }
+        if (SC[i] == "プレイヤー") {
+            np++; if (!(P[i] in seenp)) { seenp[P[i]]; dp++ }
+            # 検索欄・「クランの仲間」・「最近見たもの」から移った分(navの付いた表示)と、前に開いた人へ戻った分は、進んだと数えない。
+            if (RV[i]) { RP++; if (i < n && (SC[i + 1] == "対戦詳細" || (SC[i + 1] == "プレイヤー" && !(P[i + 1] in seenp) && NV[i + 1] == "-"))) RPN++ }
+        }
         if (SC[i] == "名前検索結果") hs = 1;
     }
     if (np > 0) {
@@ -168,7 +173,8 @@ function closeSession(   i, seg, nxt, k, dp, np, hs, ds) {
     if (ip != pip || ep - pep > 1800) {
         closeSession(); n = 0; ls = screen(p); fr1 = $4; rv1 = $5; d1 = $6; lang1 = $7;
     }
-    n++; P[n] = p; SC[n] = screen(p); T[n] = ep;
+    n++; P[n] = p; SC[n] = screen(p); T[n] = ep; RV[n] = $5; NV[n] = $8;
+    if (SC[n] == "見比べる" && !(ip in cmp)) { cmp[ip]; CI++ }
     ippv[ip]++; day = strftime("%Y-%m-%d", ep + 9 * 3600); if (!((ip, day) in ipd)) { ipd[ip, day]; ipdays[ip]++ }
     dayip[day, ip]; daypv[day]++;
     pip = ip; pep = ep;
@@ -207,6 +213,8 @@ END {
     printf "\n-- 効果を見る数字 --\n";
     printf "  プレイヤー情報画面の表示 %d のうち、次に別のプレイヤーを開いた %d(%.1f%%。PV向上74)\n", vw["プレイヤー"], tr["プレイヤー → プレイヤー"], vw["プレイヤー"] ? tr["プレイヤー → プレイヤー"] * 100 / vw["プレイヤー"] : 0;
     printf "  訪問 %d のうち、再訪の印のある訪問 %d(%.1f%%。PV向上75)\n", S, sg["再訪の印あり"], sg["再訪の印あり"] * 100 / S;
+    printf "  2人を見比べる画面の表示 %d / %d IP(PV向上91)\n", vw["見比べる"], CI;
+    printf "  また来た人のプレイヤー情報画面の表示 %d のうち、次に対戦詳細か、対戦相手などの新しいプレイヤーを開いた %d(%.1f%%。PV向上92)\n", RP, RPN, RP ? RPN * 100 / RP : 0;
     printf "\n-- プレイヤー情報画面を含む訪問: %d (うち名前検索を使った %d) / プレイヤー情報の表示 %d / 訪問ごとの別のプレイヤーの数の合計 %d --\n", PS, PSs, PSv, PSd;
     for (k in pdist) printf "  %-8s %5d訪問\n", k, pdist[k];
     print "\n-- 着地のURLのlang --";

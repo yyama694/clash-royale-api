@@ -54,6 +54,47 @@
                 <script>document.getElementById('clan-mates').hidden = false;</script>
             </div>
             <!--/*
+              強さが一目で分かる項目(トロフィー・ランク戦の順位・連勝連敗)は大きく出し、残りは小さく並べる。
+              連勝も連敗もしていなければ、同じ枠に直近の戦績(下の戦績サマリーと同じ数字)を出す。
+              絵文字は見た目の目印なので、読み上げでは項目名だけが読まれるよう aria-hidden にする。
+              1日に何度も見に来る人がスクロールせずに読めるよう、「これは自分」と共有のボタンより上に置く(2027-01-01)。
+            */-->
+            <ul class="stat-highlights">
+                <li><span class="label"><span aria-hidden="true">🏆</span> <span th:text="#{player.trophies}"></span></span><span class="value" th:text="${#numbers.formatInteger(player.trophies(), 1, 'DEFAULT')}"></span><a class="sub" th:if="${topPercent != null}" th:href="@{/trophies(lang=${#locale.language})}" th:title="#{trophies.col.active}" th:text="#{player.trophies.top(${topPercent})}"></a></li>
+                <th:block th:replace="~{fragments/layout :: rankedHighlight(${ranked})}"></th:block>
+                <li th:if="${streak}"><span class="label"><span aria-hidden="true">🔥</span> <span th:text="#{player.streak}"></span></span><span class="value" th:text="${streak}"></span></li>
+                <li th:if="${streak == null and battleStats != null and battleStats.total() > 0}"><span class="label"><span aria-hidden="true">📊</span> <span th:text="#{player.recent(${battleStats.total()})}"></span></span><span class="value" th:text="#{player.recent.value(${battleStats.wins()}, ${battleStats.losses()})}"></span><span class="sub"><th:block th:text="#{stats.winRate(${battleStats.winRatePercent()})}"></th:block><th:block th:if="${battleStats.draws() > 0}" th:text="' ' + #{stats.draws(${battleStats.draws()})}"></th:block></span></li>
+            </ul>
+            <!--/*
+              見比べる相手は、「これは自分」で登録した自分と、最近見た人のうち一番新しい人。最近見た人はブラウザにだけあるので、
+              下の内容がずれないよう、すぐ下のスクリプトが描画の前に足す。対戦履歴は3〜5画面下にあるので、飛べるようにする。
+            */-->
+            <div class="section-links" id="player-links" th:data-tag="${playerPathTag}" th:data-me="${mePathTag}"
+                 th:data-compare-url="@{/player/{tag}/compare/(tag=${playerPathTag})}">
+                <a class="btn btn-secondary btn-small" href="#battles" th:text="#{battlelog.heading}"></a>
+                <a class="btn btn-secondary btn-small" data-nav="compare" th:if="${mePathTag != null and not isMe}"
+                   th:href="@{/player/{me}/compare/{tag}(me=${mePathTag},tag=${playerPathTag})}" th:text="#{compare.withMe}"></a>
+                <template><a class="btn btn-secondary btn-small" data-nav="compare" th:data-label="#{compare.with('{name}')}"></a></template>
+            </div>
+            <script>
+                (function () {
+                    var box = document.getElementById('player-links');
+                    var other = readRecentViews().player.filter(function (v) {
+                        return v.tag !== box.dataset.tag && v.tag !== box.dataset.me;
+                    })[0];
+                    if (!other) {
+                        return;
+                    }
+                    var link = box.querySelector('template').content.firstElementChild.cloneNode(true);
+                    link.href = box.dataset.compareUrl + encodeURIComponent(other.tag);
+                    var label = link.dataset.label.split('{name}');
+                    var name = document.createElement('bdi');
+                    name.textContent = other.name;
+                    link.append(label[0], name, label[1]);
+                    box.appendChild(link);
+                })();
+            </script>
+            <!--/*
               「これは自分」。登録するとトップページの一番上に、この人の今の成績と前回見たときからの変化が出る。
               ☆(お気に入り)は本人以外の登録が無かったので、自分のページを探しに来た人に向けた、動機の分かりやすいボタンを別に置く。
             */-->
@@ -77,18 +118,27 @@
                 <span th:text="#{me.done}"></span>
                 <a th:href="@{/}" th:text="#{me.done.link}"></a>
             </p>
-            <div th:replace="~{fragments/layout :: shareButtons(${shareText}, '/player/' + ${playerPathTag})}"></div>
+            <!--/* 前回この画面を見たときからの変化。前回の値はブラウザにあるので、末尾のスクリプトで差を出し、変化した項目だけを見せる。 */-->
+            <div th:replace="~{fragments/layout :: sinceLast(${playerPathTag}, ${progress})}"></div>
             <!--/*
-              強さが一目で分かる項目(トロフィー・ランク戦の順位・連勝連敗)は大きく出し、残りは小さく並べる。
-              連勝も連敗もしていなければ、同じ枠に直近の戦績(下の戦績サマリーと同じ数字)を出す。
-              絵文字は見た目の目印なので、読み上げでは項目名だけが読まれるよう aria-hidden にする。
+              日ごとの記録。公式APIは直近の30戦ほどしか返さないので、開くたびに新しい対戦の分をブラウザ(localStorage)の記録に足し、
+              1日1行で出す(末尾のスクリプト)。対戦履歴が取れなかったときも、残してある記録は出せるよう枠はいつも置く。
             */-->
-            <ul class="stat-highlights">
-                <li><span class="label"><span aria-hidden="true">🏆</span> <span th:text="#{player.trophies}"></span></span><span class="value" th:text="${#numbers.formatInteger(player.trophies(), 1, 'DEFAULT')}"></span><a class="sub" th:if="${topPercent != null}" th:href="@{/trophies(lang=${#locale.language})}" th:title="#{trophies.col.active}" th:text="#{player.trophies.top(${topPercent})}"></a></li>
-                <th:block th:replace="~{fragments/layout :: rankedHighlight(${ranked})}"></th:block>
-                <li th:if="${streak}"><span class="label"><span aria-hidden="true">🔥</span> <span th:text="#{player.streak}"></span></span><span class="value" th:text="${streak}"></span></li>
-                <li th:if="${streak == null and battleStats != null and battleStats.total() > 0}"><span class="label"><span aria-hidden="true">📊</span> <span th:text="#{player.recent(${battleStats.total()})}"></span></span><span class="value" th:text="#{player.recent.value(${battleStats.wins()}, ${battleStats.losses()})}"></span><span class="sub"><th:block th:text="#{stats.winRate(${battleStats.winRatePercent()})}"></th:block><th:block th:if="${battleStats.draws() > 0}" th:text="' ' + #{stats.draws(${battleStats.draws()})}"></th:block></span></li>
-            </ul>
+            <div id="daily-record" class="since-last" hidden th:data-tag="${playerPathTag}"
+                 th:data-log-from="${dailyRecord.logFrom()}" th:data-played-to="${dailyRecord.playedTo()}"
+                 th:data-battles="${dailyRecord.battlesJson()}" th:data-max-days="${dailyRecord.maxDays()}">
+                <p class="since-last-heading" th:text="#{player.daily.heading}"></p>
+                <ol class="daily-list"></ol>
+                <button type="button" class="daily-more" hidden th:text="#{player.daily.more}"></button>
+                <p class="daily-notice"><span th:text="#{player.daily.notice(${dailyRecord.maxDays()})}"></span>
+                    <span class="daily-partial-notice" hidden th:text="#{player.daily.partial.notice}"></span></p>
+                <template>
+                    <li>
+                        <span class="daily-date"></span>
+                        <th:block th:replace="~{fragments/layout :: dailyResult}"></th:block>
+                    </li>
+                </template>
+            </div>
             <ul class="stat-grid stat-grid-compact">
                 <li><span class="label"><span aria-hidden="true">⭐</span> <span th:text="#{player.kingTowerLevel}"></span></span><span class="value" th:text="${kingTowerLevel} ?: '-'"></span></li>
                 <li><span class="label"><span aria-hidden="true">🥇</span> <span th:text="#{player.bestTrophies}"></span></span><span class="value" th:text="${#numbers.formatInteger(player.bestTrophies(), 1, 'DEFAULT')}"></span></li>
@@ -97,34 +147,7 @@
                 <li><span class="label"><span aria-hidden="true">👑</span> <span th:text="#{player.threeCrownWins}"></span></span><span class="value" th:text="${#numbers.formatInteger(player.threeCrownWins(), 1, 'DEFAULT')}"></span></li>
                 <th:block th:with="r=${player.bestPathOfLegendSeasonResult()}"><li th:if="${r != null and r.hasRank()}"><span class="label"><span aria-hidden="true">🏅</span> <span th:text="#{player.ranked.best}"></span></span><span class="value" th:text="#{player.ranked.rank(${r.rank()})}"></span><span class="sub" th:text="#{player.ranked.rating(${r.trophies()})}"></span></li></th:block>
             </ul>
-            <!--/* 前回この画面を見たときからの変化。前回の値はブラウザにあるので、末尾のスクリプトで差を出し、変化した項目だけを見せる。 */-->
-            <div th:replace="~{fragments/layout :: sinceLast(${playerPathTag}, ${progress})}"></div>
-            <!--/*
-              日ごとの記録。公式APIは直近の30戦ほどしか返さないので、開くたびに新しい対戦の分をブラウザ(localStorage)の記録に足し、
-              1日1行で出す(末尾のスクリプト)。対戦履歴が取れなかったときも、残してある記録は出せるよう枠はいつも置く。
-            */-->
-            <div id="daily-record" class="since-last" hidden th:with="maxDays=30" th:data-tag="${playerPathTag}"
-                 th:data-log-from="${dailyRecord?.logFrom()}" th:data-played-to="${dailyRecord?.playedTo()}"
-                 th:data-battles="${dailyRecord?.battlesJson()}" th:data-max-days="${maxDays}"
-                 th:data-score="#{player.recent.value('{wins}', '{losses}')}" th:data-draws="#{player.daily.draws('{draws}')}">
-                <p class="since-last-heading" th:text="#{player.daily.heading}"></p>
-                <ol class="daily-list"></ol>
-                <button type="button" class="daily-more" hidden th:text="#{player.daily.more}"></button>
-                <p class="daily-notice"><span th:text="#{player.daily.notice(${maxDays})}"></span>
-                    <span class="daily-partial-notice" hidden th:text="#{player.daily.partial.notice}"></span></p>
-                <template>
-                    <li>
-                        <span class="daily-date"></span>
-                        <span class="daily-score"></span>
-                        <span class="daily-changes">
-                            <span class="daily-draws" hidden></span>
-                            <span class="trophy-change" data-change="trophies" hidden><span th:text="#{battlelog.change.trophies}"></span> <strong></strong></span>
-                            <span class="trophy-change" data-change="rating" hidden><span th:text="#{battlelog.change.rating}"></span> <strong></strong></span>
-                            <span class="daily-partial" hidden th:text="#{player.daily.partial}"></span>
-                        </span>
-                    </li>
-                </template>
-            </div>
+            <div th:replace="~{fragments/layout :: shareButtons(${shareText}, '/player/' + ${playerPathTag})}"></div>
             <div class="card-notes" th:if="${streak}">
                 <p th:replace="~{fragments/layout :: notice(#{player.streak.notice})}"></p>
             </div>
@@ -227,7 +250,7 @@
             </div>
         </div>
 
-        <div class="card">
+        <div class="card" id="battles">
             <h2 th:text="#{battlelog.heading}"></h2>
             <p th:if="${battleLogErrorKey}" class="error-box" th:text="#{${battleLogErrorKey}}"></p>
             <p th:if="${battles != null and #lists.isEmpty(battles)}" class="empty-state" th:text="#{battlelog.empty}"></p>
@@ -346,89 +369,20 @@
     <footer th:replace="~{fragments/layout :: footer}"></footer>
 
     <script th:replace="~{fragments/layout :: sinceLastScript}"></script>
-    <!--/*
-      日ごとの記録。対戦に一意なIDは無いので、前に開いたときの一番新しい対戦(playedTo)より後の対戦だけを足す。
-      こうすると、ブラウザが残していた古い画面が出し直されても、同じ対戦を二度数えない。
-      前に開いたときの対戦がもう履歴から消えていたら、その間に数えられなかった対戦がありうるので、両端の日に partial の印を付ける
-      (初めて開いたときは、履歴の一番古い日に付ける)。
-    */-->
+    <script th:replace="~{fragments/layout :: dailyRecordsScript}"></script>
     <script>
         (function () {
             var box = document.getElementById('daily-record');
             if (!window.Intl) {
                 return;
             }
-            var storageKey = 'dailyRecords';
-            var maxPlayers = 100;
             var firstRows = 5;
-            var all;
-            try {
-                all = JSON.parse(localStorage.getItem(storageKey));
-            } catch (e) {
-                all = null;
-            }
-            if (!all || typeof all !== 'object' || Array.isArray(all)) {
-                all = {};
-            }
-            var tag = box.dataset.tag;
-            var record = all[tag] && all[tag].days ? all[tag] : {days: {}};
-
-            function dayAt(seconds) {
-                var key = localDay(seconds * 1000);
-                record.days[key] = record.days[key] || {wins: 0, losses: 0, draws: 0};
-                return record.days[key];
-            }
-
-            if (box.dataset.battles) {
-                var counted = record.playedTo || 0;
-                var logFrom = Number(box.dataset.logFrom);
-                if (logFrom > counted) {
-                    dayAt(logFrom).partial = true;
-                    if (counted) {
-                        dayAt(counted).partial = true;
-                    }
-                }
-                JSON.parse(box.dataset.battles).forEach(function (battle) {
-                    if (battle[0] <= counted) {
-                        return;
-                    }
-                    var day = dayAt(battle[0]);
-                    day[battle[1] > 0 ? 'wins' : battle[1] < 0 ? 'losses' : 'draws']++;
-                    if (battle[2] !== null) {
-                        day.trophies = (day.trophies || 0) + battle[2];
-                    }
-                    if (battle[3] !== null) {
-                        day.rating = (day.rating || 0) + battle[3];
-                    }
-                });
-                record.playedTo = Math.max(counted, Number(box.dataset.playedTo));
-            }
-
-            var days = Object.keys(record.days).sort().reverse();
-            days.splice(Number(box.dataset.maxDays)).forEach(function (key) { delete record.days[key]; });
-            if (!days.length) {
-                return;
-            }
-            record.seenAt = Date.now();
-            all[tag] = record;
-            function seenAt(key) {
-                return all[key] && all[key].seenAt || 0;
-            }
-            Object.keys(all).sort(function (a, b) { return seenAt(b) - seenAt(a); })
-                    .slice(maxPlayers).forEach(function (key) { delete all[key]; });
-            try {
-                localStorage.setItem(storageKey, JSON.stringify(all));
-            } catch (e) {
-                // 保存できなくても、今回の対戦履歴の分は出せる
-            }
-
-            var lang = document.documentElement.lang;
-            var numbers = new Intl.NumberFormat(lang);
-            var dates = new Intl.DateTimeFormat(lang, {month: 'numeric', day: 'numeric', weekday: 'short'});
+            var days = addToDailyRecords(box);
+            var dates = new Intl.DateTimeFormat(document.documentElement.lang, {month: 'numeric', day: 'numeric', weekday: 'short'});
             var list = box.querySelector('.daily-list');
             var template = box.querySelector('template');
-            days.forEach(function (key) {
-                var day = record.days[key];
+            Object.keys(days).sort().reverse().forEach(function (key) {
+                var day = days[key];
                 // フレンドバトルしか無かった日には、印だけが残る
                 if (!(day.wins + day.losses + day.draws)) {
                     return;
@@ -436,25 +390,7 @@
                 var row = template.content.firstElementChild.cloneNode(true);
                 row.querySelector('.daily-date').textContent =
                         dates.format(new Date(key.slice(0, 4), key.slice(4, 6) - 1, key.slice(6)));
-                row.querySelector('.daily-score').textContent = box.dataset.score
-                        .replace('{wins}', numbers.format(day.wins)).replace('{losses}', numbers.format(day.losses));
-                if (day.draws) {
-                    var draws = row.querySelector('.daily-draws');
-                    draws.textContent = box.dataset.draws.replace('{draws}', numbers.format(day.draws));
-                    draws.hidden = false;
-                }
-                row.querySelector('.daily-partial').hidden = !day.partial;
-                row.querySelectorAll('[data-change]').forEach(function (change) {
-                    var amount = day[change.dataset.change];
-                    if (amount === undefined) {
-                        return;
-                    }
-                    change.querySelector('strong').textContent = (amount > 0 ? '+' : amount < 0 ? '' : '±') + numbers.format(amount);
-                    if (amount) {
-                        change.classList.add(amount > 0 ? 'up' : 'down');
-                    }
-                    change.hidden = false;
-                });
+                showDailyResult(row, day);
                 row.hidden = list.children.length >= firstRows;
                 list.appendChild(row);
             });

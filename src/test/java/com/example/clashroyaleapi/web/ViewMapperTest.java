@@ -22,8 +22,12 @@ import com.example.clashroyaleapi.domain.DailyQuiz;
 import com.example.clashroyaleapi.domain.DeckWinRates;
 import com.example.clashroyaleapi.domain.FavoriteFetch;
 import com.example.clashroyaleapi.domain.LeaderHistory;
+import com.example.clashroyaleapi.domain.PlayerBattleStats;
 import com.example.clashroyaleapi.domain.PlayerCensus;
+import com.example.clashroyaleapi.domain.PlayerComparison;
 import com.example.clashroyaleapi.domain.QuizQuestion;
+import com.example.clashroyaleapi.domain.RankedLeague;
+import com.example.clashroyaleapi.domain.RankedStanding;
 import com.example.clashroyaleapi.domain.RankingMovements;
 import com.example.clashroyaleapi.domain.RankingSnapshot;
 import com.example.clashroyaleapi.domain.SeasonRankLog;
@@ -60,6 +64,9 @@ import com.example.clashroyaleapi.web.view.FavoriteClanView;
 import com.example.clashroyaleapi.web.view.FavoritePlayerView;
 import com.example.clashroyaleapi.web.view.OpponentView;
 import com.example.clashroyaleapi.web.view.ParticipantView;
+import com.example.clashroyaleapi.web.view.PlayerComparisonView;
+import com.example.clashroyaleapi.web.view.PlayerComparisonView.CellView;
+import com.example.clashroyaleapi.web.view.PlayerComparisonView.RowView;
 import com.example.clashroyaleapi.web.view.PlayerLinkView;
 import com.example.clashroyaleapi.web.view.PlayerProgressView;
 import com.example.clashroyaleapi.web.view.PlayerRankingView;
@@ -938,10 +945,72 @@ class ViewMapperTest {
                         new TrophyChange(TrophyChange.Kind.RATING, -21)),
                 new DailyBattles.Battle(Instant.ofEpochSecond(4000), BattleResult.DRAW, null)));
 
-        assertEquals(new DailyRecordView(1000, 5000, "[[2000,1,30,null],[3000,-1,null,-21],[4000,0,null,null]]"),
+        assertEquals(new DailyRecordView(1000L, 5000L, "[[2000,1,30,null],[3000,-1,null,-21],[4000,0,null,null]]"),
                 viewMapper.toDailyRecord(daily));
         assertEquals("[]", viewMapper.toDailyRecord(
                 new DailyBattles(Instant.ofEpochSecond(1000), Instant.ofEpochSecond(5000), List.of())).battlesJson());
+        assertEquals(DailyRecordView.NO_BATTLES, viewMapper.toDailyRecord(null));
+    }
+
+    @Test
+    void 二人の見比べは項目ごとに良いほうに印を付け_値の無い人は横線にする() {
+        PlayerComparison.Side left = new PlayerComparison.Side(
+                new PlayerResponse("#AAA", "<c2>太郎</c>", 15, 14000, 14000, 5613, 4387, 2100, null, List.of(), List.of(),
+                        null, null, new PlayerResponse.RankedSeasonResult(10, 2900, 310), List.of()),
+                new RankedStanding(RankedLeague.TOP, 25, 3100), recentStats(18, 11, 1),
+                new DailyBattles(Instant.ofEpochSecond(1000), Instant.ofEpochSecond(2000), List.of()));
+        PlayerComparison.Side right = new PlayerComparison.Side(
+                new PlayerResponse("#BBB", "次郎", 12, 14000, 14000, 0, 0, 2200, null, List.of(), List.of(),
+                        null, null, null, List.of()),
+                null, recentStats(0, 0, 0), null);
+
+        PlayerComparisonView view = mapperWithMessages()
+                .toPlayerComparison(new PlayerComparison(left, right), Locale.JAPANESE);
+
+        assertEquals(List.of(
+                new PlayerComparisonView.PlayerView("AAA", "#AAA", "太郎", new DailyRecordView(1000L, 2000L, "[]")),
+                new PlayerComparisonView.PlayerView("BBB", "#BBB", "次郎", DailyRecordView.NO_BATTLES)), view.players());
+        assertEquals(List.of(
+                new RowView("現在トロフィー", List.of(cell("14,000"), cell("14,000"))),
+                new RowView("ランク戦(今シーズン)", List.of(better("世界25位", "レーティング 3,100"), cell("—")))),
+                view.standings());
+        assertEquals(List.of(
+                new RowView("直近の戦績", List.of(cell("18勝11敗", "勝率60%", "(引き分け1)"), cell("0勝0敗"))),
+                new RowView("通算の勝率", List.of(cell("56.1%", "5,613勝4,387敗"), cell("—"))),
+                new RowView("3クラウン勝利数", List.of(cell("2,100"), better("2,200"))),
+                new RowView("ランク戦(過去シーズンの最高)", List.of(better("世界310位", "レーティング 2,900"), cell("—")))),
+                view.records());
+    }
+
+    @Test
+    void 二人の見比べは2人とも値の無いランク戦の行を出さず_対戦履歴を取れなかった人の今日の材料は空にする() {
+        PlayerComparison.Side side = new PlayerComparison.Side(rankedPlayer(9000, null), null, null, null);
+
+        PlayerComparisonView view = mapperWithMessages()
+                .toPlayerComparison(new PlayerComparison(side, side), Locale.JAPANESE);
+
+        assertEquals(DailyRecordView.UNAVAILABLE, view.players().getFirst().daily());
+        assertEquals(List.of("現在トロフィー"), view.standings().stream().map(RowView::label).toList());
+        assertEquals(List.of("直近の戦績", "通算の勝率", "3クラウン勝利数"),
+                view.records().stream().map(RowView::label).toList());
+        assertEquals(List.of(cell("—"), cell("—")), view.records().getFirst().cells());
+    }
+
+    private static CellView cell(String value, String... notes) {
+        return new CellView(value, List.of(notes), false);
+    }
+
+    private static CellView better(String value, String... notes) {
+        return new CellView(value, List.of(notes), true);
+    }
+
+    private static ViewMapper mapperWithMessages() {
+        return new ViewMapper(new LabelResolver(IcuMessageSource.forBasename("messages")),
+                mock(CountryNames.class), mock(TimeFormatter.class), mock(CardImageService.class));
+    }
+
+    private static PlayerBattleStats recentStats(int wins, int losses, int draws) {
+        return new PlayerBattleStats(wins + losses + draws, wins, losses, draws, 0, 0, false, List.of(), List.of());
     }
 
     @Test

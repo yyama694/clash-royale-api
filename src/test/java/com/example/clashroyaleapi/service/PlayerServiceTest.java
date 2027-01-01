@@ -241,6 +241,30 @@ class PlayerServiceTest {
         verify(sightingLog).record(List.of(new PlayerSighting("#SELF", "Self"), new PlayerSighting("#OPP", "Opp")));
     }
 
+    @Test
+    void 見比べる人の対戦履歴だけ取れなければ_プレイヤーの情報に理由を添えて返す() {
+        PlayerResponse left = mock(PlayerResponse.class);
+        PlayerResponse right = mock(PlayerResponse.class);
+        List<BattleLogEntry> battleLog = List.of(battle("20260101T000000.000Z"));
+        ApiUnavailableException failure = new ApiUnavailableException("down", null);
+        when(apiClient.getPlayer("#L")).thenReturn(left);
+        when(apiClient.getPlayer("#R")).thenReturn(right);
+        when(apiClient.getBattleLog("#L")).thenReturn(battleLog);
+        when(apiClient.getBattleLog("#R")).thenThrow(failure);
+
+        assertEquals(List.of(new PlayerWithBattles(left, battleLog, null), new PlayerWithBattles(right, null, failure)),
+                playerService.findWithBattles(List.of("#L", "#R")));
+    }
+
+    @Test
+    void 見比べる人が見つからなければ例外にする() {
+        PlayerResponse left = mock(PlayerResponse.class);
+        when(apiClient.getPlayer("#L")).thenReturn(left);
+        when(apiClient.getPlayer("#R")).thenThrow(new ResourceNotFoundException("gone", null));
+
+        assertThrows(ResourceNotFoundException.class, () -> playerService.findWithBattles(List.of("#L", "#R")));
+    }
+
     private static BattleLogEntry battle(String battleTime) {
         BattleLogEntry.Participant self = new BattleLogEntry.Participant("#SELF", "Self", 3, List.of(), List.of(), null);
         BattleLogEntry.Participant opponent = new BattleLogEntry.Participant("#OPP", "Opp", 0, List.of(), List.of(), null);

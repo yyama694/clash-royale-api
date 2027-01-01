@@ -11,6 +11,7 @@ import com.example.clashroyaleapi.domain.ClanWarParticipation;
 import com.example.clashroyaleapi.domain.LeaderHistory;
 import com.example.clashroyaleapi.domain.PlayerBattleStats;
 import com.example.clashroyaleapi.domain.PlayerCensus;
+import com.example.clashroyaleapi.domain.PlayerComparison;
 import com.example.clashroyaleapi.domain.ProPlayer;
 import com.example.clashroyaleapi.domain.RankingMovements;
 import com.example.clashroyaleapi.domain.RankingSnapshot;
@@ -69,6 +70,21 @@ class PageSummariesTest {
     void プレイヤーのタイトルにタグと検索で打たれる語を入れる() {
         assertEquals(FSI + "Taro" + PDI + "(#ABC123)のクラロワ戦績・デッキ",
                 summaries.playerTitle(player(null), "Taro", null, Locale.JAPANESE));
+    }
+
+    @Test
+    void 二人の見比べのタイトルと説明には_2人の名前とトロフィーを左から順に入れる() {
+        PlayerComparison comparison = new PlayerComparison(
+                PlayerComparison.Side.of(player(null), null, Instant.EPOCH),
+                PlayerComparison.Side.of(new PlayerResponse("#DEF456", "<c3>Jiro</c>", 15, 14000, 14000, 0, 0, 0, null,
+                        List.of(), List.of(), null, null, null, List.of()), null, Instant.EPOCH));
+
+        assertEquals(FSI + "Taro" + PDI + "と" + FSI + "Jiro" + PDI + "を見比べる",
+                summaries.comparisonTitle(comparison, Locale.JAPANESE));
+        assertEquals("トロフィーは、" + FSI + "Taro" + PDI + "が9,000、" + FSI + "Jiro" + PDI + "が14,000です。",
+                summaries.comparisonSummary(comparison, Locale.JAPANESE));
+        assertEquals("Trophies: " + FSI + "Taro" + PDI + " 9,000, " + FSI + "Jiro" + PDI + " 14,000.",
+                summaries.comparisonSummary(comparison, Locale.ENGLISH));
     }
 
     @Test
